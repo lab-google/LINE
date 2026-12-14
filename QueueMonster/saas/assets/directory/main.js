@@ -258,7 +258,7 @@ function render(){
    searching?count+" 個結果":count+" 個店家";
  const paging=document.getElementById("result-pages");
  paging.classList.toggle("hidden",!searching||searchLoading||Boolean(searchError)||searchTotal<=50);
- document.getElementById("page-label").textContent="第 "+searchPage+" / "+Math.max(1,Math.ceil(searchTotal/50))+" 頁";
+ document.getElementById("page-label").textContent="第 "+searchPage+" / "+lastStoreSearchPage(searchTotal)+" 頁";
  document.getElementById("page-prev").disabled=searchPage<=1;
  document.getElementById("page-next").disabled=searchPage*50>=searchTotal;
  
@@ -267,7 +267,7 @@ function render(){
    return;
  }
  if(searching&&searchError){
-   els.results.innerHTML='<div class="empty"><strong>搜尋暫時失敗</strong><p>請稍後重試，或改用其他搜尋條件。</p></div>';
+   els.results.innerHTML='<div class="empty"><strong role="alert">搜尋暫時失敗</strong><p>可保留目前條件重新查詢，或改用其他搜尋條件。</p><button type="button" class="btn secondary" data-retry-store-search>重試搜尋</button></div>';
    return;
  }
  if(!searching&&popularState!=="ready"){
@@ -334,8 +334,15 @@ function render(){
 }
 function safeLogo(src){return safeMerchantLogoUrl(src,{directory:true});}
 async function requestStoreSearch(query){
- try{return await sb.rpc("so_public_store_search",query);}
- catch(error){return {error};}
+ try{
+  const result=await sb.rpc("so_public_store_search",query);
+  if(result.error)return result;
+  const {items,total}=result.data||{};
+  if(!Array.isArray(items)||!Number.isSafeInteger(total)||total<0){
+   return {error:new Error("INVALID_SEARCH_RESULTS")};
+  }
+  return result;
+ }catch(error){return {error};}
 }
 function categoryFallbackQuery(query){
  const keyword=query.p_query.toLocaleLowerCase("zh-TW");
@@ -343,9 +350,10 @@ function categoryFallbackQuery(query){
    .map(o=>o.value).filter(c=>c.toLocaleLowerCase("zh-TW").includes(keyword));
  return match.length===1?{...query,p_query:null,p_category:match[0]}:null;
 }
+const lastStoreSearchPage=total=>Math.max(1,Math.ceil(total/50));
 function acceptStoreSearch(data){
- searchResults=Array.isArray(data?.items)?data.items:[];
- searchTotal=Number(data?.total||0);
+ searchResults=data.items;
+ searchTotal=data.total;
 }
 async function loadSearch(){
  if(isHistorySection)return render();
@@ -364,19 +372,33 @@ async function loadSearch(){
    p_sort:document.getElementById("explore-sort").value,
    p_page:searchPage
  };
+ let effectiveQuery=query;
  let {data,error}=await requestStoreSearch(query);
  // A keyword search can show its result immediately. If category options
  // arrive later, retry once only when this is still the active literal miss.
- if(!error&&Number(data?.total||0)===0&&query.p_query&&query.p_category==="全部"){
+ if(!error&&data.total===0&&query.p_query&&query.p_category==="全部"){
   if(current!==searchRequest)return;
-  if(browseDirectoryState==="loading")deferredCategorySearch={current,query};
+  if(browseDirectoryState==="loading"&&query.p_page===1)deferredCategorySearch={current,query};
   const fallback=categoryFallbackQuery(query);
   if(fallback){
    const retry=await requestStoreSearch(fallback);
-   if(!retry.error){data=retry.data;error=null}
+   if(!retry.error){data=retry.data;effectiveQuery=fallback;}
   }
  }
  if(current!==searchRequest)return;
+ if(!error&&query.p_page>lastStoreSearchPage(data.total)){
+  searchPage=lastStoreSearchPage(data.total);
+  // Store visibility can change between pages. Fetch the latest last page
+  // once instead of showing an empty page with no way back.
+  if(data.total>0){
+   ({data,error}=await requestStoreSearch({...effectiveQuery,p_page:searchPage}));
+   if(current!==searchRequest)return;
+   if(!error&&searchPage>lastStoreSearchPage(data.total)){
+    searchPage=lastStoreSearchPage(data.total);
+    if(data.total>0)error=new Error("SEARCH_RESULTS_CHANGED");
+   }
+  }
+ }
  searchLoading=false;
  if(error){searchError=error.message||"SEARCH_FAILED";searchResults=[];searchTotal=0}
  else{searchError="";acceptStoreSearch(data);}
@@ -393,13 +415,16 @@ function queueSearch(){
  searchTimer=setTimeout(loadSearch,240);
 }
 els.keyword.addEventListener("input",queueSearch);
+els.results.addEventListener("click",event=>{
+ if(event.target.closest("button[data-retry-store-search]")&&searchError&&!searchLoading)void loadSearch();
+});
 for(const id of ["explore-category","explore-area","explore-service","explore-sort"]){
  document.getElementById(id).addEventListener("change",queueSearch);
 }
 for(const [id,delta] of [["page-prev",-1],["page-next",1]]){
  document.getElementById(id).addEventListener("click",()=>{
    const next=searchPage+delta;
-   if(next<1||next>Math.ceil(searchTotal/50))return;
+   if(next<1||next>lastStoreSearchPage(searchTotal))return;
    searchPage=next;
    loadSearch();
    document.getElementById("results-heading").scrollIntoView({behavior:"smooth",block:"start"});
