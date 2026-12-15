@@ -1,5 +1,7 @@
+import {authState} from "../state/authState.js";
 import {bookingState} from "../state/bookingState.js";
 import {customerState} from "../state/customerState.js";
+import {crossStoreState} from "../state/crossStoreState.js";
 import {routeState} from "../state/routeState.js";
 
 import {btn,esc,field,showActionFeedback} from "./../shared-ui.js";
@@ -123,12 +125,26 @@ if(a==="edit-book-contact"){
   });return true;
  }
  if(a==="cancel-my-book"){
-  if(!confirm("確定取消這筆預約嗎？取消後將無法直接復原。"))return true;
+  const actor=authState.session?.user?.id, merchant=routeState.slug;
+  const sameCustomer=()=>actor===authState.session?.user?.id&&merchant===routeState.slug;
+  const canCancel=()=>{
+   if(!sameCustomer())return false;
+   const record=(customerState.customer?.my_reservations||[]).find(item=>item.id===id)||
+    (crossStoreState.customerActivity?.reservations||[]).find(item=>item.id===id&&item.slug===merchant);
+   return record?.status==="CONFIRMED";
+  };
+  if(!actor||!merchant||!canCancel()||!confirm("確定取消這筆預約嗎？取消後將無法直接復原。"))return true;
   await act(async()=>{
-    await rpc("so_cancel_booking",{p_id:id});
+    const verifyMessage="無法確認原預約是否已取消，請回原門市重新查閱預約狀態，不要直接重送。";
+    const changedView=()=>Error("已收到原預約的取消回執。畫面已切換，請回原門市查看。");
+    if(!canCancel())throw Error("這筆預約已不在目前的可取消清單，請重新查閱。");
+    const result=await rpc("so_cancel_booking",{p_id:id});
+    if(result?.id!==id||result?.status!=="CANCELLED")throw Error(verifyMessage);
+    if(!sameCustomer())throw changedView();
     if(bookingState.editingBookingId===id)bookingState.editingBookingId="";
-    finishManageLink();
+    if(bookingState.manageKind==="reservation"&&bookingState.manageItem===id)finishManageLink();
     const notice=await sendLineNotice("notify-reservation-cancel",{reservationId:id});
+    if(!sameCustomer())throw changedView();
     return "預約已取消"+customerNoticeSuffix(notice);
   });return true;
 }
