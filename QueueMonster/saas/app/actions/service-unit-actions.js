@@ -9,7 +9,7 @@ import {serviceUnitsState} from "../state/serviceUnitsState.js";
 import {act,clearCustomerBookingRequest,customerBookingRequestId,rpc,val} from "./../data-loading.js";
 import {render} from "./../staff-layout.js";
 import {customerNoticeSuffix,notifyLineCalled,sendLineNotice,sendBookingReply,sendTicketReply} from "./../line-session.js";
-import {selectedUnitSession,unitBookingFingerprint,unitNameForSession,unitSessionAvailable} from "./../service-units.js";
+import {selectedUnitSession,unitBookingFingerprint,unitNameForSession,unitQueueReady,unitSessionAvailable} from "./../service-units.js";
 import {bookingRequestDetails,validBookingContact} from "./../customer-booking.js";
 import {showActionFeedback} from "./../shared-ui.js";
 import {handleScheduleAction} from "../schedule-settings.js";
@@ -122,10 +122,14 @@ if(a==="save-unit-mode"){
  if(a==="unit-take"){
    await act(async()=>{
     if(lineState.lineLinkStatus!=="linked")throw Error("請先完成 LINE 身分驗證");
-    const s=selectedUnitSession();
-    if(!s||!unitSessionAvailable(s,"queue"))throw Error("目前沒有開放取號的場次，請重新選擇");
-    const result=await rpc("so_unit_take_number",{p_slug:routeState.slug,p_session_id:s.id,
-      p_party:Number(val("customer-queue-party")),p_items:queueState.queueChosenItems.slice()});
+    const sessionId=b?.dataset.session,party=Number(val("customer-queue-party"));
+    if(!Number.isInteger(party)||party<1||party>20)throw Error("請輸入 1～20 人的有效候位人數。");
+    if(!unitQueueReady(sessionId,party)){
+      if(sessionId&&!serviceUnitsState.unitSessionChoice)serviceUnitsState.unitSessionChoice=sessionId;
+      throw Error("原場次已無法取號或資料不完整，請確認畫面後重新選擇。");
+    }
+    const result=await rpc("so_unit_take_number",{p_slug:routeState.slug,p_session_id:sessionId,
+      p_party:party,p_items:queueState.queueChosenItems.slice()});
     queueState.progressTicketId=result.id;routeState.customerTab="progress";queueState.queueChosenItems=[];
     const u=new URL(location.href);u.searchParams.set("view","customer");u.searchParams.set("merchant",routeState.slug);
     u.searchParams.set("tab","progress");u.searchParams.set("ticket",result.id);u.searchParams.delete("kind");u.searchParams.delete("item");

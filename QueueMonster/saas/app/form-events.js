@@ -18,7 +18,7 @@ import {render} from "./staff-layout.js";
 import {act,load,rpc} from "./data-loading.js";
 import {loadBookingCalendar} from "./booking-calendar.js";
 import {analyticsPeriods,loadStaffAnalytics} from "./staff/analytics.js";
-import {availableUnits} from "./service-units.js";
+import {availableUnits,unitQueueReady} from "./service-units.js";
 import {applyScheduleSessionCount} from "./schedule-settings.js";
 import {ticketStatusRpc} from "./actions/staff-queue-actions.js";
 import {fetchBookingEditSlots} from "./booking-edit.js";
@@ -107,7 +107,8 @@ document.addEventListener("change",async ev=>{
  if(el.id==="customer-queue-party"){
   const n=Number(el.value);queueState.queuePartySize=Number.isInteger(n)&&n>=1&&n<=20?n:0;
   const button=document.querySelector('button[data-act="take"],button[data-act="unit-take"]');
-  if(button)button.disabled=!queueState.queuePartySize||!menuChoiceReady(customerState.customer?.tenant?.menu_queue_mode||"DISABLED",queueState.queueChosenItems,customerState.customer?.menu_items||[]);
+  if(button?.dataset.act==="unit-take")button.disabled=!unitQueueReady(button.dataset.session);
+  else if(button)button.disabled=!queueState.queuePartySize||!menuChoiceReady(customerState.customer?.tenant?.menu_queue_mode||"DISABLED",queueState.queueChosenItems,customerState.customer?.menu_items||[]);
   return;
  }
  if(el.id==="edit-book-date"){bookingState.editDate=el.value;bookingState.editTime="";await fetchBookingEditSlots();return;}

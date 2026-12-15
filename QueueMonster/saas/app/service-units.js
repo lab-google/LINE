@@ -42,7 +42,9 @@ export function selectedUnitSession(mode=routeState.customerTab){
  const units=availableUnits(mode),useWindows=serviceUnitsState.unitConfig?.picker===true&&units.length>1;
  const actual=units.find(u=>u.id===serviceUnitsState.unitChoice)||units[0];
  const ss=useWindows?sessionsOf(actual?.id,mode):sessionsOf(null,mode);
- return ss.find(s=>s.id===serviceUnitsState.unitSessionChoice)||ss[0]||null;
+ const choice=serviceUnitsState.unitSessionChoice;
+ if(mode==="queue"&&choice)return ss.find(s=>s.id===choice)||null;
+ return ss.find(s=>s.id===choice)||ss[0]||null;
 }
 
 // Shared readiness rule for the session booking UI and live input updates.
@@ -52,6 +54,12 @@ export function unitBookingReady(){
    Number(s.booked||0)+party<=Number(s.capacity)&&validBookingContact()&&
    menuChoiceReady(customerState.customer?.tenant?.menu_booking_mode||"DISABLED",
      bookingState.bookingChosenItems,customerState.customer?.menu_items||[]);
+}
+
+export function unitQueueReady(displayedSession,party=queueState.queuePartySize){
+ const selected=selectedUnitSession("queue");
+ return !!selected&&selected.id===displayedSession&&Number.isInteger(party)&&party>=1&&party<=20&&
+   menuChoiceReady(customerState.customer?.tenant?.menu_queue_mode||"DISABLED",queueState.queueChosenItems,customerState.customer?.menu_items||[]);
 }
 
 export function unitBookingFingerprint(s,party){
@@ -85,6 +93,7 @@ export function unitChooseHtml(mode=routeState.customerTab){
       esc(first?.name||"")+' '+esc(first?.start||"")+'</small></span></button>';
    }).join("")+'</div>':'')+
    (sessions.length?'<label for="unit-session">開放場次</label><select class="field" id="unit-session">'+
+    (mode==="queue"&&!selected?'<option value="" disabled selected>原場次已不可取號，請重新選擇</option>':"")+
     sessions.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===selected?.id?'selected':'')+'>'+
      esc(!useWindows&&units.length>1?unitNameForSession(s.id)+" · ":"")+esc(s.name)+' '+esc(s.start)+'–'+esc(s.end)+
      (mode==="reserve"?' · 剩 '+esc(Math.max(0,s.capacity-Number(s.booked||0)))+' 位':"")+
@@ -115,14 +124,14 @@ export function unitBookingPanel(){
 }
 
 export function unitQueuePanel(){
- const s=selectedUnitSession();
+ const s=selectedUnitSession("queue");
  return box("選擇取號場次",
    '<p class="small">每個場次獨立叫號，取號後可從「我的取號」查看實際順序。</p>'+
    unitChooseHtml("queue")+
    field("本次候位人數","customer-queue-party",queueState.queuePartySize||1,"number",'min="1" max="20"')+
    menuSelectSection(customerState.customer?.tenant?.menu_queue_mode||"DISABLED",customerState.customer?.menu_items||[],queueState.queueChosenItems,"queue")+
    '<div class="staff-actionbar">'+btn("立即取號","unit-take","primary full",
-      (!s||!queueState.queuePartySize||!unitSessionAvailable(s,"queue")||!menuChoiceReady(customerState.customer?.tenant?.menu_queue_mode||"DISABLED",queueState.queueChosenItems,customerState.customer?.menu_items||[])?'disabled':''))+'</div>');
+      'data-session="'+esc(s?.id||"")+'" '+(unitQueueReady(s?.id)?'':'disabled'))+'</div>');
 }
 
 
