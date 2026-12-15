@@ -96,7 +96,7 @@ try{
   await main.getByText('共 0 份',{exact:true}).waitFor();
   assert.equal(await save.isEnabled(),true,'retried read restores a valid group without overwriting the deliberate zero draft');
   assert.equal(await page.evaluate(()=>window.qa.calls.filter(c=>c.name==='so_pickup_group_save').length),2);
-  await main.getByRole('button',{name:'退出團購'}).click();
+  await main.getByRole('button',{name:'返回個人點餐'}).click();
   await main.getByRole('button',{name:'增加 紅茶'}).click();
   await main.getByRole('button',{name:'建立團體訂餐'}).click();
   await page.locator('#action-feedback').getByText(/團購已建立/).waitFor();

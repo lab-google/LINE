@@ -138,10 +138,11 @@ function pickupGroupPanel(){
     btn("建立團體訂餐","pickup-group-create","outline")+'</div>';
  }
  if(!group)return '<div class="inset"><p class="alert">團購連結無法使用。請確認本店的顧客身分，或重新讀取團購。</p>'+
-   '<div class="staff-actionbar">'+btn("重新讀取團購","pickup-group-refresh","outline")+btn("退出團購","pickup-group-leave","outline")+'</div></div>';
+   '<div class="staff-actionbar">'+btn("重新讀取團購","pickup-group-refresh","outline")+btn("返回個人點餐","pickup-group-leave","outline")+'</div></div>';
  const link=pickupGroupShareUrl(location.href,pickupState.groupId);
  const catalog=pickupState.customer?.items||[];
- const participants=(group.participants||[]).map(p=>{
+ const hasSavedMeals=(group.participants||[]).some(p=>p.mine===true&&Array.isArray(p.items)&&p.items.length>0);
+ const participants=(group.participants||[]).filter(p=>Array.isArray(p.items)&&p.items.length>0).map(p=>{
    const names=(p.items||[]).map(line=>{
      const item=catalog.find(x=>x.id===line.id);
      const opts=pickupChosen(item,line.options||[]).map(x=>x.choice_name);
@@ -154,8 +155,12 @@ function pickupGroupPanel(){
    (group.submitted?'<p class="notice">團購已結單，訂單 '+esc(group.order?.number||"")+'；狀態：'+esc(pickupStatusLabel(group.order?.status)||"已送出")+'</p>':
      '<p class="small">把下方連結分享給朋友，大家各自選餐並按「儲存我的餐點」，最後由主揪一次送出。有效期限 24 小時。</p>'+
      '<input class="field" readonly aria-label="團購分享連結" value="'+esc(link.href)+'">'+btn("複製團購連結","pickup-group-copy","outline"))+
-   '<h4>大家已選的餐點</h4>'+(participants||'<p class="small">尚無參與者。</p>')+
-   '<div class="staff-actionbar">'+btn("更新團購名單","pickup-group-refresh","outline")+btn("退出團購","pickup-group-leave","outline")+'</div></div>';
+   '<h4>大家已選的餐點</h4>'+(participants||'<p class="small">尚未有人儲存餐點。</p>')+
+   (!group.submitted&&hasSavedMeals?'<p class="small">返回個人點餐不會撤回已儲存的團購餐點。</p>':"")+
+   '<div class="staff-actionbar">'+btn("更新團購名單","pickup-group-refresh","outline")+
+     btn("返回個人點餐","pickup-group-leave","outline")+
+     (group.owner===false&&!group.submitted&&hasSavedMeals&&pickupGroupDraftReceipt(pickupState)?btn("撤回我的餐點並離開","pickup-group-withdraw","outline"):"")+
+     '</div></div>';
 }
 function renderPickupOptionEditor(){
  const item=(pickupState.customer?.items||[]).find(x=>x.id===pickupState.configuringItemId);
@@ -360,10 +365,29 @@ export async function handlePickupAction(ev,b,a,id){
      return "團購已建立，請複製分享連結邀請朋友";
    });return true;
  }
- if(a==="pickup-group-leave"){
-   clearPickupGroupDraft(pickupState);
-   const url=pickupGroupLeaveUrl(location.href);history.replaceState(null,"",url.pathname+url.search+url.hash);
-   render();return true;
+ if(a==="pickup-group-leave"||a==="pickup-group-withdraw"){
+   const returnToIndividual=()=>{
+     clearPickupGroupDraft(pickupState);
+     const url=pickupGroupLeaveUrl(location.href);history.replaceState(null,"",url.pathname+url.search+url.hash);
+     render();
+   };
+   if(a==="pickup-group-leave"){returnToIndividual();return true;}
+   const draft=pickupGroupDraftReceipt(pickupState);
+   const group=pickupState.groupData;
+   if(!draft||group?.owner!==false||!group.participants?.some(p=>p.mine===true&&Array.isArray(p.items)&&p.items.length))return true;
+   if(!window.confirm("確定撤回已儲存的餐點並離開團購？主揪結帳時將不會包含你的餐點。"))return true;
+   const sameDraft=()=>{
+     const current=pickupGroupDraftReceipt(pickupState);
+     return current?.scope===draft.scope&&current.generation===draft.generation;
+   };
+   await act(async()=>{
+     if(!sameDraft())throw Error("團購畫面已切換，未送出撤回。");
+     const result=await rpc("so_pickup_group_save",{p_slug:draft.slug,p_group:draft.id,p_items:[]});
+     if(!sameDraft())throw Error("團購畫面已切換，請回原團購確認餐點。");
+     if(result?.saved!==true)throw Error("無法確認餐點已撤回；仍保留團購畫面，請更新名單核對。");
+     returnToIndividual();
+     return "已撤回你的團購餐點，其他人的餐點不受影響。";
+   });return true;
  }
  if(a==="pickup-group-copy"){
    const url=pickupGroupShareUrl(location.href,pickupState.groupId);
