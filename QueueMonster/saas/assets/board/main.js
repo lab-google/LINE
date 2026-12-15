@@ -168,13 +168,15 @@ import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from "../../public-config.js";
           throw unitError;
         }
         renderBoardBrand(units);
-        if(units?.multi){
+        // A TV pinned to a session must not switch to the ordinary store queue
+        // when the merchant disables multi-unit mode.
+        if(units?.multi||selectedSession){
           disabled=false;staleFromFailure=false;lastData=units;lastSuccess=new Date();
           $("shop").textContent=String(units.shop||slug);
           const sessions=Array.isArray(units.sessions)?units.sessions:[];
           if(selectedSession){
             // RPC filters by service_session_id, never mix another session's queue.
-            renderSelectedSession(sessions.find(s=>s.id===selectedSession)||null);
+            renderSelectedSession(units?.multi===true?sessions.find(s=>s.id===selectedSession)||null:null);
           }else{
             renderUnits(sessions);
           }
