@@ -620,11 +620,17 @@ export async function handleScheduleAction(ev,b,a,id){
   });return true;
  }
  if(a==="schedule-special-remove"){
-  if(!confirm("確定移除 "+b.dataset.start+" ～ "+b.dataset.end+" 的特殊設定？將恢復每週固定排程。"))return true;
+  const merchant=routeState.slug,actor=authState.session?.user?.id,staff=staffState.staff;
+  const {start,end}=b.dataset;
+  const sameStore=()=>routeState.view==="staff"&&routeState.slug===merchant&&
+   authState.session?.user?.id===actor&&staffState.staff===staff;
+  if(!merchant||!actor||!staff||!start||!end||!sameStore())return true;
+  if(!confirm("確定移除 "+start+" ～ "+end+" 的特殊設定？將恢復每週固定排程。"))return true;
   await act(async()=>{
-   await rpc("so_schedule_manage",{p_slug:routeState.slug,p_action:"exception_delete",
-    p_data:{start:b.dataset.start,end:b.dataset.end}});
-   clearPlanDraft();
+   if(!sameStore())throw Error("門市或帳號已變更，未送出移除。");
+   const result=await rpc("so_schedule_manage",{p_slug:merchant,p_action:"exception_delete",p_data:{start,end}});
+   if(!sameStore()||result?.ok!==true)
+    throw Error("無法確認原門市的移除結果，請重新查詢該門市的特殊日期，不要直接重送。");
    return "已移除特殊日期設定，恢復每週規則";
   });return true;
  }
