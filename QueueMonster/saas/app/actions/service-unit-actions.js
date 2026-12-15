@@ -57,11 +57,21 @@ if(a==="save-unit-mode"){
    const unitId=val("unit-admin-unit")||null;
    const newCapacity=Number(val("unit-session-capacity"));
    const newActive=!!routeState.$("unit-session-active")?.checked;
+   const name=val("unit-session-name"),start=val("unit-session-start"),end=val("unit-session-end");
+   const second=time=>{
+     const match=time.match(/^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/);
+     return match?Number(match[1])*3600+Number(match[2])*60+Number(match[3]||0):-1;
+   };
+   const from=second(start),to=second(end);
+   const issue=[...name].length<1||[...name].length>60?"請輸入 1～60 字的場次名稱":
+     from<0||to<=from?"結束時間必須晚於開始時間":
+     !Number.isInteger(newCapacity)||newCapacity<1||newCapacity>300?"開放名額必須是 1～300 的整數":"";
+   if(issue){showActionFeedback(issue,"error");return true;}
    if(editing){
      const unit=(serviceUnitsState.unitConfig?.units||[]).find(u=>u.id===editing.unit_id);
      const oldUnit=unit?.is_default?null:editing.unit_id;
      const changed=editing.date!==date||oldUnit!==unitId||
-       editing.start!==val("unit-session-start")||editing.end!==val("unit-session-end")||
+       editing.start!==start||editing.end!==end||
        editing.capacity!==newCapacity||editing.active!==newActive;
      const records=[...(serviceUnitsState.unitRecords?.reservations||[]),...(serviceUnitsState.unitRecords?.tickets||[])]
        .filter(x=>x.session_id===editing.id);
@@ -71,8 +81,7 @@ if(a==="save-unit-mode"){
    await act(async()=>{
     await rpc("so_unit_manage",{p_slug:routeState.slug,p_action:"session",p_data:{
       id:serviceUnitsState.unitEditingSession||null,unit_id:unitId,date,
-      name:val("unit-session-name"),start:val("unit-session-start"),
-      end:val("unit-session-end"),capacity:newCapacity,active:newActive
+      name,start,end,capacity:newCapacity,active:newActive
     }});
     serviceUnitsState.unitAdminDate=date;
     serviceUnitsState.unitEditingSession="";serviceUnitsState.unitAdminUnit="";serviceUnitsState.showSessionForm=false;
