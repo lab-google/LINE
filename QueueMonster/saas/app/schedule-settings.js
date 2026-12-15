@@ -1,3 +1,4 @@
+import {authState} from "./state/authState.js";
 import {serviceUnitsState} from "./state/serviceUnitsState.js";
 import {staffState} from "./state/staffState.js";
 import {routeState} from "./state/routeState.js";
@@ -10,6 +11,7 @@ const weekdays=["一","二","三","四","五","六","日"];
 const clone=x=>JSON.parse(JSON.stringify(x));
 const initialTemplates={default:[{title:"基本場次",name:"第 1 場",start:"09:00",end:"12:00",capacity:10}]};
 const MAX_SESSIONS=50;
+let closurePreviewSequence=0;
 const weekdayKey=day=>"week_day_"+day;
 const planKey=key=>/^plan_[a-z0-9_]+$/.test(key);
 const closedPlan=windows=>windows?.[0]?.plan_closed===true;
@@ -582,22 +584,35 @@ export async function handleScheduleAction(ev,b,a,id){
    }
    data.windows=e.windows;
   }
+  const merchant=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+  const previewSequence=++closurePreviewSequence;
+  const currentClosure=()=>previewSequence===closurePreviewSequence&&routeState.view==="staff"&&
+   routeState.slug===merchant&&authState.session?.user?.id===actor&&staffState.staff?.role===role&&
+   document.getElementById("schedule-special-start")?.value===data.start&&
+   document.getElementById("schedule-special-end")?.value===data.end&&
+   document.getElementById("schedule-special-count")?.value.trim()===countRaw&&
+   (document.getElementById("schedule-special-note")?.value||"")===data.note;
   if(data.mode==="CLOSED"){
+   if(!merchant||!actor||!currentClosure())return true;
    try{
-    const impact=await rpc("so_schedule_closure_impact",{p_slug:routeState.slug,p_start:e.start,p_end:e.end});
-    const bookings=Number(impact?.reservations||0),tickets=Number(impact?.tickets||0),orders=Number(impact?.orders||0);
+    const impact=await rpc("so_schedule_closure_impact",{p_slug:merchant,p_start:data.start,p_end:data.end});
+    if(!currentClosure())return true;
+    const [bookings,tickets,orders]=["reservations","tickets","orders"].map(key=>impact?.[key]);
+    if(![bookings,tickets,orders].every(count=>Number.isSafeInteger(count)&&count>=0))
+     throw Error("尚未取得完整的預約、候位與訂單筆數。");
     const total=bookings+tickets+orders;
-    const message="確定將 "+e.start+" 至 "+e.end+" 設為不營業？\n"+
+    const message="確定將 "+data.start+" 至 "+data.end+" 設為不營業？\n"+
       (total?"目前有 "+bookings+" 筆有效預約、"+tickets+" 筆候位號碼、"+orders+" 筆未結案訂單會受影響。\n":"目前沒有查到受影響的有效預約、候位或未結案訂單。\n")+
       "已成立紀錄不會被自動刪除或取消。請在預約管理、叫號及訂餐紀錄逐筆聯繫顧客與處理。";
     if(!window.confirm(message))return true;
    }catch(error){
-    showActionFeedback("無法確認既有顧客是否受影響，已停止儲存；請重新嘗試。"+(error?.message||""),"error");
+    if(currentClosure())showActionFeedback("無法確認既有顧客是否受影響，已停止儲存；請重新嘗試。"+(error?.message||""),"error");
     return true;
    }
   }
   await act(async()=>{
-   await rpc("so_schedule_manage",{p_slug:routeState.slug,p_action:"exception_set",p_data:data});
+   if(data.mode==="CLOSED"&&!currentClosure())throw Error("門市或休業日期已變更，請重新確認後再儲存。");
+   await rpc("so_schedule_manage",{p_slug:merchant,p_action:"exception_set",p_data:data});
    clearPlanDraft();serviceUnitsState.scheduleExceptionDraft=null;
    return data.mode==="CLOSED"
     ?"休業日期已儲存。請至預約管理、叫號與訂餐紀錄逐筆處理既有顧客。"

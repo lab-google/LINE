@@ -39,3 +39,41 @@ test("special-date pages retain every range, put upcoming first, and keep groups
  assert.equal(clamped.rows.length,3);
  assert.deepEqual(specialDatePage([],today,8),{page:1,pageCount:1,total:0,rows:[]});
 });
+
+
+test("closure confirmation requires verified counts for the exact shop and date draft",async()=>{
+ const exercise=async (source,value,mode)=>{
+ const idx=source.indexOf(' if(a==="schedule-special-save"){');
+ const end=source.indexOf(' if(a==="schedule-special-remove"){',idx);
+ const booking={start:"2026-12-16",end:"2026-12-17",note:" QA ",windows:[]},route={view:"staff",slug:"fixture-a"},
+  auth={session:{user:{id:"owner"}}},staff={staff:{role:"OWNER"}},service={};
+ const input={"schedule-special-start":{value:booking.start},"schedule-special-end":{value:booking.end},"schedule-special-note":{value:booking.note},"schedule-special-count":{value:"0"}};
+ const steps=[],dialogs=[],alerts=[];
+ const fn=new Function("document","window","routeState","authState","staffState","serviceUnitsState","capture","exceptionDraft","validCount","clearPlanDraft","rpc","act","showActionFeedback",
+    "let closurePreviewSequence=0;return async a=>{"+source.slice(idx,end)+"};"
+ )({getElementById:key=>input[key]},{alert:msg=>{throw Error(msg)},confirm:msg=>{dialogs.push(msg);return mode!=="dismiss";}},route,auth,staff,service,()=>{},()=>booking,n=>n>=0&&n<=50,()=>{},async(name,args)=>{
+  steps.push([name,args.p_slug]);if(name!=="so_schedule_closure_impact")return {};
+  if(mode==="switch")route.slug="fixture-b";
+  if(mode==="date")input["schedule-special-start"].value="2026-12-18";
+  return value;
+ },async job=>job(),msg=>alerts.push(msg));
+ await fn("schedule-special-save");
+ return {steps,dialogs,alerts};
+};
+ for(const malformed of [null,{reservations:0,tickets:0},{reservations:0,tickets:-1,orders:0}]){
+  const x=await exercise(app,malformed);
+  assert.deepEqual(x.steps,[["so_schedule_closure_impact","fixture-a"]]);
+  assert.equal(x.dialogs.length,0);assert.match(x.alerts[0],/已停止儲存/);
+ }
+ const counts={reservations:2,tickets:1,orders:3};
+ for(const mode of ["switch","date","dismiss"]){
+  const x=await exercise(app,counts,mode);
+  assert.deepEqual(x.steps,[["so_schedule_closure_impact","fixture-a"]]);
+  assert.equal(x.dialogs.length,mode==="dismiss"?1:0);
+ }
+ const x=await exercise(app,counts);
+ assert.deepEqual(x.steps,[["so_schedule_closure_impact","fixture-a"],["so_schedule_manage","fixture-a"]]);
+ assert.match(x.dialogs[0],/2 筆有效預約、1 筆候位號碼、3 筆未結案訂單/);
+ const empty=await exercise(app,{reservations:0,tickets:0,orders:0});
+ assert.match(empty.dialogs[0],/目前沒有查到受影響/);
+});
