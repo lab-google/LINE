@@ -48,7 +48,7 @@ test("service worker is offline-shell-only, never writes customer, auth or API r
  assert.match(pwa,/if\(url\.origin!==self\.location\.origin\)return/);
  assert.match(pwa,/if\(!url\.pathname\.startsWith\(scope\.pathname\)\)return/);
  assert.match(pwa,/if\(request\.mode==="navigate"\)/);
- assert.match(pwa,/fetch\(request\)\.catch\(async\(\)=>/);
+ assert.match(pwa,/fetch\(request,\{cache:"no-store"\}\)\.catch\(async\(\)=>/);
  assert.match(pwa,/cache\.match\("\.\/offline\.html"\)/);
  assert.doesNotMatch(pwa,/cache\.put\(/);
  assert.doesNotMatch(pwa,/caches\.open\([^)]*response/);

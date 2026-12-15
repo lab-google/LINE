@@ -39,7 +39,9 @@ self.addEventListener("fetch",event=>{
  // All app HTML, OAuth callbacks, Supabase REST/RPC and LINE URLs are network-only.
  // If navigation fails, offer a generic help page; never replay stale customer data.
  if(request.mode==="navigate"){
-  event.respondWith(fetch(request).catch(async()=>{
+  // Bypass the browser's HTTP cache as well as Cache Storage. The generic
+  // offline shell is the only fallback for app and callback navigations.
+  event.respondWith(fetch(request,{cache:"no-store"}).catch(async()=>{
    const cache=await caches.open(CACHE_NAME);
    return await cache.match("./offline.html")||Response.error();
   }));
