@@ -149,7 +149,13 @@ async function prepare(){
  const memberships=Array.isArray(context?.memberships)?context.memberships:[];
  const invitations=Array.isArray(context?.invitations)?context.invitations:[];
  const roleName={OWNER:"負責人",MANAGER:"管理者",STAFF:"員工",PLATFORM:"平台管理"};
- const pending=invitations.slice().sort((a,b)=>Number(b.id===invitedId)-Number(a.id===invitedId));
+ const pending=invited?invitations.filter(invite=>invite.id===invitedId):invitations;
+ if(invited&&!pending.length){
+  note("這個連結的邀請不在目前帳號的待接受清單。可能已接受、已失效，或目前登入的信箱不是受邀信箱。若信箱不同，請先登出再以受邀信箱登入。");
+ }
+ if(invited&&invitations.some(invite=>invite.id!==invitedId)){
+  addLink("查看這個帳號的其他邀請","./merchant-register.html?mode=login");
+ }
  if(pending.length){
   note("你有 "+pending.length+" 筆企業邀請。確認加入後，才會開放對應的員工權限。");
   for(const invite of pending){
@@ -167,9 +173,6 @@ async function prepare(){
    }));
    row.append(title,accept);workspace.append(row);
   }
- }
- if(invited&&!pending.some(i=>i.id===invitedId)&&!memberships.length){
-  note("目前登入的帳號沒有這筆待接受邀請。請確認受邀信箱是否相同；如已加入企業，可使用員工後台登入。");
  }
  if(memberships.length){
   note("你已加入以下店家，可以個別進入後台或退出不再服務的店家。");
@@ -262,7 +265,7 @@ $("signup-form").onsubmit=e=>{e.preventDefault();void execute(async()=>{
 $("email-link-login").onclick=()=>void execute(async()=>{
  const email=$("login-email").value.trim().toLowerCase();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("請先填寫有效的電子信箱");
- const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:new URL("./merchant-register.html?mode=login&from=queue-monster",location.href).href}});
+ const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:returnToLogin()}});
  if(error)throw error;msg("已申請寄送登入連結，請到信箱完成身分驗證");
 },"reset");
 $("forgot-pass").onclick=()=>void execute(async()=>{
