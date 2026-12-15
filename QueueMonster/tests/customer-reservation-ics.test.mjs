@@ -51,3 +51,13 @@ test("no ICS is created for cancelled bookings, malformed date or foreign record
  assert.match(app,/改期或取消不會自動同步/);
  assert.match(app,/type:"text\/calendar;charset=utf-8"/);
 });
+
+test("calendar preserves database seconds and rejects partial time or altered identities",()=>{
+ const timed=reservationToIcs({...booking,day:"2026-11-05",time:"00:15:37"},{slot_minutes:30});
+ assert.match(timed,/DTSTART:20261104T161537Z/);
+ assert.match(timed,/DTEND:20261104T164537Z/);
+ for(const time of ["00:15:99","00:15ignore","00:15:37-06:00"])
+  assert.throws(()=>reservationToIcs({...booking,time},{}),/時間格式/);
+ for(const id of [booking.id+"!", "-".repeat(36)])
+  assert.throws(()=>reservationToIcs({...booking,id},{}),/識別碼/);
+});

@@ -25,10 +25,10 @@ export function foldIcsLine(line){
 export function reservationToIcs(record,tenant,generatedAt=new Date().toISOString()){
  if(!record||!["CONFIRMED","CHECKED_IN"].includes(record.status))
   throw Error("這筆預約目前不能加入行事曆。");
- const day=String(record.day||""),time=String(record.time||"").slice(0,5);
- if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+ const day=String(record.day||""),time=String(record.time||"");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time))
   throw Error("預約時間格式不正確，請重新整理。");
- const start=new Date(day+"T"+time+":00+08:00");
+ const start=new Date(day+"T"+(time.length===5?time+":00":time)+"+08:00");
  if(!Number.isFinite(start.getTime())||new Intl.DateTimeFormat("sv-SE",
    {timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(start)!==day)
   throw Error("預約日期無效，請重新整理。");
@@ -42,8 +42,8 @@ export function reservationToIcs(record,tenant,generatedAt=new Date().toISOStrin
   (services?"\n服務項目："+services:"")+
   "\n此為一次性行事曆匯出，改期或取消不會自動同步，請以排隊怪獸預約頁的最新狀態為準。"+
   "\n預設標記 "+duration+" 分鐘，非實際服務時長保證。";
- const uid=String(record.id||"").replace(/[^a-zA-Z0-9-]/g,"");
- if(!/^[0-9a-f-]{36}$/i.test(uid))throw Error("預約識別碼異常，無法建立行事曆檔案。");
+ const uid=String(record.id||"");
+ if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uid))throw Error("預約識別碼異常，無法建立行事曆檔案。");
  const stamp=new Date(generatedAt);
  if(!Number.isFinite(stamp.getTime()))throw Error("行事曆匯出時間無效。");
  const lines=[
