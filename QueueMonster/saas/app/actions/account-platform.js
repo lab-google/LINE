@@ -138,10 +138,23 @@ if(a==="customer-history-close"){
    });return true;
  }
  if(a==="detach-business-branch"){
-   if(!confirm("確定把分店移出總店嗎？不會刪除門市、預約或叫號資料。"))return true;
+   const groupId=b?.dataset.group, branchSlug=b?.dataset.slug;
+   const group=(staffState.businessGroups||[]).find(g=>g.id===groupId);
+   const branch=group?.branches?.find(item=>item.slug===branchSlug);
+   const merchant=routeState.slug,actor=authState.session?.user?.id;
+   const sameContext=()=>!!actor&&routeState.view==="staff"&&routeState.slug===merchant&&authState.session?.user?.id===actor;
+   const stillListed=()=>staffState.businessGroups?.find(g=>g.id===groupId)?.branches?.some(item=>item.slug===branchSlug);
+   if(!sameContext()||!branch){
+     showActionFeedback("找不到目前的分店關聯，請重新整理總店清單。","error");return true;
+   }
+   if(!confirm("確定從「"+(group.name||groupId)+"」移出「"+(branch.name||branchSlug)+"」（"+branchSlug+"）？不會刪除門市、預約或叫號資料。"))return true;
    await act(async()=>{
-     await rpc("so_detach_business_branch",{p_group_id:b.dataset.group,p_slug:b.dataset.slug});
-     return "分店已移出總店";
+     if(!sameContext()||!b.isConnected||!stillListed())throw Error("畫面或分店清單已變更；未送出移除。");
+     const removed=await rpc("so_detach_business_branch",{p_group_id:groupId,p_slug:branchSlug});
+     if(!sameContext())throw Error("畫面已切換，請回原總店確認分店清單。");
+     if(removed===false)throw Error("這間分店已不在此總店（可能已由同事移出）；請重新整理清單。");
+     if(removed!==true)throw Error("無法確認分店移除結果，請重新整理清單核對。");
+     return "已從「"+(group.name||groupId)+"」移出「"+(branch.name||branchSlug)+"」。";
    });return true;
  }
 return false;
