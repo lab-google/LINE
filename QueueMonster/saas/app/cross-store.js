@@ -94,18 +94,28 @@ export function crossRecords(){
     '<span class="customer-history-entry-open">點開查看這家店的專屬'+esc(type==="ticket"?"叫號進度":type==="reservation"?"預約資訊":"取餐進度")+' <span aria-hidden="true">›</span></span>'+
     '</button>';
  };
- const bookingHtml=bookings.length?bookings.slice(0,80).map(x=>
+ // The RPC returns up to 150 bookings/orders and 300 tickets. Show all
+ // returned records without making another request or hiding the oldest ones.
+ const previewLimit=80;
+ const historyList=(entries,empty,noun,renderEntry)=>{
+  if(!entries.length)return '<p class="muted">'+empty+'</p>';
+  const first=entries.slice(0,previewLimit).map(renderEntry).join("");
+  const rest=entries.slice(previewLimit);
+  return first+(rest.length?'<details class="customer-history-more" style="grid-column:1/-1"><summary>顯示其餘 '+rest.length+' 筆'+noun+'</summary>'+
+    '<div class="customer-history-grid">'+rest.map(renderEntry).join("")+'</div></details>':"");
+ };
+ const bookingHtml=historyList(bookings,"目前沒有預約紀錄。","預約",(x)=>
    item(x,"reservation","預約 "+(x.number||"—"),
      '預約時間：'+esc(x.day)+' '+esc(x.time)+' ・ '+esc(x.party||1)+' 位',
-     "open-cross-booking","data-id")).join(""):'<p class="muted">目前沒有預約紀錄。</p>';
- const ticketHtml=tickets.length?tickets.slice(0,80).map(x=>
+     "open-cross-booking","data-id"));
+ const ticketHtml=historyList(tickets,"目前沒有取號紀錄。","取號",(x)=>
    item(x,"ticket","我的號碼 "+(x.number||"—"),
      '取號：'+esc(formatTaipeiCreated(x.created_at))+' ・ '+esc(x.party||1)+' 人／組',
-     "open-cross-ticket","data-ticket")).join(""):'<p class="muted">目前沒有取號紀錄。</p>';
- const orderHtml=orders.length?orders.slice(0,80).map(x=>
+     "open-cross-ticket","data-ticket"));
+ const orderHtml=historyList(orders,"目前沒有訂餐紀錄。","訂單",(x)=>
    item(x,"order","訂單 "+(x.number||"—"),
      '取餐：'+esc(x.pickup_at)+' ・ NT$ '+esc(Number(x.total||0).toLocaleString("zh-TW")),
-     "open-cross-order","data-id")).join(""):'<p class="muted">目前沒有訂餐紀錄。</p>';
+     "open-cross-order","data-id"));
  const stale=crossStoreState.customerActivityError?'<p class="small">目前無法確認最新紀錄；請重新整理再試。</p>':"";
  return '<div class="customer-history-intro"><strong>我的歷史紀錄</strong>'+
    '<p class="small">每間店、每筆預約與訂單都可以直接點開。開啟後只顯示該筆紀錄，不再把不同店家的叫號資訊放在一起。</p></div>'+
