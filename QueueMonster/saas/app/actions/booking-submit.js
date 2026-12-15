@@ -1,3 +1,4 @@
+import {authState} from "../state/authState.js";
 import {bookingState} from "../state/bookingState.js";
 import {customerState} from "../state/customerState.js";
 import {lineState} from "../state/lineState.js";
@@ -11,6 +12,7 @@ import {jsStatus,menuChoiceReady,showActionFeedback} from "./../shared-ui.js";
 import {customerNoticeSuffix,sendBookingReply} from "./../line-session.js";
 import {selectCustomerDetail} from "../customer-detail.js";
 
+const bookingReceiptId=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function handleBookingSubmit(ev,b,a,id){
 if(a==="book-back"){bookingState.bookingConfirmationKey="";render();return true;}
  if(a==="book"&&customerState.customer?.booking_confirmation_required!==false){
@@ -36,12 +38,18 @@ if(a==="book-back"){bookingState.bookingConfirmationKey="";render();return true;
   if(!availableForParty(selected,party))throw Error("此時段已沒有足夠名額，請重新選擇時間。");
   const items=bookingState.bookingChosenItems.slice();
   const details=bookingRequestDetails(time,party,items);
+  const actor=authState.session?.user?.id,draft=bookingConfirmationFingerprint();
+  const isCurrent=()=>routeState.view==="customer"&&routeState.customerTab==="reserve"&&
+   details.merchant===routeState.slug&&actor===authState.session?.user?.id&&
+   lineState.lineLinkStatus==="linked"&&draft===bookingConfirmationFingerprint();
   const requestId=await customerBookingRequestId(details);
+  if(!isCurrent())throw Error("預約內容或登入狀態已變更，請重新確認後再送出。");
   const result=await rpc("so_book_with_contact_once",{p_slug:details.merchant,p_date:details.date,p_time:details.time,p_name:details.name,p_phone:details.phone,p_party:details.party,p_items:details.items,p_request_id:requestId});
-  if(typeof result?.id!=="string"||!result.id)throw Error("沒有收到可核對的預約回執，請以相同資料重試。");
+  if(typeof result?.id!=="string"||!bookingReceiptId.test(result.id)||typeof result.status!=="string"||!result.status)throw Error("沒有收到可核對的預約回執，請以相同資料重試。");
   // Clear only AFTER the database has acknowledged this ID. A lost response
   // leaves the same ID ready for a safe retry.
   clearCustomerBookingRequest(requestId);
+  if(!isCurrent())return "已收到預約回執，請以原 LINE 帳號到原店家的預約紀錄核對。";
   bookingState.chosenSlot="";bookingState.bookingChosenItems=[];bookingState.bookingConfirmationKey="";
   if(!selectCustomerDetail("reservation",result.id))routeState.customerTab="mine";
   if(result.status!=="CONFIRMED")return "先前送出的預約已找到，最新狀態："+jsStatus(result.status)+"。請在此查看預約詳情。";

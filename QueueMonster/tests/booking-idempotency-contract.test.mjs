@@ -38,7 +38,7 @@ test("LINE first customer UI retries the same request without repeating side eff
  assert.match(ui,/await customerBookingRequestId\(details\)/);
  assert.match(ui,/rpc\("so_book_with_contact_once"/);
  assert.match(ui,/p_request_id:requestId/);
- assert.match(ui,/if\(typeof result\?\.id!=="string"\|\|!result\.id\)throw Error\([^\n]+\);[\s\S]*?clearCustomerBookingRequest\(requestId\)/);
+ assert.match(ui,/if\(typeof result\?\.id!=="string"\|\|!bookingReceiptId\.test\(result\.id\)[^\n]*\)throw Error\([^\n]+\);[\s\S]*?clearCustomerBookingRequest\(requestId\)/);
  assert.match(ui,/if\(result\.replayed\)return/);
  const scripts=[...ui.matchAll(/<script\b[^>]*type=["']module["'][^>]*>([\s\S]*?)<\/script>/g)];
  assert.equal(scripts.length,1);
@@ -150,4 +150,38 @@ test("pickup dispatch reserves only after the final capacity check, and only sen
  const id=claim(true);
  assert.equal((await tracker.prepareIdForDispatch(sample,identity))(false),id);
  assert.equal((await tracker.prepareIdForDispatch({...sample,party:17},identity))(false),null);
+});
+
+
+test("reservation dispatch and receipt remain on the original shop, identity and exact draft",async()=>{
+ const testCase=async (source,mode)=>{
+ const booking={chosenSlot:"13:00",bookingParty:2,bookingChosenItems:[]};
+ const customer={customer:{booking_confirmation_required:false}};
+ const route={view:"customer",customerTab:"reserve",slug:"shop-a"},auth={session:{user:{id:"a"}}};
+ const counts={rpc:0,clear:0,detail:0,reply:0},stub=()=>{};
+ let result,err,busy=false;
+ const handle=new Function("authState","bookingState","customerState","lineState","routeState","act","validBookingContact","currentBookingSlots","availableForParty","bookingRequestDetails","bookingConfirmationFingerprint","customerBookingRequestId","rpc","clearCustomerBookingRequest","selectCustomerDetail","sendBookingReply","customerNoticeSuffix",
+ source.split("\n").filter(x=>!x.startsWith("import ")).join("\n").replaceAll("export ","")+"\nreturn handleBookingSubmit;")(
+ auth,booking,customer,{lineLinkStatus:"linked"},route,async fn=>{if(busy)return;busy=true;try{result=await fn();}catch(e){err=e.message;}finally{busy=false;}},
+ ()=>true,()=>[{time:"13:00"}],()=>true,()=>({merchant:"shop-a",date:"2026-12-17",time:"13:00",party:2,items:[]}),()=>JSON.stringify(booking),
+ async()=>{if(mode==="before-dispatch")route.slug="shop-b";return "request-id";},
+ async(_name,args)=>{if(args.p_slug!=="shop-a"||args.p_request_id!=="request-id")throw Error("wrong tenant or request id");counts.rpc++;if(mode==="after-dispatch"){route.slug="shop-b";booking.chosenSlot="14:00";}return {id:mode==="bad-receipt"?"not-a-uuid":"11111111-1111-4111-8111-111111111111",status:"CONFIRMED",replayed:mode==="replayed"};},
+ id=>{if(id!=="request-id")throw Error("incorrect retry key cleanup");counts.clear++;},()=>{counts.detail++;return true;},async()=>{counts.reply++;return null;},()=>"");
+ await (mode==="double-click"?Promise.all([handle(null,null,"book"),handle(null,null,"book")]):handle(null,null,"book"));
+ return {counts,draft:booking.chosenSlot,result,err};
+};
+ const source=fs.readFileSync(path.join(root,"saas/app/actions/booking-submit.js"),"utf8");
+ const before=await testCase(source,"before-dispatch");
+ assert.deepEqual(before.counts,{rpc:0,clear:0,detail:0,reply:0});
+ assert.equal(before.draft,"13:00");
+ const late=await testCase(source,"after-dispatch");
+ assert.deepEqual(late.counts,{rpc:1,clear:1,detail:0,reply:0});
+ assert.equal(late.draft,"14:00");assert.match(late.result,/原店家/);
+ const bad=await testCase(source,"bad-receipt");
+ assert.deepEqual(bad.counts,{rpc:1,clear:0,detail:0,reply:0});
+ assert.match(bad.err,/相同資料重試/);
+ const replay=await testCase(source,"replayed");
+ assert.deepEqual(replay.counts,{rpc:1,clear:1,detail:1,reply:0});
+ const double=await testCase(source,"double-click");
+ assert.deepEqual(double.counts,{rpc:1,clear:1,detail:1,reply:1});
 });
