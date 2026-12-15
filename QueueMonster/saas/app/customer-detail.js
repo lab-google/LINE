@@ -107,14 +107,19 @@ export function renderCustomerDetail(){
  const {deadline,remaining}=pickupCancellation(order),canCancel=remaining>0;
  const expired="已超過顧客自行取消期限，等待店家接單。";
  const title=order.status==="NEW"?"訂單已送出":order.status==="READY"?"餐點已完成待取":
-   ["REJECTED","CANCELLED"].includes(order.status)?"訂單已取消":
+   order.status==="REJECTED"?"店家未接單":
+   ["CANCELLED","CANCELED"].includes(order.status)?"訂單已取消":
    order.status==="PICKED_UP"?"已完成取餐":"訂單"+pickupStatusLabel(order.status);
+ const pickupNote=order.status==="REJECTED"?"店家未接受這張訂單，不需要前往取餐。如有疑問請聯絡店家。":
+   ["CANCELLED","CANCELED"].includes(order.status)?"這張訂單已取消，不需要前往取餐。":
+   order.status==="PICKED_UP"?"這張訂單已取餐完成。":
+   order.status==="READY"?"餐點已完成，請前往店家取餐。":"請依目前訂單進度安排取餐。";
  const items=(Array.isArray(order.items)?order.items:[]).map(x=>
    '<div class="customer-detail-item"><span>'+esc(x.name||"餐點")+' × '+esc(x.qty||1)+'</span></div>').join("");
  return '<section class="card customer-detail-screen" data-customer-detail="order" data-pickup-grace-record>'+back()+
    heading(title,shop,"訂單編號 "+(order.number||"—"),canCancel?
      "顧客可於下單後 15 秒內取消，倒數結束才會交給店家。":
-     order.status==="NEW"?expired:"請依目前訂單進度安排取餐。",canCancel?expired:"")+
+     order.status==="NEW"?expired:pickupNote,canCancel?expired:"")+
    '<div class="customer-detail-fields">'+meta("取餐時間",order.pickup_at)+
      meta("取餐方式",order.scheduled?"指定時間":"立即取餐")+
      meta("目前狀態",pickupStatusLabel(order.status))+

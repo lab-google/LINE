@@ -127,3 +127,21 @@ test("customer pickup cancel closes exactly 15 seconds after creation",()=>{
  assert.equal(pickupCancellation({...order,status:"READY"},start).remaining,0);
  assert.equal(pickupCancellation({...order,created_at:"unknown"},start).remaining,0);
 });
+
+
+test("terminal pickup detail tells a customer not to travel and identifies a merchant rejection",()=>{
+ const h=harness();h.routeState.detailKind="order";
+ for(const [status,title,note] of [
+  ["REJECTED","店家未接單","店家未接受這張訂單，不需要前往取餐"],
+  ["CANCELLED","訂單已取消","這張訂單已取消，不需要前往取餐"],
+  ["CANCELED","訂單已取消","這張訂單已取消，不需要前往取餐"],
+  ["PICKED_UP","已完成取餐","這張訂單已取餐完成。"],
+  ["READY","餐點已完成待取","餐點已完成，請前往店家取餐。"]
+ ]){
+  h.pickupState.customerHistory.orders=[{id:uuid,status,number:"QA-019"}];
+  const html=h.renderCustomerDetail();
+  assert.ok(html.includes("<h2>"+title+"</h2>"),status);
+  assert.ok(html.includes(note),status);
+  assert.doesNotMatch(html,/請依目前訂單進度安排取餐|data-act="pickup-cancel"/,status);
+ }
+});
