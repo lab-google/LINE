@@ -505,3 +505,29 @@ test("merchant coupon list distinguishes read failure and discards replies after
  assert.doesNotMatch(renderCouponAdmin(),/B-CODE/);
 })(assert,source("saas/app/pickup-coupons.js"));
 });
+
+
+test("merchant pickup status acknowledges only a matching changed receipt and never replays an uncertain update",async()=>{
+ const check=async (source,receipt,readFails=false)=>{
+ const auth={session:{user:{id:"qa-actor"}}},route={slug:"qa-shop",view:"staff"},staff={staffTab:"orders",staff:{role:"OWNER"}};
+ const state={staff:{can_update:true},staffSlug:"qa-shop"};
+ let writes=0,reads=0,message="",failed=false;
+ const update=new Function("authState","routeState","staffState","act","rpc","pickupStatusLabel","confirm",
+  source.split("\n").filter(l=>!l.startsWith("import ")).join("\n").replaceAll("export ","")+
+  "\nreturn updateStaffPickupOrder;")(auth,route,staff,async fn=>{message=await fn();},async()=>{writes++;return receipt;},String,()=>true);
+ try{await update(state,async()=>{reads++;if(!readFails)state.staff={can_update:true};},
+  {id:"qa-order",expected:"PREPARING",desired:"READY"});}catch(e){failed=true;message=e.message;}
+ return {writes,reads,failed,hidden:!state.staff,message};
+};
+ const js=source("saas/app/staff/pickup-order-status.js");
+ const ok=await check(js,{changed:true,status:"READY"});
+ assert.deepEqual(ok,{writes:1,reads:0,failed:false,hidden:false,message:"訂單狀態已更新為：READY"});
+ for(const wrong of [null,{changed:true,status:"PREPARING"},{changed:false,status:"READY"}]){
+  const result=await check(js,wrong);
+  assert.deepEqual([result.writes,result.reads,result.failed,result.hidden],[1,1,true,false]);
+  assert.match(result.message,/已重新讀取清單.*未自動重送/);
+ }
+ const offline=await check(js,null,true);
+ assert.deepEqual([offline.writes,offline.reads,offline.failed,offline.hidden],[1,1,true,true]);
+ assert.match(offline.message,/請重新讀取取餐訂單/);
+});
