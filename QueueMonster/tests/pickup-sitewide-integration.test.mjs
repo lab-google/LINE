@@ -373,21 +373,22 @@ function analyticsHarness(){
 
 test("analytics snapshots cannot leak across merchant or account changes and require correct range receipts",async()=>{
  const {env,calls,loadStaffAnalytics,readyStaffAnalytics}=analyticsHarness();
- const pickup={popular_items:[],pickup_hours:[]};
+ const pickup={popular_items:[],pickup_hours:[],ready_recorded:0,on_time:0};
+ const summary=(days,n)=>({days,reservations:{total:0,cancelled:0,no_show:0},queue:{total:0,completed:0,avg_wait_minutes:null},orders:{total:0,valid:0,rejected:0,pending:0,accepted:0,preparing:0,ready:0,picked_up:0,amount:0},daily:[{date:"2026-12-07",reservations:n,tickets:0,orders:0,order_amount:0}]});
  const old=loadStaffAnalytics();
  assert.equal(readyStaffAnalytics(),null,"in-flight report is never exportable");
  env.routeState.slug="qa-store-b";
  const next=loadStaffAnalytics();
  assert.equal(calls[2].params.p_slug,"qa-store-b");
  assert.equal(calls[3].params.p_days,7);
- calls[2].resolve({days:7,daily:[{reservations:12}]});calls[3].resolve(pickup);await next;
+ calls[2].resolve(summary(7,12));calls[3].resolve(pickup);await next;
  assert.equal(readyStaffAnalytics().slug,"qa-store-b");
- calls[0].resolve({days:7,daily:[{reservations:99}]});calls[1].resolve(pickup);await old;
+ calls[0].resolve(summary(7,99));calls[1].resolve(pickup);await old;
  assert.equal(readyStaffAnalytics().data.daily[0].reservations,12);
  env.authState.session={user:{id:"qa-other-merchant"}};
  assert.equal(readyStaffAnalytics(),null,"changing the verified account invalidates an otherwise matching report");
  const mismatched=loadStaffAnalytics();
- calls[4].resolve({days:30,daily:[{reservations:99}]});calls[5].resolve(pickup);await mismatched;
+ calls[4].resolve(summary(30,99));calls[5].resolve(pickup);await mismatched;
  assert.equal(env.staffState.staffAnalytics.status,"error");
  assert.equal(readyStaffAnalytics(),null);
  env.staffState.staff.role="STAFF";

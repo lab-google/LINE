@@ -24,6 +24,18 @@ export function readyStaffAnalytics(){
   return report?.status==="ready"?report:null;
 }
 
+const counts=(row,keys)=>keys.every(key=>Number.isSafeInteger(row?.[key])&&row[key]>=0);
+function analyticsReceiptMatches(summary,pickup,days){
+ return summary?.days===days&&
+   counts(summary.reservations,["total","cancelled","no_show"])&&
+   counts(summary.queue,["total","completed"])&&
+   (summary.queue.avg_wait_minutes===null||Number.isFinite(summary.queue.avg_wait_minutes))&&
+   counts(summary.orders,["total","valid","rejected","pending","accepted","preparing","ready","picked_up"])&&Number.isFinite(summary.orders.amount)&&
+   Array.isArray(summary.daily)&&summary.daily.every(row=>
+     typeof row?.date==="string"&&/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(row.date)&&counts(row,["reservations","tickets","orders"])&&Number.isFinite(row.order_amount))&&
+   counts(pickup,["ready_recorded","on_time"])&&Array.isArray(pickup.popular_items)&&Array.isArray(pickup.pickup_hours);
+}
+
 export async function loadStaffAnalytics(){
   const scope=activeAnalyticsScope();
   if(!scope)return;
@@ -33,8 +45,7 @@ export async function loadStaffAnalytics(){
   try{
     const [summary,pickupDetail]=await Promise.all([rpc("so_staff_analytics",params),rpc("so_pickup_analytics",params)]);
     if(scopedAnalytics()!==report)return;
-    if(summary?.days!==scope.days||!Array.isArray(summary.daily)||
-       !Array.isArray(pickupDetail?.popular_items)||!Array.isArray(pickupDetail?.pickup_hours))
+    if(!analyticsReceiptMatches(summary,pickupDetail,scope.days))
       throw Error("營運分析回傳不完整，請重新查詢。");
     report.data={...summary,pickupDetail};
     report.status="ready";

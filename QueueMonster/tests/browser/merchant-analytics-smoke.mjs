@@ -33,7 +33,7 @@ try{
    const qa=window.qa={calls:[],pending:[],replies:[]};
    l.lineConfig={};l.lineConfigSlug=slug;
    const response=(kind,days,empty=false)=>kind==='so_staff_analytics'
-    ?{days,reservations:{total:empty?0:days*100+23},queue:{total:empty?0:17},orders:{valid:empty?0:4,amount:empty?0:446},
+    ?{days,reservations:{total:empty?0:days*100+23,cancelled:0,no_show:0},queue:{total:empty?0:17,completed:0,avg_wait_minutes:null},orders:{total:empty?0:4,valid:empty?0:4,rejected:0,pending:0,accepted:0,preparing:0,ready:0,picked_up:0,amount:empty?0:446},
       daily:empty?[]:[{date:'2026-12-07',reservations:days*100+23,tickets:17,orders:4,order_amount:446}]}
     :{ready_recorded:empty?0:3,on_time:empty?0:2,popular_items:[],pickup_hours:[]};
    qa.resolve=(days,mode='normal')=>{
