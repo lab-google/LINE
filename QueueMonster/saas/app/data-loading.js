@@ -212,12 +212,20 @@ export async function load(){
 }
 
 export async function act(fn){if(feedbackState.busy)return;feedbackState.busy=true;feedbackState.err="";feedbackState.flash="";showActionFeedback("正在儲存，請勿重複點擊。","pending");
+ const pageFlags=document.documentElement?.dataset;
+ try{
+ if(pageFlags)pageFlags.lineSaasActionPending="true";
  document.querySelectorAll("button[data-act],input[data-status-kind],input[data-delete-kind]").forEach(x=>x.disabled=true);
- try{const m=await fn();await load();feedbackState.flash=m||"已成功儲存";
+ const m=await fn();await load();feedbackState.flash=m||"已成功儲存";
  const hasNoticeProblem=/提醒暫時無法送出|LINE 通知失敗|LINE 通知暫時|官方帳號查詢失敗|邀請信未能寄出/.test(feedbackState.flash);
  showActionFeedback(feedbackState.flash,hasNoticeProblem?"warning":"success")}
  catch(e){feedbackState.err=customerFacingError(e);showActionFeedback(feedbackState.err,"error")}
- finally{feedbackState.busy=false;render()}
+ finally{
+  if(pageFlags)delete pageFlags.lineSaasActionPending;
+  feedbackState.busy=false;
+  document.dispatchEvent?.(new Event("line-saas-action-settled"));
+  render();
+ }
 }
 
 export function checked(prefix){const m={};document.querySelectorAll("."+prefix).forEach(x=>{m[x.dataset.feature]=x.checked});return m}

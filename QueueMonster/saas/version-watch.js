@@ -12,7 +12,8 @@
   let latest = "";
   let fetching = false;
   let checkingPage = false;
-  let notice;
+  let notice, noticeText;
+  const updateMessage = "網站已有新版本，完成目前的輸入或操作後會自動更新。";
 
   function changed(el) {
     if (!el.isConnected) return false;
@@ -47,8 +48,12 @@
     return ["liff.state", "code", "state", "access_token"].some(key => q.has(key));
   }
 
+  function operationInFlight() {
+    return document.documentElement.dataset.lineSaasActionPending === "true";
+  }
+
   function safeToReload() {
-    return !document.hidden && !lineIsRedirecting() && !unsavedChanges() &&
+    return !operationInFlight() && !document.hidden && !lineIsRedirecting() && !unsavedChanges() &&
       !busyWithInput() && (Date.now() - lastActivity >= IDLE_MS);
   }
 
@@ -60,18 +65,22 @@
       "max-width:min(410px,calc(100vw - 28px));background:#153b33;color:#fff;"+
       "padding:12px 14px;border-radius:12px;box-shadow:0 8px 25px #0003;"+
       "font:14px/1.5 system-ui,sans-serif";
-    const text = document.createElement("span");
-    text.textContent = "網站已有新版本，完成目前的輸入或操作後會自動更新。";
+    noticeText = document.createElement("span");
+    noticeText.textContent = updateMessage;
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "現在更新";
     button.style.cssText = "margin-left:10px;padding:6px 9px;border:0;border-radius:6px;"+
       "background:#fff;color:#153b33;cursor:pointer;font:inherit";
     button.addEventListener("click", () => {
+      if (operationInFlight()) {
+        noticeText.textContent = "正在處理這次操作，請等結果出現後再更新。";
+        return;
+      }
       if (unsavedChanges() && !confirm("目前輸入的資料可能尚未儲存，確定現在更新網頁？")) return;
       void tryReload(true);
     });
-    notice.append(text,button);
+    notice.append(noticeText,button);
     document.body.append(notice);
   }
 
@@ -96,8 +105,8 @@
   }
 
   async function tryReload(manual) {
-    if (!latest || checkingPage || (!manual && !safeToReload())) {
-      if (latest && unsavedChanges()) showNotice();
+    if (!latest || checkingPage || operationInFlight() || (!manual && !safeToReload())) {
+      if (latest && (unsavedChanges() || operationInFlight())) showNotice();
       return;
     }
     checkingPage = true;
@@ -111,7 +120,7 @@
       const html = await response.text();
       const build = html.match(/<meta\s+name="line-saas-build"\s+content="([0-9a-f]{40})"/i);
       if (!build || build[1] !== latest) return;
-      if (!manual && !safeToReload()) return;
+      if (operationInFlight() || (!manual && !safeToReload())) return;
       location.replace(url.href); // 保留 LIFF 店家、頁籤、預約參數及 hash
     } catch (e) {
       console.debug("[LINE version] Page not ready", e);
@@ -134,6 +143,10 @@
     }
     lastActivity = Date.now();
   }, true);
+  document.addEventListener("line-saas-action-settled", () => {
+    lastActivity = Date.now();
+    if (noticeText) noticeText.textContent = updateMessage;
+  });
   document.addEventListener("pointerdown", () => { lastActivity = Date.now(); }, {passive: true, capture: true});
   document.addEventListener("keydown", () => { lastActivity = Date.now(); }, true);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void checkVersion(); });
