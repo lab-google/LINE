@@ -1,3 +1,4 @@
+import {authState} from "../state/authState.js";
 import {feedbackState} from "../state/feedbackState.js";
 import {routeState} from "../state/routeState.js";
 import {sharedUiState} from "../state/sharedUiState.js";
@@ -47,6 +48,10 @@ if(a==="undo-staff"){
 
  if(a==="call-selected"){
   if(!id||!staffState.staff||!["OWNER","MANAGER","PLATFORM"].includes(staffState.staff.role))return true;
+  const merchant=routeState.slug,day=routeState.day,actor=authState.session?.user?.id,role=staffState.staff.role,tab=staffState.staffTab;
+  const sameQueue=()=>routeState.view==="staff"&&routeState.slug===merchant&&routeState.day===day&&
+   actor===authState.session?.user?.id&&role===staffState.staff?.role&&tab===staffState.staffTab;
+  if(!merchant||!actor||!sameQueue())return true;
   const reason=window.prompt("指定叫號原因（必填，2～200 字，將保留操作紀錄）：","");
   if(reason===null)return true;
   const why=reason.trim();
@@ -54,9 +59,18 @@ if(a==="undo-staff"){
     showActionFeedback("請輸入 2～200 字的指定叫號原因，不可包含控制字元。","error");return true;
   }
   await act(async()=>{
-    const result=await rpc("so_staff_call_selected",{p_slug:routeState.slug,p_ticket_id:id,p_reason:why});
-    if(result.ticket_id&&result.number)sharedUiState.lastStaffChange={kind:"ticket",id:result.ticket_id,label:result.number,before:"WAITING",after:"CALLED",slug:routeState.slug,day:routeState.day};
+    if(!sameQueue())throw Error("叫號畫面已切換，請在目前門市重新選擇號碼。");
+    const result=await rpc("so_staff_call_selected",{p_slug:merchant,p_ticket_id:id,p_reason:why});
+    if(result?.success!==true||result.ticket_id!==id||typeof result.number!=="string"||!result.number.trim()||
+       typeof result.line_call_event_id!=="string"||!result.line_call_event_id.trim()){
+     const previous=sharedUiState.lastStaffChange;
+     if(sameQueue()&&previous?.slug===merchant&&previous.id===id)sharedUiState.lastStaffChange=null;
+     throw Error("未能確認指定叫號結果。請回原門市重新整理並核對號碼，不要再次叫號。");
+    }
+    if(!sameQueue())throw Error("畫面已切換。原門市已收到這次叫號回執，請回原門市核對，不要重送。");
+    sharedUiState.lastStaffChange={kind:"ticket",id:result.ticket_id,label:result.number,before:"WAITING",after:"CALLED",slug:merchant,day};
     const notice=await notifyLineCalled(result.number,result.ticket_id,result.line_call_event_id);
+    if(!sameQueue())throw Error("畫面已切換。原門市已收到這次叫號回執，請回原門市核對，不要重送。");
     return "已指定叫號 "+result.number+"；"+notice;
   });return true;
  }
