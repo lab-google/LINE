@@ -103,14 +103,16 @@ test("booking receipt traps keyboard focus and restores its opener on both close
  assert.equal(JSON.stringify(customer),original,"receipt closing must not alter the booking");
 });
 
-test("contact editor keeps draft and restores Save/Cancel after a failed update",async()=>{
+test("contact editor preserves draft but disables direct resending after an unconfirmed update",async()=>{
  const actions=readFileSync(path.join(root,"saas/app/actions/booking-record-actions.js"),"utf8");
  const loading=readFileSync(path.join(root,"saas/app/data-loading.js"),"utf8");
- const act=loading.match(/export async function act\(fn\)\{[\s\S]*?\n finally[^\n]*\n\}/);
+ const act=loading.match(/export async function act\(fn\)\{[\s\S]*?(?=\n\nexport function checked)/);
  assert.ok(act,"exercise the real action locking and rerender implementation");
- const save={disabled:false},cancel={disabled:false},disabledBefore={disabled:true};
+ const save={disabled:false,dataset:{act:"save-book-contact"}},cancel={disabled:false,dataset:{act:"close-book-contact"}},disabledBefore={disabled:true};
+ const alert={hidden:true};
  const modal={
-   isConnected:true,
+   isConnected:true,contactBookingId:"mock-book",contactScope:{actor:"qa",merchant:"mock-shop"},
+   querySelector:()=>alert,
    querySelectorAll:()=>[save,cancel,disabledBefore].filter(x=>!x.disabled),
    remove(){this.isConnected=false;}
  };
@@ -120,16 +122,18 @@ test("contact editor keeps draft and restores Save/Cancel after a failed update"
  const handler=runInNewContext(act[0].replace("export ","")+"\n"+actions.slice(actions.indexOf("export async function handleBookingRecordActions")).replace("export ","")+"\nhandleBookingRecordActions;",{
    document:{
      getElementById:id=>id==="booking-contact-overlay"&&modal.isConnected?modal:null,
-     querySelectorAll:()=>[save,cancel,disabledBefore,globalButton]
+     querySelectorAll:()=>[save,cancel,disabledBefore,globalButton],dispatchEvent:()=>{}
    },
    routeState:{slug:"mock-shop"},feedbackState:state,bookingState,
+   authState:{session:{user:{id:"qa"}}},customerState:{customer:{my_reservations:[{id:"mock-book",status:"CONFIRMED"}]}},
+   closeBookingContact:node=>node.remove(), Event,
    val:id=>elements[id].value,normalizeBookingPhone:String,
    rpc:async(...args)=>{
     writes.push(args);
     assert.equal(save.disabled,true);
     assert.equal(cancel.disabled,true);
     if(writes.length===1)throw Error("mocked failure");
-    return {changed:true};
+    return {id:"mock-book",changed:true,event_id:"abcdef01-1234-4567-8234-abcdefabcdef"};
    },
    sendLineNotice:async(...args)=>{notices.push(args);return "mocked notification";},
    customerFacingError:e=>e.message,showActionFeedback:(message,kind)=>feedback.push([message,kind]),
@@ -140,11 +144,16 @@ test("contact editor keeps draft and restores Save/Cancel after a failed update"
  assert.equal(elements["contact-edit-name"].value,"測試顧客");
  assert.equal(elements["contact-edit-phone"].value,"0900000000");
  assert.equal(feedback.at(-1)[1],"error");
- assert.equal(save.disabled,false);
+ assert.equal(save.disabled,true);
  assert.equal(cancel.disabled,false);
+ assert.match(alert.textContent,/不要直接重送/);
  assert.equal(disabledBefore.disabled,true);
  assert.equal(notices.length,0);
  assert.equal(writes.length,1);
+ assert.equal(await handler(null,save,"save-book-contact","mock-book"),true);
+ assert.equal(writes.length,1, "blocked even if a second click is programmatically delivered");
+ // A fresh dialog after the customer re-reads the reservation may try again.
+ modal.contactUnconfirmed=false;save.disabled=false;
  assert.equal(await handler(null,save,"save-book-contact","mock-book"),true);
  assert.equal(modal.isConnected,false);
  assert.deepEqual(JSON.parse(JSON.stringify(writes[0])),JSON.parse(JSON.stringify(writes[1])));
