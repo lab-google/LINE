@@ -259,8 +259,9 @@ export function renderCustomerPickup(previewCatalog=null){
   '<p class="small">到店付款。</p>'+
   (pickupState.groupId?(
     pickupState.groupData?.submitted?'<p class="notice">團購已完成下單。請到上方查看訂單狀態。</p>':
+    (pickupState.groupData?.owner&&groupDraft?.unsaved?'<p class="notice" role="status">餐點變更尚未儲存。請先儲存你的餐點，再送出整張團購訂單。</p>':"")+
     '<div class="staff-actionbar">'+btn("儲存我的餐點到團購","pickup-group-save","primary",groupDraft?"":"disabled")+
-      (pickupState.groupData?.owner?btn("主揪送出整張訂單","pickup-group-submit","outline",(!groupDraft||(immediate&&!openNow)||!pickupSelectedSlotOpen(pickupState))?'disabled':''):'')+'</div>'
+      (pickupState.groupData?.owner?btn("主揪送出整張訂單","pickup-group-submit","outline",(!groupDraft||groupDraft.unsaved||(immediate&&!openNow)||!pickupSelectedSlotOpen(pickupState))?'disabled':''):'')+'</div>'
    ):'<div data-pickup-review-controls>'+renderIndividualPickupCheckout(pickupState)+'</div>')+
   history);
 }
@@ -409,20 +410,36 @@ export async function handlePickupAction(ev,b,a,id){
  }
  if(a==="pickup-group-submit"){
    const draft=pickupGroupDraftReceipt(pickupState);
-   if(!draft||!pickupState.groupData?.owner)return true;
+   if(!draft||pickupState.groupData?.owner!==true)return true;
+   if(draft.unsaved){showActionFeedback("請先儲存你的餐點，再送出整張團購訂單。","error");return true;}
    if(!validPickupContactPhone()){window.alert("主揪請先填寫有效的聯絡電話");return true;}
    if(!pickupSelectedSlotOpen(pickupState)){window.alert("請先選可用的取餐時間");return true;}
+   const args=()=>({
+     p_slug:draft.slug,p_group:draft.id,
+     p_date:pickupState.method==="immediate"?null:pickupState.day,
+     p_time:pickupState.method==="immediate"?null:pickupState.slot,
+     p_note:pickupState.note,p_immediate:pickupState.method==="immediate",
+     p_customer_phone:normalizeTaiwanPhone(pickupContactPhone(pickupState))
+   });
+   const payload=args(),sameDraft=()=>{
+     const current=pickupGroupDraftReceipt(pickupState);
+     return current?.scope===draft.scope&&current.generation===draft.generation&&
+       !current.unsaved&&pickupState.groupData?.owner===true&&JSON.stringify(args())===JSON.stringify(payload);
+   };
    if(!window.confirm("確定統一送出團體訂單？送出後其他人不能再修改。"))return true;
    await act(async()=>{
-     const result=await rpc("so_pickup_group_submit",{
-       p_slug:draft.slug,p_group:draft.id,
-       p_date:pickupState.method==="immediate"?null:pickupState.day,
-       p_time:pickupState.method==="immediate"?null:pickupState.slot,
-       p_note:pickupState.note,p_immediate:pickupState.method==="immediate",
-       p_customer_phone:normalizeTaiwanPhone(pickupContactPhone(pickupState))
-     });
+     if(!sameDraft()||!validPickupContactPhone()||!pickupSelectedSlotOpen(pickupState))
+       throw Error("團購內容或取餐時段已變更，請重新確認。");
+     const unconfirmed=()=>Error("無法確認是否已送出，請更新原團購或查閱歷史訂單。");
+     let result;
+     try{result=await rpc("so_pickup_group_submit",payload);}catch(error){
+       if(!sameDraft())throw unconfirmed();
+       throw Error((error?.message?error.message+"。":"")+unconfirmed().message);
+     }
+     if(!pickupOrderId.test(result?.id||"")||typeof result.number!=="string"||!result.number.trim())throw unconfirmed();
+     if(!sameDraft())throw Error("已收到原團購回執。畫面已切換，請回原門市查閱訂單。");
      pickupState.cart={};pickupState.note="";
-     return "團購已送出："+result.number+"（15 秒內可取消）";
+     return (result.existing===true?"團購先前已送出：":"團購已送出：")+result.number+"。請到訂單紀錄查看最新狀態。";
    });return true;
  }
  if(a==="pickup-refresh"){await load();return true;}

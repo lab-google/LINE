@@ -69,7 +69,7 @@ export async function loadPickupGroupDraft(state){
 export function pickupGroupDraftReceipt(state){
  const id=groupIdFromPage(),key=keyFor(id);
  return ready&&key&&key===scope&&state.groupId===id&&state.groupData&&!state.groupData.submitted?
-  {scope:key,slug:routeState.slug,id,generation:sequence}:null;
+  {scope:key,slug:routeState.slug,id,generation:sequence,unsaved:signature(state.cart)!==baseline}:null;
 }
 export function confirmSavedPickupGroupDraft(receipt,items){
  if(receipt.scope===scope&&keyFor(groupIdFromPage())===scope)baseline=signature(cartFromLines(items));
