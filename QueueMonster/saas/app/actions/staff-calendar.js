@@ -13,11 +13,11 @@ import {loadStaffAnalytics,readyStaffAnalytics} from "../staff/analytics.js";
 
 export async function handleStaffCalendar(ev,b,a,id){
 if(a==="pickup-calendar-prev"||a==="pickup-calendar-next"){
-   if(calendarState.calendarLoading||!calendarState.pickupCalendarResult)return true;
+   if(calendarState.pickupCalendarLoading||!calendarState.pickupCalendarResult)return true;
    const p=(calendarState.pickupCalendarPage||1)+(a==="pickup-calendar-next"?1:-1);
    const max=Math.max(1,Math.ceil(Number(calendarState.pickupCalendarResult.total||0)/100));
    if(p<1||p>max)return true;
-   calendarState.pickupCalendarPage=p;void loadBookingCalendar(calendarState.calendarPage);return true;
+   calendarState.pickupCalendarPage=p;void loadBookingCalendar(calendarState.calendarPage,"pickup");return true;
  }
  if(a==="calendar-mode"){
    const mode=b.dataset.mode;
@@ -41,13 +41,15 @@ if(a==="pickup-calendar-prev"||a==="pickup-calendar-next"){
    try{calendarPeriod(calendarState.calendarMode,date);}catch(e){showActionFeedback("請選擇正確日期。","error");return true;}
    calendarState.calendarAnchor=date;calendarState.calendarPage=1;void loadBookingCalendar(1);return true;
   }
-  if(a==="calendar-refresh"){void loadBookingCalendar(calendarState.calendarPage);return true;}
+  if(a==="calendar-refresh"||a==="pickup-calendar-refresh"){
+   void loadBookingCalendar(calendarState.calendarPage,a==="calendar-refresh"?"booking":"pickup");return true;
+  }
   if(a==="calendar-page-prev"||a==="calendar-page-next"){
    if(!calendarState.calendarResult||calendarState.calendarLoading)return true;
    const target=calendarState.calendarPage+(a==="calendar-page-prev"?-1:1);
    const last=Math.max(1,Math.ceil(Number(calendarState.calendarResult.total||0)/100));
    if(target<1||target>last)return true;
-   void loadBookingCalendar(target);return true;
+   void loadBookingCalendar(target,"booking");return true;
   }
   if(a==="historical-search"){
     const filters=readHistoryFilterDraft(),{p_search:search,p_date_from:from,p_date_to:to}=filters;

@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read=file=>readFileSync(new URL('../saas/app/'+file,import.meta.url),'utf8')
   .replace(/^import .*?;\s*$/gm,'').replace(/\bexport /g,'');
 function harness(){
- const c={calendarState:{calendarMode:'day',calendarAnchor:'2026-12-07',calendarStatus:'ALL',calendarPage:1,calendarRequestToken:0},
+ const c={authState:{session:{user:{id:"fixture-user"}}},calendarState:{calendarMode:'day',calendarAnchor:'2026-12-07',calendarStatus:'ALL',calendarPage:1,calendarRequestToken:0},
   routeState:{slug:'fixture-a',view:'staff'},staffState:{staffTab:'calendar',staff:{tenant:{}}},authReady:()=>true,
   render:()=>{},box:(t,h)=>t+h,btn:(a,b)=>a+':'+b,esc:String,stat:(a,b)=>a+':'+b,
   field:()=>'',selectedItemsHtml:()=>'',tag:()=>'',calls:[]};

@@ -92,7 +92,7 @@ document.addEventListener("change",async ev=>{
  }
  if(el.id==="calendar-status"){
    if(!["ALL","CONFIRMED","CHECKED_IN","COMPLETED","CANCELLED","NO_SHOW"].includes(el.value))return;
-   calendarState.calendarStatus=el.value;calendarState.calendarPage=1;void loadBookingCalendar(1);return;
+   calendarState.calendarStatus=el.value;calendarState.calendarPage=1;void loadBookingCalendar(1,"booking");return;
  }
  if(el.id==="customer-flag-picker"){staffState.customerFlagSelected=el.value;render();return;}
  if(el.id==="customer-day"){routeState.day=el.value;bookingState.chosenSlot="";bookingState.serviceSlotPreview=null;serviceUnitsState.unitConfirmKey="";await load();return;}

@@ -57,10 +57,10 @@ test("calendar UI is a separate read-only staff view with real server totals, pa
  assert.match(app,/nav\("預約日曆","calendar",staffTab,"staff"\)/);
  assert.match(app,/else if\(staffTab==="calendar"\)\{\s*html=renderStaffCalendar\(\{html\}\)/);
  assert.match(app,/function renderStaffCalendar\(\{html\}\)\{\s*html\+=bookingCalendarPanel\(\)/);
- assert.match(app,/async function loadBookingCalendar\(page=calendarPage\)/);
+ assert.match(app,/async function loadBookingCalendar\(page=calendarPage,lane="both"\)/);
  assert.match(app,/rpc\("so_staff_reservation_calendar",\{/);
  assert.match(app,/p_slug:merchant,p_start:period\.start,p_end:period\.end/);
- assert.match(app,/p_status:calendarStatus,p_page:page,p_page_size:100/);
+ assert.match(app,/p_status:status,p_page:page,p_page_size:100/);
  assert.match(app,/calendarRequestToken/);
  assert.match(app,/calendarTenant/);
  assert.match(app,/data-act="calendar-day"/);
