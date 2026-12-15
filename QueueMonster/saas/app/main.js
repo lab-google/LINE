@@ -10,6 +10,7 @@ import {initializeClickActions} from "./click-actions.js";
 import {initializeFormEvents} from "./form-events.js";
 import {initializeStartup} from "./startup.js";
 import {initializePickupMode} from "./pickup-mode.js";
+import {initializeQueueProgressNetwork} from "./queue-progress.js";
 
 // Initialize each domain before registering listeners and starting network reads.
 initializeLineSession();
@@ -26,4 +27,5 @@ initializeDataLoading();
 initializeClickActions();
 initializeFormEvents();
 initializePickupMode();
+initializeQueueProgressNetwork();
 initializeStartup();

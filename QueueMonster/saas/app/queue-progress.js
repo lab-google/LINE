@@ -44,13 +44,14 @@ function queueProgressScope(){
 
 export async function refreshQueueProgress(){
  const scope=queueProgressScope();
- if(!scope||queueProgressPending?.key===scope.key)return;
+ if(!scope||navigator.onLine===false||queueProgressPending?.key===scope.key)return;
  queueProgressPending=scope;
  const current=()=>queueProgressPending===scope&&queueProgressScope()?.key===scope.key;
  try{
   // The backend resolves the ticket's session; both queue modes use the same public RPC.
   const data=await rpc("so_queue_live",{p_slug:scope.shop,p_ticket_id:scope.ticket});
   if(!current())return;
+  if(navigator.onLine===false){queueProgressUnavailable(scope);render();return;}
   if(!data||typeof data!=="object"||Array.isArray(data))throw Error("Invalid queue progress receipt");
   // A valid shop response may have no personal ticket. Its public progress
   // remains usable when no personal ticket is returned. If the receipt itself
@@ -105,20 +106,38 @@ export function queueNearAlertControls(ticket,status){
   '<p class="small">每張號碼最多提醒一次；送達取決於是否加入店家 LINE OA 好友及 LINE 訊息額度。此功能不會持續推播每次叫號變化。</p></div>';
 }
 
+// Only customer progress owns this check. History and merchant routes remain independent.
+export function queueProgressUnavailable(scope=queueProgressScope()){
+ if(scope&&navigator.onLine===false){
+  queueProgressErrorScope=scope.key;
+  if(queueProgressPending?.key===scope.key)queueProgressPending=null;
+ }
+ return !!scope&&(navigator.onLine===false||queueProgressErrorScope===scope.key);
+}
+
+export function initializeQueueProgressNetwork(){
+ window.addEventListener("offline",()=>{
+  if(queueProgressUnavailable())render();
+ });
+ window.addEventListener("online",()=>{
+  if(queueProgressUnavailable())void refreshQueueProgress();
+ });
+}
+
 export function queueProgressBoard(previewSnapshot=null){
  const scope=queueProgressScope();
  const snapshot=previewSnapshot||(scope&&queueProgressSnapshot?.key===scope.key?queueProgressSnapshot:null);
  const fresh=snapshot?.data||null;
  const lastSync=snapshot?.at||"";
- const failed=!previewSnapshot&&!!scope&&queueProgressErrorScope===scope.key;
- const notLive=!previewSnapshot&&(failed||navigator.onLine===false);
+ const notLive=!previewSnapshot&&queueProgressUnavailable(scope);
  const own=fresh?.mine||null;
  const ownNumber=own?.number||"—";
  const ownStatus=own?.status||"";
  const ownParty=own?.party||1;
  const syncMode=document.documentElement.dataset.storeLiveMode;
  let note=syncMode==="realtime"?"叫號變動會即時更新；也可手動重新整理核對。":syncMode==="api"?"叫號進度約每 5 秒更新一次；也可手動重新整理核對。":"正在建立進度同步，必要時請手動重新整理。";
- if(scope?.explicit&&!own&&(fresh||failed))note="目前無法確認這張號碼，請返回歷史紀錄確認。";
+ if(notLive)note="目前無法確認最新叫號，請重新整理或向現場人員確認；請勿依最後一次的狀態行動。";
+ else if(scope?.explicit&&!own&&fresh)note="目前無法確認這張號碼，請返回歷史紀錄確認。";
  else if(ownStatus==="CALLED")note="已叫到您的號碼，請依現場人員指示報到。";
  else if(ownStatus==="ARRIVED")note="門市已確認您到場，請依現場指示等待進場。";
   else if(ownStatus==="ADMITTED")note="門市已確認您進場，請依現場人員指示。";
@@ -141,18 +160,18 @@ export function queueProgressBoard(previewSnapshot=null){
    '</div>'+
    '<p class="queue-board-note">'+esc(note)+'</p>'+
    '<p class="small" role="status">'+
-      (notLive?"<strong>最新進度無法確認：</strong>"+(navigator.onLine===false?"目前離線。":"進度暫時無法同步，請點重新整理。")+(snapshot?"以下為最後取得的資料，請重新連線再確認。":"本次尚未取得資料。"):
+      (notLive?"<strong>最新進度無法確認：</strong>"+(navigator.onLine===false?"目前離線。":"進度暫時無法同步，請點重新整理。")+(snapshot?"上方為最後取得的資料，請重新連線再確認。":"本次尚未取得資料。"):
         (syncMode==="realtime"?"即時同步中；如需立即核對，可按重新整理。":syncMode==="api"?"每 5 秒備援更新中；如需立即核對，可按重新整理。":"目前顯示最近一次查詢結果；可按重新整理。"))+
       " 最後成功更新："+(lastSync?esc(formatTaipeiCreated(lastSync)):"尚未成功同步")+
       "（台灣時間）。"+'</p>'+
-   queueNearAlertControls(own,ownStatus)+
+   (notLive?"":queueNearAlertControls(own,ownStatus))+
    '<div class="staff-actionbar">'+
-      (own?.id&&lineState.lineConfig?.messagingReady===true&&lineState.lineConfig?.merchantOaConnected!==true?
+      (!notLive&&own?.id&&lineState.lineConfig?.messagingReady===true&&lineState.lineConfig?.merchantOaConnected!==true?
        btn("透過 LINE 取得取號確認","queue-line-reply","primary",'data-id="'+esc(own.id)+'"'):"")+
       btn("重新整理進度","queue-refresh","outline")+
       btn("返回歷史紀錄","cross-back","secondary")+
-      (ownStatus==="WAITING"&&own?.id?btn("保留候位","hold-my-number","secondary",'data-id="'+esc(own.id)+'"'):"")+
-      (ownStatus==="HOLD"&&own?.id?btn("恢復候位","resume-my-number","primary",'data-id="'+esc(own.id)+'"'):"")+
-      (["WAITING","HOLD","PASSED"].includes(ownStatus)&&own?.id?btn("取消排隊","cancel-my-number","outline",'data-id="'+esc(own.id)+'"'):"")+
+      (!notLive&&ownStatus==="WAITING"&&own?.id?btn("保留候位","hold-my-number","secondary",'data-id="'+esc(own.id)+'"'):"")+
+      (!notLive&&ownStatus==="HOLD"&&own?.id?btn("恢復候位","resume-my-number","primary",'data-id="'+esc(own.id)+'"'):"")+
+      (!notLive&&["WAITING","HOLD","PASSED"].includes(ownStatus)&&own?.id?btn("取消排隊","cancel-my-number","outline",'data-id="'+esc(own.id)+'"'):"")+
    '</div></div>';
 }

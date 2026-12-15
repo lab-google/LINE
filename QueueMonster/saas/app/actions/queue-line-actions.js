@@ -6,12 +6,16 @@ import {routeState} from "../state/routeState.js";
 
 import {act,rpc,val} from "./../data-loading.js";
 import {showActionFeedback} from "./../shared-ui.js";
-import {refreshQueueProgress,resetQueueProgress,stopQueueRealtime} from "./../queue-progress.js";
+import {queueProgressUnavailable,refreshQueueProgress,resetQueueProgress,stopQueueRealtime} from "./../queue-progress.js";
 import {render} from "./../staff-layout.js";
 import {connectLineSession,customerNoticeSuffix,sendLineNotice,lineReplyHandoff} from "./../line-session.js";
 import {finishManageLink} from "./../booking-edit.js";
 
 export async function handleQueueLineActions(ev,b,a,id){
+ if(["queue-line-reply","save-queue-near-alert","hold-my-number","resume-my-number","cancel-my-number"].includes(a)&&queueProgressUnavailable()){
+  showActionFeedback("最新候位狀態無法確認，請先重新整理進度。","error");
+  return true;
+ }
  if(a==="queue-line-reply"){
   if(!id)return true;
   await act(async()=>{
