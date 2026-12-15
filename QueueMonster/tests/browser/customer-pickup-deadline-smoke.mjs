@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {chromium} from '../../../.github/frontend/node_modules/playwright/index.mjs';
 const root=fileURLToPath(new URL('../../saas/',import.meta.url)),origin='https://merchant-fixture.invalid';
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_BIN?{executablePath:process.env.CHROMIUM_BIN}:{})});
-const failures=[];
+const failures=[],red=process.env.QA_BASELINE==='1';
+const evidence=process.env.QA_EVIDENCE_DIR;
+const baseline=red?execFileSync('git',['show','HEAD:QueueMonster/saas/app/pickup-mode.js']):null;
 try{
  for(const [width,height] of [[390,844],[1366,768]])for(const mode of ['order','detail']){
   const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
@@ -22,7 +25,7 @@ try{
     return r.fulfill({contentType:'text/html',body:html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')});
    }
    const types={'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
-   try{return await r.fulfill({contentType:types[path.extname(file)]||'application/octet-stream',body:await readFile(file)})}catch{return r.abort()}
+   try{return await r.fulfill({contentType:types[path.extname(file)]||'application/octet-stream',body:baseline&&u.pathname==='/app/pickup-mode.js'?baseline:await readFile(file)})}catch{return r.abort()}
   });
   const at='2026-12-07T03:45:00Z',id='11111111-1111-4111-8111-111111111111';
   await page.clock.install({time:new Date(at)});
@@ -31,13 +34,13 @@ try{
    const mod=async name=>import('./app/'+name+'.js');
    for(const [file,fn] of [['route-state','initializeRouteState'],['service-units','initializeServiceUnits'],['shared-ui','initializeSharedUi'],['merchant-brand','initializeMerchantBrand'],['staff-list','initializeStaffView'],['staff-layout','initializeStaffLayout'],['click-actions','initializeClickActions'],['form-events','initializeFormEvents'],['pickup-mode','initializePickupMode']])(await mod(file))[fn]();
    const {authState}=await mod('state/authState'),{customerState}=await mod('state/customerState'),{lineState}=await mod('state/lineState');
-   const {pickupState}=await mod('pickup-mode'),{render}=await mod('staff-layout');
+   const {pickupState}=await mod('pickup-mode'),{render}=await mod('staff-layout'),{routeState}=await mod('state/routeState');
    const user={id:'fixture-buyer',is_anonymous:true},slug='fixture-shop';
    const order={id,number:'P-019',status:'NEW',created_at:at,pickup_at:'2026-12-07 16:00',total:80,items:[{name:'蛋餅',qty:2}]};
    const live={tenant:{slug,name:'QA 點餐門市',modules:{pickup:true},onboarding_complete:true},my_reservations:[],my_tickets:[]};
    const product={id:'item-19',name:'蛋餅',price:40,pickup_options:[{name:'加料',multiple:false,choices:[{name:'玉米',price:5}]}]};
    const pickup={orders:[order],items:[product],slots:[],settings:{enabled:true,open_now:true,schedule_mode:'DISABLED'}};
-   const qa=window.qa={calls:[],seed:()=>{
+   const qa=window.qa={calls:[],cancelResult:{changed:true},switchStore:()=>{routeState.slug='other-fixture-shop';},seed:()=>{
     order.created_at=new Date().toISOString();order.status='NEW';render();
    }};
    authState.session={user};customerState.customer=live;customerState.publicBrandSlug=slug;
@@ -55,7 +58,9 @@ try{
      case 'so_unit_config':return {data:{multi:false,units:[],sessions:[]}};
      case 'so_pickup_public':return {data:pickup};
      case 'so_pickup_my_orders':return {data:{orders:[order],total:1}};
-     case 'so_pickup_cancel':order.status='CANCELLED';return {data:{id,status:'CANCELLED'}};
+     case 'so_pickup_cancel':
+      if(qa.deferCancel)return new Promise(resolve=>{qa.finish=()=>resolve({data:{changed:true}});});
+      if(qa.cancelResult?.changed===true)order.status='CANCELLED';return {data:qa.cancelResult};
      default:throw Error('unexpected fixture RPC '+name);
     }
    }};
@@ -87,14 +92,30 @@ try{
   await cancel.click();
   await main.getByText(/取消期限已結束/).waitFor();
   assert.deepEqual(await page.evaluate(()=>window.qa.calls),setupReads,'a stale button cannot attempt a cancellation after the deadline');
-  await page.evaluate(()=>window.qa.seed());await cancel.waitFor();
+  await page.evaluate(()=>{window.qa.cancelResult={changed:false};window.qa.seed();});await cancel.waitFor();
   await cancel.click();
-  await page.locator('#action-feedback').getByText('訂單已取消',{exact:true}).waitFor();
+  const feedback=page.locator('#action-feedback');
+  if(red)await feedback.getByText('訂單已取消',{exact:true}).waitFor();
+  else{
+   await feedback.getByText(/無法確認訂單已取消/).waitFor();
+   assert.equal(await feedback.getByText('訂單已取消',{exact:true}).count(),0);
+   assert.equal(await cancel.count(),1);
+  }
+  if(evidence)await page.screenshot({path:path.join(evidence,'queue-pickup-cancel-0740-'+(red?'red':'green')+'-'+mode+'-'+width+'.png')});
+  await page.evaluate(()=>{window.qa.cancelResult={changed:true};window.qa.seed();});await cancel.waitFor();
+  await cancel.click();await feedback.getByText('訂單已取消',{exact:true}).waitFor();
+  if(!red){
+   await page.evaluate(()=>{window.qa.deferCancel=true;window.qa.seed();});await cancel.waitFor();await cancel.click();
+   await page.waitForFunction(()=>!!window.qa.finish);
+   await page.evaluate(()=>{window.qa.switchStore();window.qa.finish();});
+   await feedback.getByText(/畫面已切換，請回原門市/).waitFor();
+   assert.equal(await feedback.getByText('訂單已取消',{exact:true}).count(),0);
+  }
   const cancelled=await page.evaluate(()=>window.qa.calls.filter(c=>c.name==='so_pickup_cancel'));
-  assert.equal(cancelled.length,1);
-  assert.equal(cancelled[0].p_order_id,id);
+  assert.equal(cancelled.length,red?2:3);
+  assert(cancelled.every(call=>call.p_order_id===id&&call.p_slug==='fixture-shop'));
   assert.equal(errors.length,0,errors.join('; '));
-  console.log(width+'x'+height+' '+mode+' PASS: both countdown displays end; stale control sends nothing; one eligible mocked cancellation');
+  console.log(width+'x'+height+' '+mode+(red?' reproduced false success':' PASS: deadline, negative receipt, valid cancellation and switched store'));
   }catch(e){failures.push(e);console.error(width+'x'+height+' '+mode+' FAIL:',e.message)}
   finally{await ctx.close()}
  }

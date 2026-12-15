@@ -624,11 +624,20 @@ export async function handlePickupAction(ev,b,a,id){
    return true;
  }
  if(a==="pickup-cancel"){
-   if(!id)return true;
+   const actor=authState.session?.user?.id,merchant=routeState.slug,tab=routeState.customerTab;
+   const sameView=()=>!!actor&&!!merchant&&routeState.view==="customer"&&
+     (tab==="order"||tab==="detail")&&tab===routeState.customerTab&&
+     actor===authState.session?.user?.id&&merchant===routeState.slug;
+   if(!pickupOrderId.test(id||"")||!sameView())return true;
    if(!pickupCancelButtonIsCurrent(b)){syncPickupCancellationClock();return true;}
    // Cancel immediately: a confirmation dialog would consume the 15-second window.
    await act(async()=>{
-     await rpc("so_pickup_cancel",{p_slug:routeState.slug,p_order_id:id});
+     if(!sameView()||!b.isConnected||!pickupCancelButtonIsCurrent(b))
+       throw Error("訂單畫面或取消期限已變更，未送出取消。");
+     const result=await rpc("so_pickup_cancel",{p_slug:merchant,p_order_id:id});
+     if(result?.changed!==true)
+       throw Error("無法確認訂單已取消，請重新整理原門市的訂單紀錄。");
+     if(!sameView())throw Error("已收到原訂單取消回執。畫面已切換，請回原門市查閱訂單。");
      return "訂單已取消";
    });return true;
  }
