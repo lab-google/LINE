@@ -26,10 +26,13 @@ import {customerNoticeSuffix,notifyLineCalled,sendLineNotice} from "./line-sessi
 
 
 
+import {rememberStaffCustomerFlagDraft} from "./staff/customer-book.js";
+
 export function initializeFormEvents(){
 document.addEventListener("input",ev=>{
  const el=ev.target;
  trackHistoryFilterInput(el);
+ if(["customer-flag-tags","customer-flag-notes","customer-flag-blacklisted","customer-flag-block"].includes(el?.id))rememberStaffCustomerFlagDraft();
  if(el?.id==="customer-party")syncBookingPartyInput(el.value);
  if(el?.id==="customer-book-name"||el?.id==="customer-book-phone"){
    if(el.id==="customer-book-name")bookingState.bookingContactName=el.value;

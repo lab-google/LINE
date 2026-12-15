@@ -7,6 +7,7 @@ const customerBookPageSize=40;
 const customerBookManagerRoles=["OWNER","MANAGER","PLATFORM"];
 let customerBookPageScope="",customerBookPage=1;
 let customerBookRead=null;
+let draftScope="",customerFlagDrafts=new Map();
 
 function customerBookScope(){
  const slug=routeState.slug,role=staffState.staff?.role;
@@ -21,7 +22,31 @@ export function currentStaffCustomerBookRows(){
 }
 
 export function invalidateStaffCustomerBookRead(){
- customerBookRead=null;
+ customerBookRead=null;draftScope="";customerFlagDrafts.clear();
+}
+
+function staffCustomerFlagDrafts(){
+ const scope=customerBookScope();
+ if(draftScope!==scope){draftScope=scope;customerFlagDrafts.clear();}
+ return scope?customerFlagDrafts:null;
+}
+
+export function rememberStaffCustomerFlagDraft(){
+ const drafts=staffCustomerFlagDrafts();
+ const id=staffState.customerFlagSelected;
+ if(!drafts||!currentStaffCustomerBookRows().some(row=>row.id===id))return null;
+ const notes=routeState.$("customer-flag-notes"),tags=routeState.$("customer-flag-tags");
+ const blacklisted=routeState.$("customer-flag-blacklisted"),block=routeState.$("customer-flag-block");
+ if(!notes||!tags||!blacklisted||!block)return null;
+ const draft={scope:draftScope,id,notes:notes.value,tags:tags.value,blacklisted:blacklisted.checked,block:block.checked};
+ drafts.set(id,draft);return draft;
+}
+
+export function acknowledgeStaffCustomerFlagDraft(draft){
+ const drafts=staffCustomerFlagDrafts();
+ if(!drafts||draftScope!==draft.scope)return false;
+ if(drafts.get(draft.id)===draft)drafts.delete(draft.id);
+ return staffState.customerFlagSelected===draft.id;
 }
 
 export async function refreshStaffCustomerBook(read,paint){
@@ -76,13 +101,14 @@ export function renderStaffCustomerBook(){
  if(!rows.length)return '<p class="muted">本店目前沒有預約或訂餐顧客資料。</p>';
  const selected=rows.find(x=>x.id===staffState.customerFlagSelected)||rows[0];
  staffState.customerFlagSelected=selected.id;
+ const draft=staffCustomerFlagDrafts()?.get(selected.id);
  return '<div id="staff-customer-book-table">'+renderCustomerBookRows(rows)+'</div>'+
   '<label for="customer-flag-picker">選擇顧客</label><select id="customer-flag-picker" class="field">'+
    rows.map(x=>'<option value="'+esc(x.id)+'" '+(selected.id===x.id?"selected":"")+'>'+esc(x.name||"LINE 顧客")+' · '+esc(x.bookings)+' 筆預約'+(Number(x.no_shows)>0?" · 未到 "+esc(x.no_shows)+" 次":"")+'</option>').join("")+'</select>'+
-  field("顧客標籤（逗號分隔，最多 10 個）","customer-flag-tags",(selected.tags||[]).join("、"))+
-  '<label for="customer-flag-notes">服務備註（僅店家可看）</label><textarea class="field" id="customer-flag-notes" rows="3" maxlength="2000">'+esc(selected.notes||"")+'</textarea>'+
-  '<label class="checklist"><input id="customer-flag-blacklisted" type="checkbox" '+(selected.blacklisted?"checked":"")+'>標記黑名單／未到店警示</label>'+
-  '<label class="checklist"><input id="customer-flag-block" type="checkbox" '+(selected.block_new_bookings?"checked":"")+'>禁止此顧客建立新的預約</label>'+
+  field("顧客標籤（逗號分隔，最多 10 個）","customer-flag-tags",(draft?.tags??(selected.tags||[]).join("、")))+
+  '<label for="customer-flag-notes">服務備註（僅店家可看）</label><textarea class="field" id="customer-flag-notes" rows="3" maxlength="2000">'+esc(draft?.notes??selected.notes??"")+'</textarea>'+
+  '<label class="checklist"><input id="customer-flag-blacklisted" type="checkbox" '+((draft?.blacklisted??selected.blacklisted)?"checked":"")+'>標記黑名單／未到店警示</label>'+
+  '<label class="checklist"><input id="customer-flag-block" type="checkbox" '+((draft?.block??selected.block_new_bookings)?"checked":"")+'>禁止此顧客建立新的預約</label>'+
   '<div class="staff-actionbar">'+btn("儲存顧客標籤與限制","save-customer-flags","primary")+'</div>';
 }
 
