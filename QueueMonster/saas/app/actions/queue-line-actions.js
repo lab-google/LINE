@@ -6,7 +6,7 @@ import {routeState} from "../state/routeState.js";
 
 import {act,rpc,val} from "./../data-loading.js";
 import {showActionFeedback} from "./../shared-ui.js";
-import {queueProgressUnavailable,refreshQueueProgress,resetQueueProgress,stopQueueRealtime} from "./../queue-progress.js";
+import {queueNearAlertScope,queueProgressUnavailable,refreshQueueProgress,resetQueueProgress,stopQueueRealtime} from "./../queue-progress.js";
 import {render} from "./../staff-layout.js";
 import {connectLineSession,customerNoticeSuffix,sendLineNotice,lineReplyHandoff} from "./../line-session.js";
 import {finishManageLink} from "./../booking-edit.js";
@@ -26,17 +26,23 @@ export async function handleQueueLineActions(ev,b,a,id){
  }
 if(a==="save-queue-near-alert"){
   if(!id||!Object.prototype.hasOwnProperty.call(queueState.queueNearAlertSettings,id))return true;
-  const threshold=Number(val("queue-near-alert-threshold"));
-  if(![0,3,5].includes(threshold)){
+  const scope=queueNearAlertScope(id);
+  if(!scope){showActionFeedback("找不到目前有效的候位號碼，請重新整理進度。","error");return true;}
+  const selected=val("queue-near-alert-threshold");
+  const threshold=Number(selected);
+  if(!["0","3","5"].includes(selected)){
     showActionFeedback("提醒設定只能選擇關閉、前方 3 組或前方 5 組。","error");return true;
   }
   await act(async()=>{
+    if(queueNearAlertScope(id)!==scope)throw Error("候位畫面已切換；未送出提醒設定。");
     const result=await rpc("so_customer_set_queue_near_alert",{p_ticket_id:id,p_threshold:threshold});
+    if(queueNearAlertScope(id)!==scope)throw Error("候位畫面已切換，請回原號碼核對提醒設定。");
+    if(result?.ticket_id!==id||result?.threshold!==threshold)throw Error("無法確認提醒設定已儲存，請重新整理進度核對。");
     queueState.queueNearAlertSettings[id]=result.threshold;
     return threshold===0?"已關閉這張號碼的接近到號 LINE 提醒。":
       "已設定前方剩 "+threshold+" 組時提醒；每張票最多提醒一次。";
   });
-  void refreshQueueProgress();return true;
+  if(queueNearAlertScope(id)===scope)void refreshQueueProgress();return true;
  }
  if(a==="queue-refresh"){void refreshQueueProgress();return true;}
  if(a==="queue-records"){routeState.customerTab="mine";stopQueueRealtime();render();return true;}

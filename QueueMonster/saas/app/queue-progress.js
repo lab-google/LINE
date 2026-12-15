@@ -91,6 +91,12 @@ async function refreshNearAlert(id,key){
  }finally{if(nearAlertRequest===request)nearAlertRequest=null;}
 }
 
+export function queueNearAlertScope(id){
+ const scope=queueProgressScope();
+ const receipt=queueProgressSnapshot?.key===scope?.key?queueProgressSnapshot?.data?.mine:null;
+ return scope&&receipt?.id===id&&receipt.status==="WAITING"&&!queueProgressUnavailable(scope)?scope.key:null;
+}
+
 export function queueNearAlertControls(ticket,status){
  if(status!=="WAITING"||!ticket?.id)return "";
  const found=Object.prototype.hasOwnProperty.call(queueState.queueNearAlertSettings,ticket.id);
