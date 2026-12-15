@@ -1,3 +1,5 @@
+import {authState} from "../state/authState.js";
+import {routeState} from "../state/routeState.js";
 import {bookingState} from "../state/bookingState.js";
 import {pickupOptionsText} from "../pickup-upgrades.js";
 
@@ -9,7 +11,9 @@ import {box,btn,esc,field,menuModeSelect,menuPrice} from "../shared-ui.js";
 
 export function renderStaffMenu({t,isManager,html}){
   const items=staffState.staff.menu_items||[],selected=items.find(x=>x.id===bookingState.editingMenuItemId)||null;
-  const kind=selected?.kind||"MENU",isCustomKind=!["MENU","SERVICE"].includes(kind);
+  const saved=bookingState.menuEditDraft;
+  const draft=saved&&saved.actor===authState.session?.user?.id&&saved.merchant===routeState.slug&&saved.itemId===(selected?.id||null)?saved:null;
+  const kind=draft?.kind||selected?.kind||"MENU",isCustomKind=!["MENU","SERVICE"].includes(kind);
   html+=box("預約／抽號選擇規則",
    '<p class="muted">預約與現場取號可分別設定；必填時顧客要先選好至少一項餐點或服務，才可以送出。</p>'+
    '<div class="grid"><div><label for="menu-book-mode">線上預約</label>'+menuModeSelect("menu-book-mode",t.menu_booking_mode||"DISABLED")+
@@ -31,12 +35,13 @@ export function renderStaffMenu({t,isManager,html}){
    (isManager?'<div id="menu-edit-panel" tabindex="-1" aria-label="餐點與服務編輯表單">'+box(selected?"修改餐點／服務："+esc(selected.name):"新增餐點／服務",
     '<div class="grid"><div><label for="menu-kind">類型</label><select class="field" id="menu-kind">'+
     [["MENU","餐點"],["SERVICE","服務"],["__CUSTOM__","自行輸入"]].map(([v,label])=>'<option value="'+v+'" '+((isCustomKind?"__CUSTOM__":kind)===v?"selected":"")+'>'+label+'</option>').join("")+
-    '</select><div id="menu-custom-kind-wrap" '+(isCustomKind?'':'hidden')+'>'+field("自行輸入類型","menu-custom-kind",isCustomKind?kind:"","text",'maxlength="30" placeholder="例如：課程、活動、商品"'+(isCustomKind?'':' disabled'))+'</div>'+field("名稱","menu-name",selected?.name||"")+
-    field("價格（NT$，可留空）","menu-price",selected?.price??"","number",'min="0" step="0.01"')+'</div>'+
-    '<div>'+field("說明（選填）","menu-description",selected?.description||"")+
-    field("排序（數字越小越前面）","menu-order",selected?.sort_order??0,"number",'min="-9999" max="9999"')+
-    '<label class="checklist"><input type="checkbox" id="menu-active" '+(selected?.active===false?"":"checked")+'> 開放顧客選擇</label></div></div>'+
-    '<div class="staff-actionbar">'+btn(selected?"儲存修改":"新增項目","menu-save","primary")+
+    '</select><div id="menu-custom-kind-wrap" '+(isCustomKind?'':'hidden')+'>'+field("自行輸入類型","menu-custom-kind",isCustomKind?(draft?.customKind??kind):"","text",'maxlength="30" placeholder="例如：課程、活動、商品"'+(isCustomKind?'':' disabled'))+'</div>'+field("名稱","menu-name",(draft?.name??selected?.name??""))+
+    field("價格（NT$，可留空）","menu-price",draft?.price??selected?.price??"","number",'min="0" step="0.01"')+'</div>'+
+    '<div>'+field("說明（選填）","menu-description",draft?.description??selected?.description??"")+
+    field("排序（數字越小越前面）","menu-order",draft?.order??selected?.sort_order??0,"number",'min="-9999" max="9999"')+
+    '<label class="checklist"><input type="checkbox" id="menu-active" '+((draft?.active??selected?.active)===false?"":"checked")+'> 開放顧客選擇</label></div></div>'+
+    (draft?.uncertain?'<p class="alert" role="alert">無法確認是否已儲存。請先重新整理並查看菜單，避免新增重複項目。</p>':"")+
+    '<div class="staff-actionbar">'+btn(selected?"儲存修改":"新增項目","menu-save","primary",draft?.uncertain?"disabled":"")+
      (selected?btn("取消編輯","menu-edit-clear","outline"):"")+'</div>')+'</div>':"");
    if(isManager&&selected&&selected.kind!=="SERVICE"){
      html+=box("此餐點的規格與每日限量",

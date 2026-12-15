@@ -72,6 +72,7 @@ if(a==="save-customer-homepage"){
  }
  if(a==="save-directory"){await act(async()=>{const enabled=!!routeState.$("directory-enabled")?.checked;await rpc("so_set_directory_listing",{p_slug:routeState.slug,p_enabled:enabled,p_oa_mode:"PLATFORM"});return enabled?"門市已開放在排隊怪獸平台搜尋":"門市已取消公開搜尋（原有專屬連結仍可使用）";});return true;}
  if(a==="menu-edit"){
+   bookingState.menuEditDraft=null;
    bookingState.editingMenuItemId=id;
    render();
    const editor=document.getElementById("menu-edit-panel");
@@ -79,25 +80,50 @@ if(a==="save-customer-homepage"){
    return true;
  }
  if(a==="menu-edit-clear"){
-   bookingState.editingMenuItemId="";render();return true;
+   bookingState.menuEditDraft=null;bookingState.editingMenuItemId="";render();return true;
  }
  if(a==="refresh-service-slots"){void refreshServiceSlots();return true;}
  if(a==="menu-save"){
+   const actor=authState.session?.user?.id,merchant=routeState.slug,itemId=bookingState.editingMenuItemId||null;
+   const eligible=()=>actor&&merchant&&actor===authState.session?.user?.id&&merchant===routeState.slug&&
+     routeState.view==="staff"&&["OWNER","MANAGER","PLATFORM"].includes(staffState.staff?.role)&&
+     itemId===(bookingState.editingMenuItemId||null)&&
+     (!itemId||(staffState.staff?.menu_items||[]).some(item=>item.id===itemId));
+   const prior=bookingState.menuEditDraft;
+   if(!eligible()||feedbackState.busy||
+      (prior?.uncertain&&prior.actor===actor&&prior.merchant===merchant&&prior.itemId===itemId))return true;
+   const read=id=>routeState.$(id)?.value??"";
+   const draft={actor,merchant,itemId,kind:read("menu-kind"),customKind:read("menu-custom-kind"),
+     name:read("menu-name"),description:read("menu-description"),price:read("menu-price"),
+     order:read("menu-order"),active:!!routeState.$("menu-active")?.checked};
+   const price=draft.price===""?null:Number(draft.price),sortOrder=Number(draft.order||0);
+   const kind=(draft.kind==="__CUSTOM__"?draft.customKind:draft.kind).trim(),name=draft.name.trim(),description=draft.description.trim();
+   const issue=!kind||[...kind].length>30||kind==="__CUSTOM__"||/[<>\u0000-\u001f\u007f]/.test(kind)?"請輸入 1～30 字的有效類型名稱":
+     !name||[...name].length>100?"名稱需為 1 至 100 個字":
+     [...description].length>500?"說明請勿超過 500 字":
+     price!==null&&(!Number.isFinite(price)||price<0||price>99999999)?"請輸入有效的價格（0～99,999,999）":
+     !Number.isInteger(sortOrder)||Math.abs(sortOrder)>9999?"排序需為 -9999～9999 的整數":"";
+   if(issue){showActionFeedback(issue,"error");return true;}
+   bookingState.menuEditDraft=draft;
+   const sameDraft=()=>eligible()&&bookingState.menuEditDraft===draft;
+   const stale=()=>Error("畫面或帳號已切換，請回原門市重新查對菜單。");
+   const uncertain=()=>{
+     if(!sameDraft())return stale();
+     draft.uncertain=true;
+     return Error("無法確認是否已儲存。請先重新整理並查看菜單，避免新增重複項目。");
+   };
    await act(async()=>{
-     const priceText=val("menu-price"),price=priceText===""?null:Number(priceText);
-     let kind=val("menu-kind");
-     if(kind==="__CUSTOM__")kind=val("menu-custom-kind");
-     if(!kind||kind.length>30||kind==="__CUSTOM__"||/[<>\u0000-\u001f\u007f]/.test(kind))throw Error("請輸入 1～30 字的有效類型名稱");
-     if(price!==null&&(!Number.isFinite(price)||price<0))throw Error("請輸入有效的價格");
-     const result=await rpc("so_menu_save",{
-       p_slug:routeState.slug,p_kind:kind,p_name:val("menu-name"),
-       p_description:val("menu-description"),p_price:price,
-       p_sort_order:Number(val("menu-order")||0),
-       p_active:!!routeState.$("menu-active")?.checked,
-       p_item_id:bookingState.editingMenuItemId||null
-     });
-     bookingState.editingMenuItemId="";
-     return "「"+result.name+"」已儲存";
+     if(!sameDraft())throw stale();
+     let result;
+     try{
+       result=await rpc("so_menu_save",{p_slug:merchant,p_kind:kind,p_name:name,
+         p_description:description,p_price:price,p_sort_order:sortOrder,p_active:draft.active,p_item_id:itemId});
+     }catch{throw uncertain();}
+     if(!sameDraft())throw stale();
+     if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(result?.id||"")||
+        (itemId&&result.id!==itemId)||result.name!==name||result.active!==draft.active)throw uncertain();
+     bookingState.menuEditDraft=null;bookingState.editingMenuItemId="";
+     return "「"+name+"」已儲存";
    });return true;
  }
  if(a==="pickup-menu-enabled"||a==="pickup-menu-sold-out"){

@@ -101,6 +101,7 @@ calendarState.calendarRequestToken=0;
 calendarState.calendarTenant="";
 calendarState.calendarDataKey="";
 bookingState.editingMenuItemId="";
+bookingState.menuEditDraft=null;
 bookingState.bookingChosenItems=[];
 queueState.queueChosenItems=[];
 bookingState.editChosenItems=[];
