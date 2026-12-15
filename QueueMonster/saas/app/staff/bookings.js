@@ -5,7 +5,7 @@ import {serviceUnitsState} from "../state/serviceUnitsState.js";
 import {staffHistoryState} from "../state/staffHistoryState.js";
 
 import {box,btn,esc,field,formatTaipeiCreated,selectedItemsHtml,staffDeletePicker,staffStatusPicker,stat,tag,taipei} from "../shared-ui.js";
-import {historyBookingResultHtml,staffBookingMatches} from "../staff-history.js";
+import {historyBookingResultHtml,staffBookingPanelMatches} from "../staff-history.js";
 import {numberSettingsPanel} from "../number-settings.js";
 
 import {staffListPage} from "../staff-list.js";
@@ -13,10 +13,9 @@ import {canUndoStaffChange} from "./undo-status.js";
 
 export function renderStaffBookings({openBookings,doneBookings,deletedBookings,isManager,pendingBookings,t,html}){
  const historyDraft=historyFilterDraft(),historyDirty=historyNeedsSearch(historyDraft);
-  const unitMatch=x=>!serviceUnitsState.unitEnabled()||!bookingState.bookingUnitFilter||x.service_unit_id===bookingState.bookingUnitFilter;
-  const visibleOpen=openBookings.filter(x=>staffBookingMatches(x)&&unitMatch(x));
-  const visibleDone=doneBookings.filter(x=>staffBookingMatches(x)&&unitMatch(x));
-  const visibleDeleted=deletedBookings.filter(x=>staffBookingMatches(x)&&unitMatch(x));
+  const visibleOpen=openBookings.filter(staffBookingPanelMatches);
+  const visibleDone=doneBookings.filter(staffBookingPanelMatches);
+  const visibleDeleted=deletedBookings.filter(staffBookingPanelMatches);
   const card=x=>{
 
    return '<article class="staff-record '+(x.deleted_at?'staff-deleted-record':'')+'"><div class="staff-record-head"><div><div class="staff-record-title">'+'預約 '+esc(x.number||'—')+'　'+esc(x.day)+'　'+esc(x.time)+'　'+esc(x.name)+'</div>'+
@@ -32,7 +31,7 @@ export function renderStaffBookings({openBookings,doneBookings,deletedBookings,i
       '<select id="staff-booking-unit-filter" class="field"><option value="">全部服務單位</option>'+
       (serviceUnitsState.unitConfig.units||[]).map(u=>'<option value="'+esc(u.id)+'" '+(bookingState.bookingUnitFilter===u.id?'selected':'')+'>'+esc(u.name)+'</option>').join("")+
       '</select>'):"")+
-   box("搜尋與篩選預約",'<p class="small">篩選目前已載入的資料：未結案及最近 '+staffHistoryState.staffHistoryDays+' 天已處理紀錄。其餘請使用「完整預約歷史」。</p>'+
+   box("搜尋與篩選預約",'<p class="small">篩選目前已載入的資料：未結案及最近 '+staffHistoryState.staffHistoryDays+' 天已處理紀錄。其餘請使用「完整預約歷史」。CSV 包含目前服務單位和已套用條件下的全部結果，不限這一頁。</p>'+
     '<div class="grid3"><div>'+field("搜尋預約編號、姓名或服務","staff-booking-search",staffHistoryState.staffBookingSearch,"search",'placeholder="輸入關鍵字"')+'</div>'+
     '<div><label for="staff-booking-date">預約日期</label><select id="staff-booking-date" class="field">'+
      [["all","全部日期"],["today","今天"],["tomorrow","明天"],["next7","未來 7 天"]].map(([id,label])=>'<option value="'+id+'" '+(staffHistoryState.staffBookingDateFilter===id?"selected":"")+'>'+label+'</option>').join("")+'</select></div>'+

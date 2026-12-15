@@ -1,4 +1,6 @@
 import {historyBookingReceipt,historyBookingScope,historyDefaultFilters,readyHistoryBookingReceipt} from "./history-booking-filters.js";
+import {bookingState} from "./state/bookingState.js";
+import {serviceUnitsState} from "./state/serviceUnitsState.js";
 import {feedbackState} from "./state/feedbackState.js";
 import {routeState} from "./state/routeState.js";
 import {staffHistoryState} from "./state/staffHistoryState.js";
@@ -28,6 +30,23 @@ export function staffBookingMatches(record,term=staffHistoryState.staffBookingSe
    if(date<now||date>dt.toISOString().slice(0,10))return false;
  }
  return true;
+}
+
+export function staffBookingPanelMatches(record){
+ return staffBookingMatches(record)&&(!serviceUnitsState.unitEnabled()||!bookingState.bookingUnitFilter||
+   record.service_unit_id===bookingState.bookingUnitFilter);
+}
+
+export function readStaffBookingFilters(read){
+ const date=read("staff-booking-date"),status=read("staff-booking-status");
+ return {search:read("staff-booking-search").trim().slice(0,100),
+   date:["all","today","tomorrow","next7"].includes(date)?date:"all",
+   status:["all","CONFIRMED","CHECKED_IN","COMPLETED","NO_SHOW","CANCELLED"].includes(status)?status:"all"};
+}
+
+export function staffBookingFiltersUnapplied(filters){
+ return filters.search!==staffHistoryState.staffBookingSearch||filters.date!==staffHistoryState.staffBookingDateFilter||
+   filters.status!==staffHistoryState.staffBookingStatusFilter;
 }
 
 export function safeHistoryCsvCell(value){

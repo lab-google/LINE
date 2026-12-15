@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "./helpers/source-fs.mjs";
+import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import path from "node:path";
 import {runInNewContext} from "node:vm";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
-const app=readFileSync(path.join(root,"saas/index.html"),"utf8");
+const app=readFileSync(path.join(root,"saas/app/staff-history.js"),"utf8");
+const actions=readFileSync(path.join(root,"saas/app/actions/staff-calendar.js"),"utf8");
+const screen=readFileSync(path.join(root,"saas/app/staff/bookings.js"),"utf8");
 
 test("staff booking filters respect merchant-scoped returned records and exact status/date",()=>{
  const m=app.match(/function staffBookingMatches\(record,[\s\S]*?\n\}/);
@@ -26,12 +28,27 @@ test("staff booking filters respect merchant-scoped returned records and exact s
  assert.equal(filter({...reservation,day:"2026-11-12"},"","next7","all",today),false);
 });
 
-test("staff CSV export is manager-gated and spreadsheet-formula safe",()=>{
- assert.match(app,/if\(a==="export-bookings"\)/);
- assert.match(app,/!\["OWNER","MANAGER","PLATFORM"\]\.includes\(staff\?\.role\)/);
- assert.match(app,/pending_reservations\|\|\[\]\)\.concat\(staff\?\.processed_reservations\|\|\[\],staff\?\.deleted_reservations/);
- assert.match(app,/if\(\/\^\[\\s\]\*\[=\+@-\]\/\.test\(v\)\)v="'"\+v/);
- assert.match(app,/type:"text\/csv;charset=utf-8"/);
- assert.match(app,/目前已載入的資料/);
- assert.match(app,/其餘請使用「完整預約歷史」/);
+test("staff active-panel exports share the same service unit and applied receipt filters",()=>{
+ const start=app.indexOf("export function staffBookingMatches("),end=app.indexOf("export function historyCsvContent(");
+ const code=app.slice(start,end).replaceAll("export ","");
+ const staffHistoryState={staffBookingSearch:"",staffBookingDateFilter:"today",staffBookingStatusFilter:"all"};
+ const bookingState={bookingUnitFilter:"room-a"};
+ const serviceUnitsState={unitEnabled:()=>true};
+ const {staffBookingPanelMatches,staffBookingFiltersUnapplied,readStaffBookingFilters,safeHistoryCsvCell}=
+   runInNewContext(code+"\n({staffBookingPanelMatches,staffBookingFiltersUnapplied,readStaffBookingFilters,safeHistoryCsvCell});",{
+     staffHistoryState,bookingState,serviceUnitsState,taipei:()=>"2026-12-15",Date});
+ const record={day:"2026-12-15",service_unit_id:"room-a",status:"CONFIRMED"};
+ assert(staffBookingPanelMatches(record));
+ assert(!staffBookingPanelMatches({...record,service_unit_id:"room-b"}));
+ assert(!staffBookingPanelMatches({...record,day:"2026-12-14"}));
+ assert(!staffBookingFiltersUnapplied({search:"",date:"today",status:"all"}));
+ assert(staffBookingFiltersUnapplied(readStaffBookingFilters(id=>id==="staff-booking-search"?"甲":"")));
+ assert.equal(safeHistoryCsvCell("=1+2"),"\"'=1+2\"");
+ assert.match(actions,/if\(a==="export-bookings"\)/);
+ assert.match(actions,/!\["OWNER","MANAGER","PLATFORM"\]\.includes\(staffState.staff\?\.role\)/);
+ assert.match(actions,/\.filter\(staffBookingPanelMatches\)/);
+ assert.match(screen,/\.filter\(staffBookingPanelMatches\)/);
+ assert.match(actions,/type:"text\/csv;charset=utf-8"/);
+ assert.match(screen,/目前已載入的資料/);
+ assert.match(screen,/其餘請使用「完整預約歷史」/);
 });
