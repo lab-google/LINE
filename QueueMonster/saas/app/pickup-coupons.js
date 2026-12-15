@@ -130,11 +130,19 @@ export async function handleCouponAction(action,button,total){
      !ends||!Number.isFinite(ends.valueOf())||ends<=new Date()){
        window.alert("請確認優惠碼格式、折抵金額、最低消費、次數與到期日");return true;
    }
+   const scope=adminScope(),slug=routeState.slug,staff=staffState.staff,edit=couponState.edit;
+   const sameStore=()=>!!scope&&adminScope()===scope&&staffState.staff===staff;
+   if(!sameStore())return true;
+   const payload={p_slug:slug,p_code:code,p_discount:discount,p_minimum:minimum,
+     p_max_uses:max,p_ends_at:ends.toISOString(),p_active:!!document.getElementById("pickup-coupon-active")?.checked};
    await act(async()=>{
-     await rpc("so_pickup_coupon_save",{p_slug:routeState.slug,p_code:code,
-       p_discount:discount,p_minimum:minimum,p_max_uses:max,p_ends_at:ends.toISOString(),
-       p_active:!!document.getElementById("pickup-coupon-active")?.checked});
-     couponState.edit=null;await loadCouponAdmin();
+     if(!sameStore())throw Error("門市或帳號已變更，未送出優惠碼設定。");
+     const receipt=await rpc("so_pickup_coupon_save",payload);
+     if(!sameStore()||receipt?.saved!==true||receipt.code!==code)
+       throw Error("無法確認原門市的優惠碼設定，請先重查，不要直接重送。");
+     if(couponState.edit===edit)couponState.edit=null;
+     await loadCouponAdmin();
+     if(adminScope()!==scope)throw Error("門市或帳號已變更，請回原門市確認優惠碼。");
      return "優惠碼 "+code+" 已儲存";
    });return true;
  }
