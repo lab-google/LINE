@@ -12,6 +12,20 @@ import {loadCustomerHistory} from "./../staff-history.js";
 import {act,checked,rpc,urlFor,val} from "./../data-loading.js";
 import {merchantLogoSaved,merchantProfilePatch,merchantUploadLogo} from "./../merchant-brand.js";
 
+let serviceQrRequest=0,serviceQrModule=null;
+function loadServiceQrModule(){
+ if(window.QRCode)return Promise.resolve();
+ if(serviceQrModule)return serviceQrModule;
+ serviceQrModule=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  script.src="./vendor/qrcode.min.js";script.async=true;
+  script.onload=()=>window.QRCode?resolve():reject(Error("QR Code 模組載入失敗"));
+  script.onerror=()=>{script.remove();reject(Error("QR Code 模組載入失敗"));};
+  document.head.append(script);
+ }).finally(()=>{serviceQrModule=null;});
+ return serviceQrModule;
+}
+
 export async function handleAccountPlatform(ev,b,a,id){
 if(a==="customer-history-close"){
    staffHistoryState.customerHistorySeq++;staffHistoryState.customerHistoryUserId="";staffHistoryState.customerHistoryData=null;staffHistoryState.customerHistoryError="";
@@ -73,16 +87,13 @@ if(a==="customer-history-close"){
   let url;
   try{url=new URL(link);if(url.protocol!=="https:"||url.href.length>2000)throw Error("網址格式不正確");}
   catch(e){showActionFeedback("無法建立 QR Code，網址無效","error");return true;}
-  const old=document.getElementById("pickup-share-qr-overlay");old?.remove();
-  if(!window.QRCode){
-    await new Promise((resolve,reject)=>{
-      const script=document.createElement("script");
-      script.src="./vendor/qrcode.min.js";script.async=true;
-      script.onload=resolve;script.onerror=()=>reject(Error("QR Code 模組載入失敗"));
-      document.head.append(script);
-    }).catch(error=>{showActionFeedback(error.message,"error");});
-  }
-  if(!window.QRCode)return true;
+  const request=++serviceQrRequest, merchant=routeState.slug, view=routeState.view, actor=authState.session?.user?.id;
+  const isCurrent=()=>request===serviceQrRequest&&b.isConnected&&
+    routeState.slug===merchant&&routeState.view===view&&authState.session?.user?.id===actor;
+  try{await loadServiceQrModule();}
+  catch(error){if(isCurrent())showActionFeedback(error.message,"error");return true;}
+  if(!isCurrent())return true;
+  document.getElementById("pickup-share-qr-overlay")?.remove();
   const overlay=document.createElement("div");overlay.id="pickup-share-qr-overlay";
   overlay.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(24,14,31,.68);display:grid;place-items:center;padding:20px;";
   const panel=document.createElement("section");panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-label","店家專屬 QR Code");
