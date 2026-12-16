@@ -77,12 +77,23 @@ if(a==="undo-staff"){
  if(["call","recall","start","complete","pass","return","cancel","checkin","no-show","cancel-book-staff"].includes(a)){
  if(["cancel","no-show","cancel-book-staff"].includes(a)&&!confirm("確定執行此操作？"))return true;
  const x=a==="no-show"?"no_show":a==="cancel-book-staff"?"cancel_booking":a;
+ const calling=x==="call"||x==="recall";
+ const merchant=routeState.slug,day=routeState.day,actor=authState.session?.user?.id,tab=staffState.staffTab;
+ const sameQueue=()=>routeState.view==="staff"&&routeState.slug===merchant&&routeState.day===day&&
+   authState.session?.user?.id===actor&&staffState.staffTab===tab;
+ if(calling&&(!merchant||!actor||!sameQueue()||(x==="recall"&&!id)))return true;
  await act(async()=>{
-  const nextBefore=x==="call"?(staffState.staff?.tickets||[]).find(k=>k.status==="WAITING"):null;
-  const result=await rpc("so_staff_action",{p_slug:routeState.slug,p_action:x,p_ticket_id:["call","checkin","no_show","cancel_booking"].includes(x)?null:id,p_reservation_id:["checkin","no_show","cancel_booking"].includes(x)?id:null});
-  if(x==="call"&&result.number&&result.ticket_id)sharedUiState.lastStaffChange={kind:"ticket",id:result.ticket_id,label:result.number,before:"WAITING",after:"CALLED",slug:routeState.slug,day:routeState.day};
-  if((x==="call"||x==="recall")&&result.number){
+  if(calling&&!sameQueue())throw Error("叫號畫面已切換，請在目前門市重新操作。");
+  const result=await rpc("so_staff_action",{p_slug:calling?merchant:routeState.slug,p_action:x,p_ticket_id:["call","checkin","no_show","cancel_booking"].includes(x)?null:id,p_reservation_id:["checkin","no_show","cancel_booking"].includes(x)?id:null});
+  if(calling){
+    if(!sameQueue())throw Error("畫面已切換，請回原門市核對叫號結果，不要重送。");
+    if(result?.success!==true||typeof result.ticket_id!=="string"||!result.ticket_id.trim()||
+       (x==="recall"&&result.ticket_id!==id)||typeof result.number!=="string"||!result.number.trim()||
+       typeof result.line_call_event_id!=="string"||!result.line_call_event_id.trim())
+      throw Error("未能確認叫號結果，請重新整理並核對號碼，不要重送。");
+    if(x==="call")sharedUiState.lastStaffChange={kind:"ticket",id:result.ticket_id,label:result.number,before:"WAITING",after:"CALLED",slug:merchant,day};
     const notice=await notifyLineCalled(result.number,result.ticket_id,result.line_call_event_id);
+    if(!sameQueue())throw Error("畫面已切換，請回原門市核對叫號結果，不要重送。");
     return (x==="call"?"已叫號 ":"已重新呼叫 ")+result.number+"；"+notice;
   }
   let notice="";
