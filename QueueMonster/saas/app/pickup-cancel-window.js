@@ -22,6 +22,7 @@ export function syncPickupCancellationClock(){
   const deadline=Number(group.dataset.pickupGraceUntil);
   const remaining=pickupGraceSeconds(deadline,now);
   if(!remaining){
+   const hadFocus=group.contains(document.activeElement);
    const order=group.closest("[data-pickup-grace-record]");
    for(const label of order?.querySelectorAll("[data-pickup-grace-done]")||[]){
     label.textContent=label.dataset.pickupGraceDone;
@@ -33,6 +34,7 @@ export function syncPickupCancellationClock(){
    group.setAttribute("role","status");group.setAttribute("aria-live","polite");
    group.removeAttribute("data-pickup-grace-until");
    group.replaceChildren(notice);
+   if(hadFocus){notice.tabIndex=-1;notice.focus({preventScroll:true});}
    continue;
   }
   const count=group.querySelector(".pickup-grace-seconds");
