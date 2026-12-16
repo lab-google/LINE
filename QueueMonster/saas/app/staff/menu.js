@@ -9,6 +9,16 @@ import {staffState} from "../state/staffState.js";
 
 import {box,btn,esc,field,menuModeSelect,menuPrice} from "../shared-ui.js";
 
+export function serviceRuleResourceOptions(assignedId){
+ const defaultIds=new Set((serviceUnitsState.unitConfig?.units||[]).filter(u=>u.is_default).map(u=>u.id));
+ const options=(staffState.staff?.resourceContext?.resources||[])
+   .filter(x=>x.id===assignedId||(!defaultIds.has(x.id)&&x.active));
+ return '<option value="">不指定</option>'+options.map(x=>'<option value="'+esc(x.id)+'" '+
+   (x.id===assignedId?'selected ':'')+(x.active?'':'disabled')+'>'+esc(x.name)+(x.active?'':'（已停用）')+'</option>').join('')+
+   (assignedId&&!options.some(x=>x.id===assignedId)?
+    '<option value="'+esc(assignedId)+'" selected disabled>目前資源資料未載入</option>':'');
+}
+
 export function renderStaffMenu({t,isManager,html}){
   const items=staffState.staff.menu_items||[],selected=items.find(x=>x.id===bookingState.editingMenuItemId)||null;
   const saved=bookingState.menuEditDraft;
@@ -70,16 +80,15 @@ export function renderStaffMenu({t,isManager,html}){
     (services.length?box("服務時長與緩衝（預約資源排程）",
      '<p class="small">'+(serviceUnitsState.unitEnabled()?'服務窗口與場次請到「設定 → 營業排程」管理。':'可指定每項服務的時間及一個員工／房間／設備。')+'服務時間與緩衝仍沿用既有預約資源排程。</p>'+
      (services.length?'<div class="scroll"><table class="rows"><thead><tr><th>服務</th><th>分鐘＋緩衝</th><th>指定資源</th></tr></thead><tbody>'+
-       services.map(x=>{const rule=rules.find(z=>z.item_id===x.id);const res=resources.find(z=>z.id===rule?.resource_id);
-         return '<tr><td>'+esc(x.name)+'</td><td>'+esc(rule?rule.duration_minutes+" + "+rule.buffer_minutes:"預設時段 "+t.slot_minutes+" + 0")+'</td><td>'+esc(res?.name||"未指派")+'</td></tr>'}).join("")+
+       services.map(x=>{const rule=rules.find(z=>z.item_id===x.id);const res=(staffState.staff.resourceContext?.resources||[]).find(z=>z.id===rule?.resource_id);
+         return '<tr><td>'+esc(x.name)+'</td><td>'+esc(rule?rule.duration_minutes+" + "+rule.buffer_minutes:"預設時段 "+t.slot_minutes+" + 0")+'</td><td>'+esc(res?(res.name+(res.active?"":"（已停用）")):rule?.resource_id?"目前資源資料未載入":"未指派")+'</td></tr>'}).join("")+
        '</tbody></table></div>':'<p class="small">請先在上方新增「服務」項目，再設定專屬時長。</p>')+
      (isManager&&services.length?
        '<div class="grid"><div><label for="rule-service">選擇服務</label><select id="rule-service" class="field">'+
         services.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")+'</select>'+
         field("服務時間（分鐘）","rule-duration",firstRule?.duration_minutes??t.slot_minutes,"number",'min="5" max="480"')+
         field("緩衝時間（分鐘）","rule-buffer",firstRule?.buffer_minutes??0,"number",'min="0" max="120"')+
-        '</div><div><label for="rule-resource">指定服務資源</label><select id="rule-resource" class="field"><option value="">不指定</option>'+
-        resources.filter(x=>x.active||x.id===firstRule?.resource_id).map(x=>'<option value="'+esc(x.id)+'" '+(x.id===firstRule?.resource_id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+
+        '</div><div><label for="rule-resource">指定服務資源</label><select id="rule-resource" class="field">'+serviceRuleResourceOptions(firstRule?.resource_id)+
         '</select><label class="checklist"><input type="checkbox" id="rule-show-duration" '+(firstRule?.show_duration_to_customer===false?"":"checked")+'>可向顧客顯示服務時長</label></div></div>'+
         '<div class="staff-actionbar">'+btn("儲存服務排程","service-rule-save","primary")+'</div>':"")):"");
 

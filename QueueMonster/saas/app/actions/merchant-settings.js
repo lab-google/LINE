@@ -217,7 +217,10 @@ if(a==="save-customer-homepage"){
  }
  if(a==="service-rule-save"){
    await act(async()=>{
-     const item=val("rule-service"),duration=Number(val("rule-duration")),buffer=Number(val("rule-buffer")),resource=val("rule-resource");
+     const item=val("rule-service"),duration=Number(val("rule-duration")),buffer=Number(val("rule-buffer"));
+     const option=routeState.$("rule-resource")?.selectedOptions?.[0],resource=option?.value;
+     if(!option||option.disabled||(resource&&!(staffState.staff?.resourceContext?.resources||[]).some(x=>x.id===resource&&x.active)))
+       throw Error("目前資源已停用或無法確認；請選擇有效資源，或明確改成不指定。");
      if(!item||!Number.isInteger(duration)||duration<5||duration>480||!Number.isInteger(buffer)||buffer<0||buffer>120)
        throw Error("服務時間應為 5～480 分鐘，緩衝 0～120 分鐘");
      await rpc("so_service_rule_save",{p_slug:routeState.slug,p_item_id:item,p_duration:duration,p_buffer:buffer,

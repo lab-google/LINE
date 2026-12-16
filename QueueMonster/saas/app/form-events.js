@@ -1,3 +1,4 @@
+import {serviceRuleResourceOptions} from "./staff/menu.js";
 import {trackHistoryFilterInput} from "./history-booking-filters.js";
 import {bookingState} from "./state/bookingState.js";
 import {calendarState} from "./state/calendarState.js";
@@ -79,7 +80,7 @@ document.addEventListener("change",async ev=>{
    const rule=(staffState.staff?.resourceContext?.service_rules||[]).find(x=>x.item_id===el.value);
    if(routeState.$("rule-duration"))routeState.$("rule-duration").value=String(rule?.duration_minutes??staffState.staff?.tenant?.slot_minutes??30);
    if(routeState.$("rule-buffer"))routeState.$("rule-buffer").value=String(rule?.buffer_minutes??0);
-   if(routeState.$("rule-resource"))routeState.$("rule-resource").value=rule?.resource_id||"";
+   if(routeState.$("rule-resource"))routeState.$("rule-resource").innerHTML=serviceRuleResourceOptions(rule?.resource_id);
    if(routeState.$("rule-show-duration"))routeState.$("rule-show-duration").checked=rule?.show_duration_to_customer!==false;
    return;
  }
