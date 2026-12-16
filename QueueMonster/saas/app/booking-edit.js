@@ -90,7 +90,7 @@ export async function beginBookingEdit(id){
  const record=(customerState.customer?.my_reservations||[]).find(x=>x.id===id);
  if(!record||record.status!=="CONFIRMED"){showActionFeedback("這筆預約目前無法編輯","error");return;}
  bookingState.editingBookingId=id;bookingState.editDate=String(record.day);bookingState.editTime=String(record.session_id||record.time);bookingState.editParty=Number(record.party);
- bookingState.editChosenItems=Array.isArray(record.selected_items)?record.selected_items.map(x=>x.id):[];
+ bookingState.editChosenItems=Array.isArray(record.selected_items)?[...new Set(record.selected_items.flatMap(item=>typeof item?.id==="string"&&item.id.trim()?[item.id]:[]))]:[];
  if(routeState.customerTab!=="detail")routeState.customerTab="mine";bookingState.manageMode="edit";bookingState.manageKind="reservation";bookingState.manageItem=id;
  await fetchBookingEditSlots();
 }
