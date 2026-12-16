@@ -17,15 +17,30 @@ if(a==="reload-service-modes"){
  }
  return true;
 }
-if(a==="save-service-modes"){await act(async()=>{
-  if(currentStaffPickupEnabled()===null)throw Error("暫時無法確認線上點餐狀態，請重新讀取服務狀態再儲存。");
-  const reservation=document.getElementById("set-service-reservation")?.checked;
-  const queue=document.getElementById("set-service-queue")?.checked;
-   const pickup=document.getElementById("set-service-pickup")?.checked;
-  if(typeof reservation!=="boolean"||typeof queue!=="boolean"||typeof pickup!=="boolean")throw Error("請在企業設定中調整服務開關");
-  await rpc("so_set_all_merchant_services",{p_slug:routeState.slug,p_reservation:reservation,p_queue:queue,p_pickup:pickup});
-  return "預約、取號、訂餐三項服務開關已同步儲存，既有紀錄不受影響";
- });return true;}
+if(a==="save-service-modes"){
+ const slug=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+ const current=()=>slug&&actor&&routeState.slug===slug&&routeState.view==="staff"&&
+   staffState.staffTab==="settings"&&staffState.settingsSection==="catalog"&&
+   ["OWNER","MANAGER","PLATFORM"].includes(role)&&staffState.staff?.role===role&&authState.session?.user?.id===actor;
+ const switches=["reservation","queue","pickup"].map(key=>document.getElementById("set-service-"+key));
+ const [reservation,queue,pickup]=switches.map(input=>input?.checked);
+ if(!current()||[reservation,queue,pickup].some(flag=>typeof flag!=="boolean")){
+   showActionFeedback("請回目前門市的企業設定，確認三項服務開關。","error");
+   return true;
+ }
+ await act(async()=>{
+   if(!current()||switches.some((input,i)=>!input.isConnected||input.checked!==[reservation,queue,pickup][i]))
+     throw Error("服務設定畫面已變更，未送出儲存。");
+   if(currentStaffPickupEnabled()===null)throw Error("暫時無法確認線上點餐狀態，請重新讀取服務狀態再儲存。");
+   const uncertain=()=>Error("無法確認原門市的服務設定已儲存，請重新讀取核對，不要直接重送。");
+   let result;
+   try{result=await rpc("so_set_all_merchant_services",{p_slug:slug,p_reservation:reservation,p_queue:queue,p_pickup:pickup});}
+   catch{throw uncertain();}
+   if(!current()||result?.slug!==slug||result.modules?.reservation!==reservation||
+     result.modules?.queue!==queue||result.pickup_enabled!==pickup)throw uncertain();
+   return "預約、取號、訂餐三項服務開關已同步儲存，既有紀錄不受影響";
+ });return true;
+}
  if(a==="save-default-operating-hours"){await act(async()=>{
    const open=val("legacy-open"),close=val("legacy-close");
    const capacity=Number(val("legacy-capacity")),minutes=Number(val("legacy-minutes"));
