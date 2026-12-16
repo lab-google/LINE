@@ -41,15 +41,28 @@ if(a==="save-service-modes"){
    return "預約、取號、訂餐三項服務開關已同步儲存，既有紀錄不受影響";
  });return true;
 }
- if(a==="save-default-operating-hours"){await act(async()=>{
+ if(a==="save-default-operating-hours"){
+   const slug=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+   const current=()=>slug&&actor&&routeState.slug===slug&&routeState.view==="staff"&&
+     authState.session?.user?.id===actor&&staffState.staff?.role===role&&
+     ["OWNER","MANAGER","PLATFORM"].includes(role)&&b?.isConnected;
    const open=val("legacy-open"),close=val("legacy-close");
-   const capacity=Number(val("legacy-capacity")),minutes=Number(val("legacy-minutes"));
+   const capacityInput=val("legacy-capacity"),minutesInput=val("legacy-minutes");
+   if(!current()){showActionFeedback("營業時段畫面已切換，請回原門市確認。","error");return true;}
+   await act(async()=>{
+   if(!current()||val("legacy-open")!==open||val("legacy-close")!==close||
+     val("legacy-capacity")!==capacityInput||val("legacy-minutes")!==minutesInput)
+     throw Error("營業時段畫面或欄位已變更，未送出更新。");
+   const capacity=Number(capacityInput),minutes=Number(minutesInput);
    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(open)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(close)||close<=open)
      throw Error("請確認營業時間，結束時間必須晚於開始時間");
    if(!Number.isInteger(capacity)||capacity<1||capacity>100)throw Error("每時段人數必須介於 1～100");
    if(![15,30,60].includes(minutes))throw Error("請選擇預約時段間隔");
-   await rpc("so_update_tenant",{p_slug:routeState.slug,
-     p_patch:{open_time:open,close_time:close,slot_capacity:capacity,slot_minutes:minutes}});
+   const uncertain=()=>Error("無法確認原門市的營業時段已更新，請先回原門市核對，不要直接重送。");
+   try{await rpc("so_update_tenant",{p_slug:slug,
+     p_patch:{open_time:open,close_time:close,slot_capacity:capacity,slot_minutes:minutes}});}
+   catch{throw uncertain();}
+   if(!current())throw uncertain();
    return "預設營業時段已更新";
  });return true;}
  if(a==="update-settings"){await act(async()=>{
