@@ -53,7 +53,9 @@ if(a==="save-unit-mode"){
  }
  if(a==="unit-session-save"){
    const editing=(serviceUnitsState.unitConfig?.sessions||[]).find(s=>s.id===serviceUnitsState.unitEditingSession);
-   const date=val("unit-session-date")||serviceUnitsState.unitAdminDate;
+   const date=val("unit-session-date");
+   const parsedDate=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+"T00:00:00Z"):null;
+   const validDate=parsedDate&&!Number.isNaN(parsedDate.valueOf())&&parsedDate.toISOString().slice(0,10)===date;
    const unitId=val("unit-admin-unit")||null;
    const newCapacity=Number(val("unit-session-capacity"));
    const newActive=!!routeState.$("unit-session-active")?.checked;
@@ -63,7 +65,7 @@ if(a==="save-unit-mode"){
      return match?Number(match[1])*3600+Number(match[2])*60+Number(match[3]||0):-1;
    };
    const from=second(start),to=second(end);
-   const issue=[...name].length<1||[...name].length>60?"請輸入 1～60 字的場次名稱":
+   const issue=!validDate?"請選擇有效的場次日期":[...name].length<1||[...name].length>60?"請輸入 1～60 字的場次名稱":
      from<0||to<=from?"結束時間必須晚於開始時間":
      !Number.isInteger(newCapacity)||newCapacity<1||newCapacity>300?"開放名額必須是 1～300 的整數":"";
    if(issue){showActionFeedback(issue,"error");return true;}
