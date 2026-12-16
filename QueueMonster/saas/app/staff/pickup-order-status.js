@@ -12,7 +12,7 @@ export async function updateStaffPickupOrder(state,refresh,{id,desired,expected}
   return routeState.view==="staff"&&staffState.staffTab==="orders"&&merchant===routeState.slug&&
    actor===authState.session?.user?.id&&role===staffState.staff?.role;
  }
- if(!id||desired===expected||!merchant||!actor||!currentStaffOrderScope()||!state.staff||state.staff.can_update===false)return;
+ if(!id||desired===expected||!merchant||!actor||!currentStaffOrderScope()||!state.staff||state.staffSlug!==merchant||state.staff.can_update===false)return;
  if(["REJECTED","CANCELLED"].includes(desired)&&!confirm("確定要取消這筆訂單？"))return;
  if(desired==="PICKED_UP"&&!confirm("確認顧客已領取這筆訂單？"))return;
  await act(async()=>{
