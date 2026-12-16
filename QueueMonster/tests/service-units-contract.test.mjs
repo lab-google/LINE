@@ -197,17 +197,19 @@ test("one renderer powers ordinary queues and independent sessions without losin
  const finished=c("d1","COMPLETED","session-a","已完成客戶");
  const cancelled=c("c1","CANCELLED","session-previous","已取消客戶");
  const deleted={...c("x1","COMPLETED","session-a","已刪除客戶"),deleted_at:"2026-11-11T02:00:00Z"};
- const state={mode:false,unitStaffSession:"session-a",unitConfig:{sessions:[
+ const state={mode:false,unitStaffSession:"",unitConfig:{sessions:[
    {id:"session-a",name:"上午場",start:"09:00",end:"12:00",date:"2026-11-11",active:true}]}};
  const data={staff:{active_tickets:[{...working,service_session_id:null},older,{...currentlyCalled,service_session_id:null}],processed_tickets:[finished,cancelled],
    deleted_tickets:[deleted],queue_session:{code:"MORNING"}}};
  const closing=Date.parse("2026-11-11T12:00:00+08:00");
  let time=closing-1;
  const boundaryClock={now:()=>time++,parse:Date.parse};
+ const selector=read("saas/app/staff/undo-status.js").match(/export function staffQueueActiveSession[^}]+}/)[0];
+ const selectSession=new Function("serviceUnitsState",selector.replace("export ","")+"; return staffQueueActiveSession;")(state);
  const ui=factory({slug:"test-store"},{
    route:()=>"?view=staff&merchant=test-store",lastStaffChange:{slug:"test-store"}
  },{staffHistoryDays:30},data,{unitEnabled:()=>state.mode,
-   get unitConfig(){return state.unitConfig},get unitStaffSession(){return state.unitStaffSession}},
+   get unitConfig(){return state.unitConfig},get unitStaffSession(){return state.unitStaffSession},set unitStaffSession(id){state.unitStaffSession=id}},
    (heading,inner)=>"<section><h2>"+heading+"</h2>"+inner+"</section>",
    (label,action,style="",attrs="")=>'<button data-act="'+action+'" '+attrs+'>'+label+'</button>',
    x=>String(x??""),x=>x||"無",x=>x||"早場",()=>"",
@@ -218,7 +220,7 @@ test("one renderer powers ordinary queues and independent sessions without losin
    ()=>"NUMBER SETTINGS",
    (items,key,render)=>items.map(render).join(""),
    ()=>"一般場次",queueCallAvailability,()=>true,
-   sessions=>sessions.find(s=>s.id===state.unitStaffSession)||sessions[0]||null,(session,now=boundaryClock.now())=>staffSessionCurrent(session,now),
+   selectSession,(session,now=boundaryClock.now())=>staffSessionCurrent(session,now),
    (ticket,sessions,unitMode,now=boundaryClock.now())=>staffTicketCurrent(ticket,sessions,unitMode,now),boundaryClock);
  const plain=ui({isManager:true,t:{modules:{calling:true}},html:""});
  assert.match(plain,/取號場次管理/);
@@ -232,6 +234,7 @@ test("one renderer powers ordinary queues and independent sessions without losin
  data.staff.active_tickets=[working,older,currentlyCalled,c("in-service","SERVING","session-a","服務中顧客")];
  time=closing-1;
  const multi=ui({isManager:true,t:{modules:{calling:true}},html:""});
+ assert.equal(state.unitStaffSession,"session-a","entry without a load pins the displayed queue");
  assert.match(multi,/按場次獨立叫號/);
  assert.match(multi,/<button data-act="unit-call" (?!disabled)/);
  assert.match(multi,/data-act="unit-recall"/);
@@ -249,6 +252,16 @@ test("one renderer powers ordinary queues and independent sessions without losin
  assert.match(elapsed,/data-act="unit-call" disabled/);
  assert.match(elapsed,/已結束場次未結案紀錄/);
  assert.doesNotMatch(elapsed,/<status data-ticket="w1"/);
+ state.unitConfig.sessions.push({id:"session-b",name:"下午場",start:"12:00",end:"15:00",date:"2026-11-11",active:true});
+ data.staff.active_tickets.push(c("w2","WAITING","session-b","另一場次客戶"));
+ const expiredWithAlternative=ui({isManager:true,t:{modules:{calling:true}},html:""});
+ assert.match(expiredWithAlternative,/請選擇操作場次/);
+ assert.match(expiredWithAlternative,/data-act="unit-call" disabled/);
+ assert.doesNotMatch(expiredWithAlternative,/data-session="session-b"/);
+ state.unitStaffSession="session-b";
+ const reselected=ui({isManager:true,t:{modules:{calling:true}},html:""});
+ assert.match(reselected,/data-act="unit-call" +data-session="session-b"/);
+ assert.match(reselected,/board\.html\?merchant=test-store&session=session-b/);
  state.unitConfig.sessions=[];
  const closed=ui({isManager:true,t:{modules:{calling:true}},html:""});
  assert.match(closed,/沒有可操作的場次/);

@@ -18,6 +18,8 @@ export function renderStaffQueue({isManager,t,html,now=Date.now()}){
  const configuredSessions=serviceUnitsState.unitConfig?.sessions||[];
  const sessions=unitMode?configuredSessions.filter(s=>staffSessionCurrent(s,now)):[];
  const selected=staffQueueActiveSession(sessions);
+ // The screen may open from the dashboard without a network load. Pin the first displayed session.
+ if(selected&&!serviceUnitsState.unitStaffSession)serviceUnitsState.unitStaffSession=selected.id;
  const rawOpen=(staffState.staff?.active_tickets||[]).filter(x=>!x.deleted_at);
  const allOpen=rawOpen.filter(x=>staffTicketCurrent(x,configuredSessions,unitMode,now));
  const cutoff=now-staffHistoryState.staffHistoryDays*86400000;
@@ -63,9 +65,10 @@ export function renderStaffQueue({isManager,t,html,now=Date.now()}){
      '<p class="small">各場次獨立叫號。</p>'+
      '<div class="staff-actionbar"><a class="btn outline" href="'+esc(sharedUiState.route("staff",routeState.slug)+"&tab=settings&section=sessions")+'">前往設定場次</a></div>'+
      '<label for="staff-unit-session">操作隊列</label><select id="staff-unit-session" class="field">'+
+     (!selected&&sessions.length?'<option value="" selected disabled>請選擇操作場次</option>':"")+
      sessions.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===selected?.id?'selected':'')+'>'+
        esc(unitNameForSession(s.id))+' · '+esc(s.name)+' '+esc(s.start)+'</option>').join("")+'</select>'+
-     (!selected?'<p class="muted">沒有可操作的場次，請新增。</p>':""));
+     (!selected?(sessions.length?'<p class="muted">原場次已不可操作，請選擇新的場次。</p>':'<p class="muted">沒有可操作的場次，請新增。</p>'):""));
  }
  html+='<div class="grid4 queue-status-summary" style="margin-bottom:16px">'+
    stat("正在叫號",active?.number||"—")+stat("候位中",waiting.length)+

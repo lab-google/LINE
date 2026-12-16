@@ -3,17 +3,19 @@ import {routeState} from "../state/routeState.js";
 import {serviceUnitsState} from "../state/serviceUnitsState.js";
 import {sharedUiState} from "../state/sharedUiState.js";
 import {staffState} from "../state/staffState.js";
+import {staffSessionCurrent} from "./queue-scope.js";
 import {authReady} from "../shared-ui.js";
 
 export function staffQueueActiveSession(sessions){
- return sessions.find(s=>s.id===serviceUnitsState.unitStaffSession)||sessions[0]||null;
+ const selectedId=serviceUnitsState.unitStaffSession;
+ return selectedId ? sessions.find(s=>s.id===selectedId)||null : sessions[0]||null;
 }
 
 export function staffUnitCallScope(sessionId){
  const staff=staffState.staff,slug=routeState.slug;
  if(!sessionId||routeState.view!=="staff"||staffState.staffTab!=="queue"||!authReady()||
     !slug||staff?.tenant?.slug!==slug||!staff.role||!serviceUnitsState.unitEnabled())return "";
- const active=(serviceUnitsState.unitConfig?.sessions||[]).filter(s=>s.active);
+ const active=(serviceUnitsState.unitConfig?.sessions||[]).filter(s=>staffSessionCurrent(s));
  if(staffQueueActiveSession(active)?.id!==sessionId)return "";
  return JSON.stringify([slug,authState.session.user.id,staff.role,sessionId]);
 }

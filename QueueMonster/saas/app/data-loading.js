@@ -169,7 +169,6 @@ export async function load(){
       if(!active.some(u=>u.id===serviceUnitsState.unitChoice))serviceUnitsState.unitChoice=active[0]?.id||"";
       const candidates=sessionsOf(serviceUnitsState.unitChoice,routeState.view==="customer"?routeState.customerTab:"staff");
       if(!candidates.some(s=>s.id===serviceUnitsState.unitSessionChoice))serviceUnitsState.unitSessionChoice=candidates[0]?.id||"";
-      if(!(serviceUnitsState.unitConfig.sessions||[]).some(s=>s.id===serviceUnitsState.unitStaffSession))serviceUnitsState.unitStaffSession=(serviceUnitsState.unitConfig.sessions||[])[0]?.id||"";
       const mapping=[...(serviceUnitsState.unitRecords.reservations||[]),...(serviceUnitsState.unitRecords.tickets||[])];
       if(routeState.view==="customer"){
         for(const [name,records] of [["my_reservations",serviceUnitsState.unitRecords.reservations||[]],["my_tickets",serviceUnitsState.unitRecords.tickets||[]]]){
