@@ -27,21 +27,29 @@ export async function refreshServiceSlots(){
  if(routeState.view!=="customer"||routeState.customerTab!=="reserve"||lineState.lineLinkStatus!=="linked")return;
  const key=serviceSlotsKey(),shop=routeState.slug,date=routeState.day,ids=bookingState.bookingChosenItems.slice();
  const token=++bookingState.serviceSlotRequest;
+ const isCurrent=()=>token===bookingState.serviceSlotRequest&&serviceSlotsKey()===key&&
+   routeState.view==="customer"&&routeState.customerTab==="reserve"&&lineState.lineLinkStatus==="linked";
  bookingState.serviceSlotPreview=null;bookingState.serviceSlotError="";render();
  try{
    const result=await rpc("so_service_slot_availability",{p_slug:shop,p_date:date,p_items:ids});
-   if(token!==bookingState.serviceSlotRequest||serviceSlotsKey()!==key||routeState.view!=="customer"||routeState.customerTab!=="reserve")return;
-   bookingState.serviceSlotPreview={key,slots:Array.isArray(result?.slots)?result.slots:[]};
+   if(!isCurrent())return;
+   const seen=new Set();
+   if(!Array.isArray(result?.slots)||!result.slots.every(row=>{
+     if(typeof row?.time!=="string"||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.time)||
+        !Number.isSafeInteger(row.available)||row.available<0||seen.has(row.time))return false;
+     seen.add(row.time);return true;
+   }))throw Error("無法確認服務時段，請重新整理。");
+   bookingState.serviceSlotPreview={key,slots:result.slots};
    if(bookingState.chosenSlot&&!selectedBookingSlotAvailable()){
     bookingState.chosenSlot="";bookingState.bookingConfirmationKey="";
    }
    bookingState.serviceSlotError="";
  }catch(e){
-   if(token!==bookingState.serviceSlotRequest||serviceSlotsKey()!==key)return;
+   if(!isCurrent())return;
    // Failure is not an authoritative verdict on the selected slot; keep the draft for retry.
    bookingState.serviceSlotPreview=null;
    bookingState.serviceSlotError=e?.message||"暫時無法取得服務時段";
- }finally{if(token===bookingState.serviceSlotRequest&&serviceSlotsKey()===key)render()}
+ }finally{if(isCurrent())render()}
 }
 
 export function availableForParty(slot,party=bookingState.bookingParty){
@@ -219,7 +227,7 @@ export function customerRender(previewSnapshot=null,previewPickup=null){
    const estimatedCost=amountKnown?bookingItems.reduce((sum,item)=>sum+Number(item.price),0):null;
    html=box("選擇預約日期與時間",'<div class="grid"><div>'+field("預約日期","customer-day",routeState.day,"date",'min="'+taipei()+'"')+'</div><div>'+field("預約人數","customer-party",bookingState.bookingParty||"","number",'min="1" max="20" required')+'</div></div><label>可預約時段</label>'+
     '<p class="small" id="booking-capacity-hint" role="status">'+(bookingState.bookingParty?"名額須至少 "+bookingState.bookingParty+" 位。":"請輸入 1～20 位的有效預約人數。")+'</p>'+
-    (bookingState.serviceSlotError?'<p class="alert">'+esc(bookingState.serviceSlotError)+'</p>':bookingState.serviceSlotPreview?.key===serviceSlotsKey()?"":'<p class="small">正在確認實際服務時間與資源剩餘名額…</p>')+
+    (bookingState.serviceSlotError?'<p class="alert" role="alert">'+esc(bookingState.serviceSlotError)+'</p>':bookingState.serviceSlotPreview?.key===serviceSlotsKey()?(currentBookingSlots().length?"":'<p class="muted" role="status">所選日期沒有可預約時段。</p>'):'<p class="small">正在確認實際服務時間與資源剩餘名額…</p>')+
     '<div class="slots">'+currentBookingSlots().map(s=>'<button class="slot '+(bookingState.chosenSlot===s.time&&availableForParty(s)?"active":"")+'" data-slot="'+esc(s.time)+'" '+(!availableForParty(s)?"disabled aria-disabled=\"true\"":"")+'>'+esc(s.time)+'<small>'+(!availableForParty(s)?"名額不足・":"")+'剩 '+esc(s.available)+' 位</small></button>').join("")+'</div>'+
     menuSelectSection(t.menu_booking_mode||"DISABLED",catalogue,bookingState.bookingChosenItems,"booking")+
     bookingContactFields()+
