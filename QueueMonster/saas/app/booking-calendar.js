@@ -149,7 +149,7 @@ export async function loadBookingCalendar(page=calendarState.calendarPage,lane="
  };
  // Counts may shrink between requests. Retry only once while the same lane and
  // store are current; never publish an empty result at a page that no longer exists.
- async function readPage(read,start,current){
+ async function readPage(read,start,current,arrayKeys){
   let at=start;
   for(let attempt=0;attempt<2;attempt++){
    const data=await read(at);
@@ -157,7 +157,14 @@ export async function loadBookingCalendar(page=calendarState.calendarPage,lane="
    const total=data?.total;
    if(!Number.isSafeInteger(total)||total<0)throw Error("無法核對日曆筆數，請重新查詢。");
    const last=Math.max(1,Math.ceil(total/100));
-   if(at<=last)return {data,at};
+   if(at<=last){
+    const rows=data[arrayKeys.at(-1)];
+    if(arrayKeys.some(key=>!Array.isArray(data[key])||
+       data[key].some(row=>!row||typeof row!=="object"||Array.isArray(row)))||
+       (total>0&&rows.length===0)||(total===0&&rows.length>0))
+     throw Error("無法核對日曆資料，請重新查詢。");
+    return {data,at};
+   }
    at=last;
   }
   throw Error("日曆筆數仍在變動，請重新查詢。");
@@ -167,7 +174,7 @@ export async function loadBookingCalendar(page=calendarState.calendarPage,lane="
   try{
    const found=await readPage(at=>rpc("so_staff_reservation_calendar",{
     p_slug:merchant,p_start:period.start,p_end:period.end,p_status:status,p_page:at,p_page_size:100
-   }),page,current);
+   }),page,current,["daily","items"]);
    if(!found||!current())return;
    calendarState.calendarResult=found.data;calendarState.calendarPage=found.at;calendarState.calendarTenant=merchant;calendarState.calendarDataKey=key;
   }catch(error){if(current())calendarState.calendarError=error?.message||"無法讀取預約日曆";}
@@ -176,7 +183,7 @@ export async function loadBookingCalendar(page=calendarState.calendarPage,lane="
  async function loadPickup(){
   const current=()=>pickupRequest===calendarState.pickupCalendarRequestToken&&canCommit();
   try{
-   const found=await readPage(at=>rpc("so_pickup_calendar",{p_slug:merchant,p_start:period.start,p_end:period.end,p_page:at}),calendarState.pickupCalendarPage||1,current);
+   const found=await readPage(at=>rpc("so_pickup_calendar",{p_slug:merchant,p_start:period.start,p_end:period.end,p_page:at}),calendarState.pickupCalendarPage||1,current,["orders"]);
    if(found&&current()){
     calendarState.pickupCalendarResult=found.data;calendarState.pickupCalendarPage=found.at;
    }

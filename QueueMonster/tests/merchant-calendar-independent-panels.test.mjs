@@ -53,3 +53,9 @@ test("a stale tab never starts a page recovery",async()=>{
  h.calls[2].resolve({...booking,items:[]});await pending;
  assert.equal(h.calls.length,3);
 });
+test("an incomplete successful receipt fails only its own calendar, never displays false empty",async()=>{
+ const h=fixture(),first=h.load();h.calls[0].resolve({total:0,daily:[]});h.calls[1].resolve(pickup);await first;
+ assert.equal(h.state.calendarResult,null);assert.match(h.html(),/無法核對日曆資料/);assert.match(h.html(),/P-81/);
+ const next=h.load(1);h.calls[2].resolve(booking);h.calls[3].resolve({total:1,amount:60,orders:[]});await next;
+ assert.equal(h.state.pickupCalendarResult,null);assert.match(h.html(),/無法核對日曆資料/);assert.match(h.html(),/R-81/);
+});
