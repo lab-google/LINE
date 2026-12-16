@@ -70,7 +70,7 @@ export function renderCouponAdmin(){
  '<p class="small">目前還沒有建立優惠碼。</p>')+
  '<div class="grid"><div>'+field("優惠碼（英數或 -，4～24 碼）","pickup-coupon-admin-code",e.code||"","text",'maxlength="24" placeholder="WELCOME50"')+
  field("折抵金額（NT$）","pickup-coupon-discount",e.discount??50,"number",'min="1" max="10000"')+
- field("最低消費門檻（NT$）","pickup-coupon-minimum",e.minimum??100,"number",'min="0" max="100000"')+'</div><div>'+
+ field("最低消費門檻（NT$，無門檻請輸入 0）","pickup-coupon-minimum",e.minimum??100,"number",'min="0" max="100000"')+'</div><div>'+
  field("最多使用次數（所有顧客合計）","pickup-coupon-max",e.max_uses??100,"number",'min="1" max="100000"')+
  field("優惠截止日期","pickup-coupon-expiry",e.ends_at||"","date")+
  '<label class="checklist"><input type="checkbox" id="pickup-coupon-active" '+(e.active===false?'':'checked')+'> 開放使用</label></div></div>'+
@@ -94,6 +94,14 @@ export function initializeCouponInputs(onChange=()=>{}){
    }
   }
  });
+}
+function couponAmounts(discountText,minimumText,maxText){
+ const decimal=/^(?:\d+(?:\.\d*)?|\.\d+)$/;
+ const discount=Number(discountText),minimum=Number(minimumText),max=Number(maxText);
+ if(!decimal.test(discountText)||!decimal.test(minimumText)||!/^\d+$/.test(maxText)||
+     !Number.isFinite(discount)||discount<=0||discount>10000||
+     !Number.isFinite(minimum)||minimum<0||minimum>100000||!Number.isSafeInteger(max)||max<1||max>100000)return null;
+ return {discount,minimum,max};
 }
 export async function handleCouponAction(action,button,total){
  if(!action.startsWith("pickup-coupon-"))return false;
@@ -128,15 +136,14 @@ export async function handleCouponAction(action,button,total){
  if(action==="pickup-coupon-save"){
    const value=id=>document.getElementById(id)?.value?.trim()||"";
    const code=value("pickup-coupon-admin-code").toUpperCase();
-   const discount=Number(value("pickup-coupon-discount")),minimum=Number(value("pickup-coupon-minimum"));
-   const max=Number(value("pickup-coupon-max"));
+   const amounts=couponAmounts(value("pickup-coupon-discount"),value("pickup-coupon-minimum"),value("pickup-coupon-max"));
    const date=value("pickup-coupon-expiry");
    const ends=date?new Date(date+"T23:59:59+08:00"):null;
-   if(!/^[A-Z0-9-]{4,24}$/.test(code)||!Number.isFinite(discount)||discount<=0||
-     !Number.isFinite(minimum)||minimum<0||!Number.isInteger(max)||max<1||
+   if(!/^[A-Z0-9-]{4,24}$/.test(code)||!amounts||
      !ends||!Number.isFinite(ends.valueOf())||ends<=new Date()){
        window.alert("請確認優惠碼格式、折抵金額、最低消費、次數與到期日");return true;
    }
+   const {discount,minimum,max}=amounts;
    const scope=adminScope(),slug=routeState.slug,staff=staffState.staff,edit=couponState.edit;
    const sameStore=()=>!!scope&&adminScope()===scope&&staffState.staff===staff;
    if(!sameStore())return true;

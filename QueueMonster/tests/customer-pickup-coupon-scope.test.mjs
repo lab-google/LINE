@@ -17,3 +17,15 @@ test("a delayed receipt cannot set a quote after changing user or tab",async()=>
   change(f);ready(good);await assert.rejects(clicked,/重新套用/);assert.equal(f.quote(),null);
  }
 });
+
+test("shop coupon limits require an explicitly entered zero minimum",()=>{
+ const amounts=new Function(code+";return couponAmounts")();
+ assert.equal(amounts("50","","5"),null);
+ assert.deepEqual(amounts("50","0","5"),{discount:50,minimum:0,max:5});
+ assert.deepEqual(amounts("0.5","15.5","1"),{discount:0.5,minimum:15.5,max:1});
+ assert.deepEqual(amounts("10000","100000","100000"),{discount:10000,minimum:100000,max:100000});
+ for(const args of [["10000.01","0","5"],["50","100000.01","5"],["50","1","100001"],
+                   ["50","1","1.5"],["","0","5"],["0","1","5"],["50","-1","5"]]){
+  assert.equal(amounts(...args),null);
+ }
+});
