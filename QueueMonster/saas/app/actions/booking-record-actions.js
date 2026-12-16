@@ -163,12 +163,14 @@ if(a==="edit-book-contact"){
   const actor=authState.session?.user?.id,merchant=routeState.slug,view=routeState.view;
   const targetSession=sessionMode?slot:null, items=bookingState.editChosenItems.slice();
   const sameView=()=>actor===authState.session?.user?.id&&merchant===routeState.slug&&
-    view===routeState.view&&bookingState.editingBookingId===bookingId&&
-    bookingState.editDate===targetDate&&bookingState.editTime===targetTime;
+    view===routeState.view&&bookingState.editingBookingId===bookingId;
+  const itemKey=entries=>JSON.stringify(entries.slice().sort());
+  const sameDraft=()=>bookingState.editDate===targetDate&&bookingState.editTime===targetTime&&
+    Number(val("edit-book-party"))===party&&itemKey(bookingState.editChosenItems)===itemKey(items);
   if(!actor||!merchant)return true;
   await act(async()=>{
     const unconfirmed=()=>Error("無法確認預約是否已改期，請先重新查閱原預約，不要直接重送。");
-    if(!sameView())throw unconfirmed();
+    if(!sameView()||!sameDraft())throw unconfirmed();
     let result;
     try{
       result=await rpc(sessionMode?"so_customer_edit_session_booking":"so_customer_edit_booking_with_items",
@@ -182,6 +184,8 @@ if(a==="edit-book-contact"){
       throw unconfirmed();
     const notice=result.changed?await sendLineNotice("notify-reservation-updated",{reservationId:bookingId}):null;
     if(!sameView())throw unconfirmed();
+    if(!sameDraft())return (result.changed?"原先送出的預約變更已儲存。":"原先送出的預約資料沒有變更。")+
+      "後續編輯仍在畫面上，尚未送出。"+customerNoticeSuffix(notice);
     bookingState.editingBookingId="";bookingState.editSlots=null;bookingState.editChosenItems=[];finishManageLink();
     if(!result.changed)return "預約資料沒有變更";
     return "預約已更新："+targetDate+" "+(sessionMode?targetSession.label:targetTime)+"，"+party+" 位"+customerNoticeSuffix(notice);
