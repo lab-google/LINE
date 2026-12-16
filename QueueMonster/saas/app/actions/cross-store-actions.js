@@ -1,3 +1,4 @@
+import {authState} from "../state/authState.js";
 import {crossStoreState} from "../state/crossStoreState.js";
 import {customerState} from "../state/customerState.js";
 import {lineState} from "../state/lineState.js";
@@ -19,15 +20,22 @@ import {load} from "../data-loading.js";
 
 export async function handleCrossStoreActions(ev,b,a,id){
 if(a==="take"){await act(async()=>{
+  const shop=routeState.slug,actor=authState.session?.user?.id;
+  const current=()=>shop&&actor&&b.isConnected&&routeState.slug===shop&&routeState.view==="customer"&&
+    routeState.customerTab==="queue"&&authState.session?.user?.id===actor&&lineState.lineLinkStatus==="linked";
   if(customerState.customer?.queue_session?.code==="REST")throw Error("門市目前休場，暫停新取號");
   if(lineState.lineLinkStatus!=="linked")throw Error("請先完成 LINE 授權");
   const party=Number(val("customer-queue-party"));
   if(!Number.isInteger(party)||party<1||party>20)throw Error("請輸入 1～20 人的有效候位人數。");
+  if(!current())throw Error("門市或登入已變更，請重新確認取號資料。");
+  const result=await rpc("so_take_number_with_party",{p_slug:shop,p_name:lineState.lineDisplayName,p_items:queueState.queueChosenItems.slice(),p_party_size:party});
+  if(!current()||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(result?.id||""))||
+     typeof result?.number!=="string"||!result.number.trim()||result.party!==party)
+    throw Error("無法確認本次取號，請先查看原門市的我的紀錄，再決定是否重試。");
   queueState.queuePartySize=party;
-  const result=await rpc("so_take_number_with_party",{p_slug:routeState.slug,p_name:lineState.lineDisplayName,p_items:queueState.queueChosenItems.slice(),p_party_size:party});
   queueState.queueChosenItems=[];
   queueState.progressTicketId=result.id;crossStoreState.crossCurrentStore=false;routeState.customerTab="progress";resetQueueProgress();
-  const resultUrl=new URL(location.href);resultUrl.searchParams.set("merchant",routeState.slug);
+  const resultUrl=new URL(location.href);resultUrl.searchParams.set("merchant",shop);
   resultUrl.searchParams.set("view","customer");resultUrl.searchParams.set("tab","progress");
   resultUrl.searchParams.set("ticket",result.id);resultUrl.searchParams.delete("kind");resultUrl.searchParams.delete("item");
   history.pushState(null,"",resultUrl.pathname+resultUrl.search+resultUrl.hash);
