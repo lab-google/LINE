@@ -81,10 +81,15 @@ if(a==="undo-staff"){
  const merchant=routeState.slug,day=routeState.day,actor=authState.session?.user?.id,tab=staffState.staffTab;
  const sameQueue=()=>routeState.view==="staff"&&routeState.slug===merchant&&routeState.day===day&&
    authState.session?.user?.id===actor&&staffState.staffTab===tab;
- if(calling&&(!merchant||!actor||!sameQueue()||(x==="recall"&&!id)))return true;
+ const booking=["checkin","no_show","cancel_booking"].includes(x);
+ if(!merchant||!actor||!sameQueue()||(x!=="call"&&!id))return true;
  await act(async()=>{
-  if(calling&&!sameQueue())throw Error("叫號畫面已切換，請在目前門市重新操作。");
-  const result=await rpc("so_staff_action",{p_slug:calling?merchant:routeState.slug,p_action:x,p_ticket_id:["call","checkin","no_show","cancel_booking"].includes(x)?null:id,p_reservation_id:["checkin","no_show","cancel_booking"].includes(x)?id:null});
+  if(!sameQueue())throw Error("畫面已切換，未送出操作。");
+  const unconfirmed=()=>Error("無法確認原操作結果，請回原門市重新整理核對，不要直接重送。");
+  let result;
+  try{
+   result=await rpc("so_staff_action",{p_slug:merchant,p_action:x,p_ticket_id:x==="call"||booking?null:id,p_reservation_id:booking?id:null});
+  }catch{throw unconfirmed();}
   if(calling){
     if(!sameQueue())throw Error("畫面已切換，請回原門市核對叫號結果，不要重送。");
     if(result?.success!==true||typeof result.ticket_id!=="string"||!result.ticket_id.trim()||
@@ -96,9 +101,12 @@ if(a==="undo-staff"){
     if(!sameQueue())throw Error("畫面已切換，請回原門市核對叫號結果，不要重送。");
     return (x==="call"?"已叫號 ":"已重新呼叫 ")+result.number+"；"+notice;
   }
+  if(!sameQueue())throw unconfirmed();
+  if(result?.success!==true||(!booking&&result.ticket_id!==id))throw unconfirmed();
   let notice="";
-  if(x==="cancel"&&result.ticket_id)notice=await sendLineNotice("notify-ticket-cancel",{ticketId:result.ticket_id});
-  if(x==="cancel_booking"&&id)notice=await sendLineNotice("notify-reservation-cancel",{reservationId:id});
+  if(x==="cancel")notice=await sendLineNotice("notify-ticket-cancel",{ticketId:id});
+  if(x==="cancel_booking")notice=await sendLineNotice("notify-reservation-cancel",{reservationId:id});
+  if(!sameQueue())throw unconfirmed();
   return "已完成「"+({checkin:"到店報到",start:"開始服務",complete:"完成服務",pass:"標記過號",return:"回到候位",cancel:"取消號碼",no_show:"預約未到",cancel_booking:"取消預約"}[x]||jsStatus(x))+"」"+(result.number?"："+result.number:"")+customerNoticeSuffix(notice);
  });return true;
  }
