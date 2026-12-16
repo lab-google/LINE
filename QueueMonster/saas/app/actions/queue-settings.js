@@ -15,9 +15,15 @@ if(a==="noop-queue-session"){return true;}
  if(a==="set-queue-session"){
    const session=b.dataset.sessionCode;
    if(!["MORNING","AFTERNOON","EVENING","REST"].includes(session))return true;
-   if(!confirm("切換至「"+queueSessionName(session)+"」？只影響新取號，不會重設既有號碼。"))return true;
+   const shop=routeState.slug,actor=authState.session?.user?.id;
+   const current=()=>shop&&actor&&b.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor;
+   if(!current()||!confirm("切換至「"+queueSessionName(session)+"」？只影響新取號，不會重設既有號碼。"))return true;
    await act(async()=>{
-     await rpc("so_set_queue_session",{p_slug:routeState.slug,p_session:session});
+     if(!current())throw Error("門市或登入已切換，未送出場次變更。");
+     const receipt=await rpc("so_set_queue_session",{p_slug:shop,p_session:session});
+     if(!current())throw Error("門市或登入已切換，請回原門市核對場次。");
+     if(receipt?.session!==session||receipt.queue_open!==(session!=="REST"))
+       throw Error("無法確認場次已切換，請重新整理本門市後核對。");
      return "已切換為「"+queueSessionName(session)+"」，現有號碼及順序不變";
    });return true;
  }
