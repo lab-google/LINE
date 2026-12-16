@@ -11,6 +11,11 @@ function editScope(){
  return JSON.stringify([routeState.view,routeState.slug,authState.session?.user?.id,
    bookingState.manageMode,bookingState.editingBookingId,bookingState.editDate]);
 }
+export function bookingEditPartyFits(slot,party){
+ return Number.isInteger(party)&&party>=1&&party<=20&&
+   Number.isSafeInteger(slot?.available)&&slot.available>=party;
+}
+
 export function confirmedEditSlot(targetDate,targetValue){
  if(!editSlotReceipt||editSlotReceipt.scope!==editScope()||routeState.view!=="customer"||
     bookingState.manageMode!=="edit"||targetDate!==bookingState.editDate)return null;
@@ -56,7 +61,7 @@ export async function fetchBookingEditSlots(){
    if(sessionMode){
      if(!Array.isArray(viewData?.units)||!Array.isArray(viewData?.sessions))throw Error("場次清單不完整");
      const units=new Map((viewData.units||[]).filter(u=>u.active).map(u=>[u.id,u]));
-     bookingState.editSlots=(viewData.sessions||[]).filter(s=>s.active&&units.has(s.unit_id)&&
+     bookingState.editSlots=(viewData.sessions||[]).filter(s=>s.active&&s.date===lookup&&units.has(s.unit_id)&&
        Date.parse(s.date+"T"+s.start+":00+08:00")>Date.now()).map(s=>({
          id:s.id,time:s.start,
          label:(units.get(s.unit_id)?.is_default?"一般場次":units.get(s.unit_id)?.name||"場次")+
@@ -66,7 +71,11 @@ export async function fetchBookingEditSlots(){
        }));
    }else{
      if(!Array.isArray(viewData?.slots))throw Error("時段清單不完整");
-     bookingState.editSlots=viewData.slots;
+     // General availability includes the customer's currently booked seats.
+     bookingState.editSlots=viewData.slots.map(s=>({...s,available:
+       Number.isSafeInteger(s.available)&&lookup===record.day&&s.time===record.time&&Number.isSafeInteger(record.party)
+         ?s.available+record.party:s.available
+     }));
    }
    editSlotReceipt={scope,sessionMode};
    if(!bookingState.editSlots.some(s=>(sessionMode?s.id:s.time)===bookingState.editTime))bookingState.editTime="";
@@ -89,11 +98,12 @@ export async function beginBookingEdit(id){
 export function editBookingForm(record){
  if(bookingState.editingBookingId!==record.id)return "";
  const sessionMode=!!record.session_id;
+ const current=confirmedEditSlot(bookingState.editDate,bookingState.editTime);
+ const fits=bookingEditPartyFits(current,bookingState.editParty);
  const choices=(bookingState.editSlots||[]).map(x=>{
   const value=sessionMode?x.id:x.time;
-  const isOriginal=sessionMode?x.id===record.session_id:x.time===record.time&&bookingState.editDate===record.day;
   return '<option value="'+esc(value)+'" '+(bookingState.editTime===value?'selected ':'')+
-   (!isOriginal&&x.available<bookingState.editParty?'disabled ':'')+'>'+esc(x.label||x.time)+'（剩餘 '+esc(x.available)+' 位）</option>';
+   (!bookingEditPartyFits(x,bookingState.editParty)?'disabled ':'')+'>'+esc(x.label||x.time)+'（最多 '+esc(x.available)+' 位）</option>';
  }).join("");
  return '<div class="staff-record" style="margin-top:12px;background:#f8fafc">'+
   '<h3 style="margin-top:0">編輯預約資訊</h3><div class="grid">'+
@@ -103,8 +113,9 @@ export function editBookingForm(record){
   (bookingState.editLoading?'<p class="muted" role="status">正在讀取可預約時段…</p>':
    editSlotFailure===editScope()?'<p class="alert" role="alert">暫時無法查詢可預約時段。尚未更改您的預約。</p>'+btn("重新查詢時段","retry-book-edit-slots","outline"):
    '<select id="edit-book-time" class="field"><option value="">請選擇時段</option>'+choices+'</select>')+
+  (current&&!fits?'<p class="alert" role="status">目前人數超過此時段可容納的人數，請減少人數或選擇其他時段。</p>':"")+
   menuSelectSection(customerState.customer?.tenant?.menu_booking_mode||"DISABLED",customerState.customer?.menu_items||[],bookingState.editChosenItems,"edit")+
   '<p class="staff-help">修改後會再次確認名額，預約編號維持不變，並發送更新通知。</p>'+
-  '<div class="staff-actionbar">'+btn("儲存預約修改","save-book-edit","primary",!confirmedEditSlot(bookingState.editDate,bookingState.editTime)?'disabled':'')+
+  '<div class="staff-actionbar">'+btn("儲存預約修改","save-book-edit","primary",!fits?'disabled':'')+
   btn("返回","close-book-edit","outline")+'</div></div>';
 }

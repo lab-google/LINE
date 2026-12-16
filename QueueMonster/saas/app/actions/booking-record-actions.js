@@ -10,7 +10,7 @@ import {normalizeBookingPhone} from "./../customer-booking.js";
 import {customerNoticeSuffix,sendLineNotice,lineReplyHandoff} from "./../line-session.js";
 import {downloadReservationIcs} from "./../calendar-export.js";
 import {closeBookingReceipt,openBookingReceipt} from "./../customer-records.js";
-import {beginBookingEdit,confirmedEditSlot,fetchBookingEditSlots,finishManageLink} from "./../booking-edit.js";
+import {beginBookingEdit,bookingEditPartyFits,confirmedEditSlot,fetchBookingEditSlots,finishManageLink} from "./../booking-edit.js";
 import {render} from "./../staff-layout.js";
 
 function closeBookingContact(overlay){
@@ -146,6 +146,7 @@ if(a==="edit-book-contact"){
   const sessionMode=!!record?.session_id;
   const slot=confirmedEditSlot(targetDate,targetTime);
   if(!record||record.status!=="CONFIRMED"||!slot){showActionFeedback("請先查詢並選擇有效的預約時段","error");return true;}
+  if(!bookingEditPartyFits(slot,party)){showActionFeedback("此時段無法容納目前人數，請減少人數或改選時段。","error");return true;}
   const targetSession=sessionMode?slot:null;
   await act(async()=>{
     const result=await rpc(sessionMode?"so_customer_edit_session_booking":"so_customer_edit_booking_with_items",

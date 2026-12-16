@@ -141,3 +141,28 @@ await m.fetchBookingEditSlots();const before=m.editBookingForm(r);fails=false;aw
  assert.ok(actions.includes('await fetchBookingEditSlots();'));
  assert.ok(actions.includes('const slot=confirmedEditSlot(targetDate,targetTime);'));
 });
+
+test("C04 reschedule capacity credits only seats already booked in the same slot",async()=>{
+ const route={view:"customer",slug:"qa"},auth={session:{user:{id:"qa"}}};
+ const b={manageMode:"edit",editingBookingId:"r",editDate:"2030-12-18",editTime:"10:00",editParty:3,editChosenItems:[]};
+ const r={id:"r",day:b.editDate,time:b.editTime,party:2,status:"CONFIRMED"};
+ const s=source("booking-edit.js").split("\n").filter(l=>!l.startsWith("import ")).join("\n").replaceAll("export ","");
+ const m=new Function("routeState","authState","bookingState","customerState","rpc","render","btn","esc","field","menuSelectSection","showActionFeedback","taipei",
+   s+"\nreturn {fetchBookingEditSlots,editBookingForm,confirmedEditSlot,bookingEditPartyFits};")(
+   route,auth,b,{customer:{my_reservations:[r]}},async()=>({slots:[{time:"10:00",available:0},{time:"11:00",available:1}]}),
+   ()=>{},(_name,action,_style,attributes)=>action+(attributes||""),String,()=>"",()=>"",()=>{},()=>b.editDate);
+ await m.fetchBookingEditSlots();
+ const original=m.confirmedEditSlot(b.editDate,"10:00"),different=m.confirmedEditSlot(b.editDate,"11:00");
+ assert.equal(original.available,2);
+ assert.equal(different.available,1);
+ assert.equal(m.bookingEditPartyFits(original,3),false);
+ assert.equal(m.bookingEditPartyFits(original,2),true);
+ assert.equal(m.bookingEditPartyFits(different,2),false);
+ assert.match(m.editBookingForm(r),/save-book-editdisabled/);
+ b.editParty=2;
+ assert.doesNotMatch(m.editBookingForm(r),/save-book-editdisabled/);
+ b.editDate="2030-12-19";
+ b.editTime="10:00";
+ await m.fetchBookingEditSlots();
+ assert.equal(m.confirmedEditSlot(b.editDate,"10:00").available,0);
+});
