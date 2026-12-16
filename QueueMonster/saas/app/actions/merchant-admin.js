@@ -40,8 +40,7 @@ if(a==="save-service-modes"){await act(async()=>{
  if(a==="update-settings"){await act(async()=>{
  const initial=staffState.staff?.tenant?.onboarding_complete===false;
  // Keep an incomplete merchant unlisted until all settings are successfully saved.
- const t=staffState.staff?.tenant||{};
- const patch=merchantProfilePatch("set",t);
+ const patch=merchantProfilePatch("set");
  patch.logo_url=await merchantUploadLogo("set",patch.logo_url);
  await rpc("so_update_tenant",{p_slug:routeState.slug,p_patch:patch});
  if(initial){

@@ -18,7 +18,7 @@ test("platform creation and shared merchant settings use the same brand-profile 
                     "-phone","-address","-open","-close","-capacity","-minutes"]){
   assert.ok(app.includes('prefix+"'+key+'"')||app.includes("prefix+'"+key+"'"),key+" must use one shared profile ID");
  }
- assert.match(app,/function merchantProfilePatch\(prefix,previous=\{\}\)/);
+ assert.match(app,/function merchantProfilePatch\(prefix\)/);
  assert.match(app,/merchantProfilePatch\("create"/);
  assert.ok(!app.includes('merchantProfilePatch("config"'),"remove duplicate platform brand form");
  assert.match(app,/merchantProfilePatch\("set"/);
@@ -126,4 +126,27 @@ test("pending merchant logo stays selected across DOM replacement and clears onl
  merchantLogoSaved("set");
  assert.equal(doc.documentElement.dataset.unsavedMerchantLogo,"false");
  assert.equal(revoked,"blob:test-pikachu");
+});
+
+test("brand settings cannot overwrite an operating schedule edited by another employee",()=>{
+ const source=readFileSync(path.join(root,"saas/app/merchant-brand.js"),"utf8")
+  .replace(/^import .*?;\r?\n/gm,"").replace(/\bexport /g,"");
+ const fields={
+  "set-name":"便當店","set-accent":"#523B70",
+  "create-name":"新店家","create-accent":"#523B70","create-open":"09:00",
+  "create-close":"21:00","create-capacity":"14","create-minutes":"60"
+ };
+ const patch=new Function("val",source+";return merchantProfilePatch;")(id=>{
+  assert.doesNotMatch(id,/^set-(open|close|capacity|minutes)$/,"no such fields on the profile form");
+  return fields[id]??"";
+ });
+ const schedule={open_time:"11:00",close_time:"19:00",slot_capacity:9,slot_minutes:15};
+ const saved={...schedule,...patch("set")};
+ assert.equal(saved.name,"便當店");
+ for(const key of Object.keys(schedule))assert.equal(saved[key],schedule[key]);
+ const created=patch("create");
+ assert.deepEqual([created.open_time,created.close_time,created.slot_capacity,created.slot_minutes],
+  ["09:00","21:00",14,60],"creation still explicitly saves its own schedule");
+ fields["create-close"]="08:00";
+ assert.throws(()=>patch("create"),/營業時間有誤/);
 });

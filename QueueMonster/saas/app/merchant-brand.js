@@ -112,7 +112,7 @@ export function merchantOperatingFields(prefix,tenant={}){
    [15,30,60].map(m=>'<option value="'+m+'" '+(String(slot)===String(m)?'selected':'')+'>'+m+' 分鐘</option>').join("")+'</select></div></div>';
 }
 
-export function merchantProfilePatch(prefix,previous={}){
+export function merchantProfilePatch(prefix){
  const chosenCategory=val(prefix+"-directory-category")||"其他";
  const customCategory=String(val(prefix+"-directory-category-custom")||"").trim();
  const resolvedCategory=chosenCategory==="其他"?(customCategory||"其他"):chosenCategory;
@@ -120,14 +120,19 @@ export function merchantProfilePatch(prefix,previous={}){
  const p={
   name:val(prefix+"-name"),phone:val(prefix+"-phone"),address:val(prefix+"-address"),
   description:val(prefix+"-description"),directory_category:resolvedCategory,
-  accent:val(prefix+"-accent"),logo_url:val(prefix+"-logo"),
-  open_time:String(val(prefix+"-open")||previous.open_time||"10:00").slice(0,5),
-  close_time:String(val(prefix+"-close")||previous.close_time||"20:00").slice(0,5),
-  slot_capacity:Number(val(prefix+"-capacity")||previous.slot_capacity||3),
-  slot_minutes:Number(val(prefix+"-minutes")||previous.slot_minutes||30)
+  accent:val(prefix+"-accent"),logo_url:val(prefix+"-logo")
  };
  if(p.name.length<2)throw Error("請輸入至少兩個字的店家名稱");
  if(!/^#[0-9a-f]{6}$/i.test(p.accent))throw Error("請選擇品牌顏色");
+ // Store profile does not show schedule fields. Never echo a stale schedule
+ // snapshot back when an owner only edits branding or contact information.
+ if(prefix==="set")return p;
+ Object.assign(p,{
+  open_time:(val(prefix+"-open")||"10:00").slice(0,5),
+  close_time:(val(prefix+"-close")||"20:00").slice(0,5),
+  slot_capacity:Number(val(prefix+"-capacity")||3),
+  slot_minutes:Number(val(prefix+"-minutes")||30)
+ });
  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.open_time)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.close_time)||p.close_time<=p.open_time)
   throw Error("營業時間有誤，結束時間必須晚於開始時間");
  if(!Number.isInteger(p.slot_capacity)||p.slot_capacity<1||p.slot_capacity>100)throw Error("每時段人數必須介於 1～100");
