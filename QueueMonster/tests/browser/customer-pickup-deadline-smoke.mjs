@@ -45,7 +45,7 @@ try{
    }};
    authState.session={user};customerState.customer=live;customerState.publicBrandSlug=slug;
    lineState.lineLinkStatus='linked';lineState.lineConfig={};lineState.lineConfigSlug=slug;
-   pickupState.customerSlug=slug;pickupState.customerHistory={orders:[order],total:1};
+   pickupState.customerSlug=slug;
    pickupState.method='immediate';
    lineState.supa={auth:{getSession:async()=>({data:{session:{user}}})},rpc:async(name,p={})=>{
     qa.calls.push({name,...p});
@@ -57,7 +57,7 @@ try{
      case 'so_customer_cross_store_overview':return {data:{reservations:[],tickets:[],orders:[]}};
      case 'so_unit_config':return {data:{multi:false,units:[],sessions:[]}};
      case 'so_pickup_public':return {data:pickup};
-     case 'so_pickup_my_orders':return {data:{orders:[order],total:1}};
+     case 'so_pickup_my_orders':return {data:{orders:[order],total:1,page:p.p_page,page_size:25}};
      case 'so_pickup_cancel':
       if(qa.deferCancel)return new Promise(resolve=>{qa.finish=()=>resolve({data:{changed:true}});});
       if(qa.cancelResult?.changed===true)order.status='CANCELLED';return {data:qa.cancelResult};

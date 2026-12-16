@@ -31,8 +31,8 @@ function harness(){
  const source=read("saas/app/customer-detail.js")
   .replace(/^import .*;\s*$/gm,"")
   .replace(/\bexport function\b/g,"function");
- const exports=new Function("bookingState","lineState","customerState","crossStoreState","routeState","sharedUiState","pickupState","pickupStatusLabel","pickupCancellation","editBookingForm","box","btn","esc","formatTaipeiCreated","jsStatus","selectedItemsHtml","history","location",source+"\nreturn {renderCustomerDetail,selectCustomerDetail,returnToCustomerHistory};")(
-  bookingState,lineState,customerState,crossStoreState,routeState,{},pickupState,status,pickupCancellation,()=>"",box,btn,esc,()=>"",jsStatus,()=>"",history,location);
+ const exports=new Function("bookingState","lineState","customerState","crossStoreState","routeState","sharedUiState","currentCustomerPickupHistory","currentCustomerPickupCatalogOrders","pickupStatusLabel","pickupCancellation","editBookingForm","box","btn","esc","formatTaipeiCreated","jsStatus","selectedItemsHtml","history","location",source+"\nreturn {renderCustomerDetail,selectCustomerDetail,returnToCustomerHistory};")(
+  bookingState,lineState,customerState,crossStoreState,routeState,{},()=>pickupState.customerHistory,()=>pickupState.customer?.orders||[],status,pickupCancellation,()=>"",box,btn,esc,()=>"",jsStatus,()=>"",history,location);
  return {...exports,routeState,customerState,crossStoreState,pickupState,lineState,history,location,URLs};
 }
 
