@@ -17,9 +17,13 @@ function adminScope(){
 function currentAdmin(){const scope=adminScope();return scope&&scope===pendingAdmin?.scope?pendingAdmin:null;}
 const money=x=>"NT$ "+Number(x||0).toLocaleString("zh-TW",{maximumFractionDigits:2});
 export const pickupCouponCode=()=>couponState.code.trim().toUpperCase();
+function pickupCouponActor(){
+ const user=authState.session?.user;
+ return routeState.view==="customer"&&routeState.customerTab==="order"&&!user?.is_anonymous?user?.id||"":"";
+}
 export function currentPickupCoupon(total){
- const quote=couponState.preview;
- return quote&&quote.slug===routeState.slug&&quote.cartAmount===total&&quote.code===pickupCouponCode()?quote:null;
+ const quote=couponState.preview,actor=pickupCouponActor();
+ return actor&&quote&&quote.actor===actor&&quote.slug===routeState.slug&&quote.cartAmount===total&&quote.code===pickupCouponCode()?quote:null;
 }
 export async function loadCouponAdmin(){
  const scope=adminScope();
@@ -104,17 +108,20 @@ export async function handleCouponAction(action,button,total){
    render();return true;
  }
  if(action==="pickup-coupon-preview"){
-   const code=pickupCouponCode(),slug=routeState.slug;
+   const code=pickupCouponCode(),slug=routeState.slug,actor=pickupCouponActor();
+   if(!actor)return true;
+   const current=()=>pickupCouponActor()===actor&&routeState.slug===slug&&pickupCouponCode()===code;
    if(!code){window.alert("請先輸入店家優惠碼");return true;}
    await act(async()=>{
+     if(!current())throw Error("訂餐身分或門市已變更，請重新套用優惠碼。");
      couponState.preview=null;
      const result=await rpc("so_pickup_coupon_preview",{p_slug:slug,p_code:code,p_estimated_total:total});
-     if(slug!==routeState.slug||pickupCouponCode()!==code)throw Error("優惠碼已變更，請重新套用。");
+     if(!current())throw Error("訂餐身分、門市或優惠碼已變更，請重新套用。");
      const discount=result?.discount,payable=result?.estimated_payable;
      if(result?.code!==code||!Number.isFinite(discount)||!Number.isFinite(payable)||
         discount<0||payable<0||Math.abs(discount+payable-total)>0.01)
        throw Error("優惠碼金額無法確認，請重新套用。");
-     couponState.preview={code,discount,estimated_payable:payable,cartAmount:total,slug};
+     couponState.preview={code,discount,estimated_payable:payable,cartAmount:total,slug,actor};
      return "優惠碼已確認：折抵 "+money(discount);
    });return true;
  }
