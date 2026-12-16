@@ -28,10 +28,18 @@ if(a==="noop-queue-session"){return true;}
    });return true;
  }
  if(a==="save-hold-policy"){
+   const shop=routeState.slug,actor=authState.session?.user?.id;
+   const current=()=>shop&&actor&&b.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor;
+   if(!current())return true;
    await act(async()=>{
-     const minutes=Number(val("hold-minutes")),max=Number(val("hold-limit")),mode=val("hold-return-mode");
-     if(!Number.isInteger(minutes)||minutes<1||minutes>120||!Number.isInteger(max)||max<0||max>10||!["END","ORIGINAL"].includes(mode))throw Error("請設定有效的保留時間、次數與恢復順位");
-     await rpc("so_set_queue_hold_policy",{p_slug:routeState.slug,p_hold_minutes:minutes,p_max_holds:max,p_return_mode:mode});
+     if(!current())throw Error("門市或登入已切換，未送出保留規則。");
+     const rawMinutes=val("hold-minutes"),rawLimit=val("hold-limit"),mode=val("hold-return-mode");
+     const minutes=Number(rawMinutes),max=Number(rawLimit);
+     if(!rawMinutes||!rawLimit||!Number.isInteger(minutes)||minutes<1||minutes>120||!Number.isInteger(max)||max<0||max>10||!["END","ORIGINAL"].includes(mode))throw Error("請設定有效的保留時間、次數與恢復順位");
+     const receipt=await rpc("so_set_queue_hold_policy",{p_slug:shop,p_hold_minutes:minutes,p_max_holds:max,p_return_mode:mode});
+     if(!current())throw Error("門市或登入已切換，請回原門市核對保留規則。");
+     if(receipt?.hold_minutes!==minutes||receipt.max_holds!==max||receipt.return_mode!==mode)
+       throw Error("無法確認保留規則已儲存，請重新整理本門市後核對。");
      return "候位保留規則已儲存";
    });return true;
   }
