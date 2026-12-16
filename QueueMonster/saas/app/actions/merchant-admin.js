@@ -62,12 +62,21 @@ if(a==="save-service-modes"){await act(async()=>{
    });return true;
  }
  if(a==="copy-staff-invite"){
+   const shop=routeState.slug,actor=authState.session?.user?.id;
    const invite=(staffState.staff?.invites||[]).find(item=>item.id===id);
-   if(!invite){showActionFeedback("邀請已不存在，請重新整理員工管理頁面。","error");return true;}
+   const current=()=>shop&&actor&&routeState.slug===shop&&routeState.view==="staff"&&
+     staffState.staffTab==="members"&&authState.session?.user?.id===actor&&
+     ["OWNER","MANAGER","PLATFORM"].includes(staffState.staff?.role)&&
+     (staffState.staff.invites||[]).some(row=>row.id===id&&row.email===invite?.email&&row.role===invite?.role);
+   if(!invite||!b.isConnected||!current()){showActionFeedback("邀請已不存在或員工管理頁面已切換，請重新確認。","error");return true;}
    const link=new URL("./merchant-register.html",location.href);
    link.searchParams.set("mode","login");link.searchParams.set("staff_invite",invite.id);
-   try{await navigator.clipboard.writeText(link.href);showActionFeedback("已複製邀請連結；請傳給 "+invite.email+"，對方須用此 Email 登入才能接受。","success");}
-   catch(_error){window.prompt("請複製員工邀請連結",link.href);}
+   try{
+     await navigator.clipboard.writeText(link.href);
+     if(current())showActionFeedback("已複製邀請連結；請傳給 "+invite.email+"，對方須用此 Email 登入才能接受。","success");
+   }catch(_error){
+     if(current())window.prompt("請複製員工邀請連結",link.href);
+   }
    return true;
  }
  if(a==="resend-staff-invite"){
