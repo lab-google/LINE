@@ -7,7 +7,11 @@ function harness(s,d){
  return new Function(...Object.keys(a),code+"\nreturn {loadStaffAnalytics,readyStaffAnalytics,renderStaffAnalytics};")(...Object.values(a));
 }
 test("missing summary sections, money or detail counters must fail closed and prohibit CSV",async()=>{
- for(const pick of [(s)=>delete s.orders,(s)=>delete s.daily[0].order_amount,(_s,p)=>delete p.ready_recorded,(s)=>s.queue.total="0"]){
+ for(const pick of [(s)=>delete s.orders,(s)=>delete s.daily[0].order_amount,(_s,p)=>delete p.ready_recorded,(s)=>s.queue.total="0",
+    (s)=>Object.assign(s.reservations,{total:10,cancelled:9,no_show:9}),
+    (s)=>Object.assign(s.queue,{total:1,completed:2}),
+    (s)=>Object.assign(s.orders,{total:1,valid:2}),
+    (s)=>Object.assign(s.orders,{total:1,rejected:2})]){
  const s=summary(),p=pickup();pick(s,p);const app=harness(s,p);await app.loadStaffAnalytics();
  assert.equal(app.readyStaffAnalytics(),null);const html=app.renderStaffAnalytics({isManager:true,html:""});
  assert.match(html,/回傳不完整/);assert.match(html,/CSVdisabled/);assert.doesNotMatch(html,/尚無營運紀錄/);}

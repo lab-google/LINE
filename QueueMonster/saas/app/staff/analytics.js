@@ -29,6 +29,9 @@ function analyticsReceiptMatches(summary,pickup,days){
  return summary?.days===days&&
    counts(summary.reservations,["total","cancelled","no_show"])&&
    counts(summary.queue,["total","completed"])&&
+    summary.reservations.cancelled+summary.reservations.no_show<=summary.reservations.total&&
+    summary.queue.completed<=summary.queue.total&&
+    summary.orders?.valid<=summary.orders?.total&&summary.orders?.rejected<=summary.orders?.total&&
    (summary.queue.avg_wait_minutes===null||Number.isFinite(summary.queue.avg_wait_minutes))&&
    counts(summary.orders,["total","valid","rejected","pending","accepted","preparing","ready","picked_up"])&&Number.isFinite(summary.orders.amount)&&
    Array.isArray(summary.daily)&&summary.daily.every(row=>
