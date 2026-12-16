@@ -102,8 +102,20 @@ if(a==="customer-history-close"){
   const qr=document.createElement("div");qr.style.cssText="display:inline-block;margin:10px auto 18px;padding:14px;border:1px solid #ddd;background:#fff;";
   const note=document.createElement("p");note.textContent=url.href;note.style.cssText="overflow-wrap:anywhere;font-size:12px;text-align:left;";
   const close=document.createElement("button");close.textContent="關閉";close.className="btn outline";close.type="button";
-  close.addEventListener("click",()=>overlay.remove());
-  overlay.addEventListener("click",event=>{if(event.target===overlay)overlay.remove();});
+  const dismiss=()=>{
+    overlay.remove();
+    if(isCurrent())b.focus();
+  };
+  close.addEventListener("click",dismiss);
+  overlay.addEventListener("click",event=>{if(event.target===overlay)dismiss();});
+  panel.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){
+      event.preventDefault();event.stopPropagation();dismiss();
+    }else if(event.key==="Tab"){
+      // Close is the single interactive element in this modal.
+      event.preventDefault();close.focus();
+    }
+  });
   panel.append(title,qr,note,close);overlay.append(panel);document.body.append(overlay);
   new window.QRCode(qr,{text:url.href,width:256,height:256,correctLevel:window.QRCode.CorrectLevel.M});
   close.focus();return true;
