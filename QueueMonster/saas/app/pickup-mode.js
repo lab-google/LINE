@@ -358,10 +358,19 @@ export async function handlePickupAction(ev,b,a,id){
    });return true;
  }
  if(a==="pickup-group-create"){
+   const identity=authState.session?.user?.id,slug=routeState.slug;
+   const current=()=>authState.session?.user?.id===identity&&lineState.lineLinkStatus==="linked"&&
+     routeState.view==="customer"&&routeState.customerTab==="order"&&routeState.slug===slug&&!pickupState.groupId;
+   if(!identity||!slug||!current())return true;
    await act(async()=>{
-     const g=await rpc("so_pickup_group_create",{p_slug:routeState.slug});
-     rememberCreatedGroupDraft(g.id,pickupState.cart);
+     if(!current())throw Error("點餐畫面已切換，未送出建立團購。");
+     const uncertain=()=>Error("無法確認原團購連結，請回原門市重新整理核對，不要直接重送。");
+     let g;
+     try{g=await rpc("so_pickup_group_create",{p_slug:slug});}catch{throw uncertain();}
+     if(!current()||typeof g?.id!=="string"||!pickupOrderId.test(g.id)||
+       typeof g.expires_at!=="string"||!(Date.parse(g.expires_at)>Date.now()))throw uncertain();
      const url=pickupGroupShareUrl(location.href,g.id);
+     rememberCreatedGroupDraft(g.id,pickupState.cart);
      history.replaceState(null,"",url.pathname+url.search+url.hash);
      return "團購已建立，請複製分享連結邀請朋友";
    });return true;
