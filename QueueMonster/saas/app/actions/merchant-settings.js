@@ -70,7 +70,25 @@ if(a==="save-customer-homepage"){
    return "Messaging API 已驗證連接。請以手機確認店家 LINE OA 通知是否正常送達。";
   });return true;
  }
- if(a==="save-directory"){await act(async()=>{const enabled=!!routeState.$("directory-enabled")?.checked;await rpc("so_set_directory_listing",{p_slug:routeState.slug,p_enabled:enabled,p_oa_mode:"PLATFORM"});return enabled?"門市已開放在排隊怪獸平台搜尋":"門市已取消公開搜尋（原有專屬連結仍可使用）";});return true;}
+ if(a==="save-directory"){
+   const slug=routeState.slug,actor=authState.session?.user?.id;
+   const field=routeState.$("directory-enabled"),enabled=field?.checked;
+   const current=()=>routeState.view==="staff"&&routeState.slug===slug&&authState.session?.user?.id===actor;
+   if(!slug||!actor||!current()||typeof enabled!=="boolean"){
+     showActionFeedback("目前無法讀取門市公開設定，請重新開啟設定頁。","error");return true;
+   }
+   await act(async()=>{
+     if(!current()||routeState.$("directory-enabled")!==field||field.checked!==enabled)
+       throw Error("公開設定畫面已變更，未送出。");
+     const uncertain=()=>Error("無法確認原門市公開設定，請先重新讀取，不要直接重送。");
+     let receipt;
+     try{receipt=await rpc("so_set_directory_listing",{p_slug:slug,p_enabled:enabled,p_oa_mode:"PLATFORM"});}
+     catch{throw uncertain();}
+     if(!current()||receipt?.slug!==slug||receipt.enabled!==enabled||receipt.oa_mode!=="PLATFORM")
+       throw uncertain();
+     return enabled?"門市已開放在排隊怪獸平台搜尋":"門市已取消公開搜尋（原有專屬連結仍可使用）";
+   });return true;
+ }
  if(a==="menu-edit"){
    bookingState.menuEditDraft=null;
    bookingState.editingMenuItemId=id;
