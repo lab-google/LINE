@@ -50,6 +50,12 @@ if(a==="noop-queue-session"){return true;}
   if(a==="announcement-edit-cancel"){staffState.announcementEditId="";render();return true;}
   if(a==="announcement-save"){
     await act(async()=>{
+      const shop=routeState.slug,actor=authState.session?.user?.id,editId=staffState.announcementEditId||null;
+      const active=!!routeState.$("announcement-active")?.checked;
+      const current=()=>shop&&actor&&b.isConnected&&routeState.view==="staff"&&
+        routeState.slug===shop&&authState.session?.user?.id===actor&&(staffState.announcementEditId||null)===editId;
+      const check=()=>{if(!current())throw Error("門市、登入或公告已切換，已停止儲存；請回原公告確認。");};
+      check();
       const title=val("announcement-title"),body=val("announcement-body");
       const images=val("announcement-images").split(/[\r\n]+/).map(x=>x.trim()).filter(Boolean);
       const files=Array.from(routeState.$("announcement-photo-files")?.files||[]);
@@ -61,15 +67,19 @@ if(a==="noop-queue-session"){return true;}
         if(!userId||!globalThis.crypto?.randomUUID)throw Error("上傳公告照片前請先登入店家帳號");
         const bucket=lineState.supa.storage.from(merchantBrandState.MERCHANT_LOGO_BUCKET);
         for(const file of files){
+          check();
           const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[file.type];
           const key=userId+"/announcements/"+crypto.randomUUID()+"."+ext;
           const uploaded=await bucket.upload(key,file,{contentType:file.type,upsert:false,cacheControl:"3600"});
           if(uploaded.error)throw Error("照片「"+file.name+"」上傳失敗："+uploaded.error.message);
+          check();
           images.push(bucket.getPublicUrl(uploaded.data.path).data.publicUrl);
         }
       }
-      await rpc("so_save_announcement",{p_slug:routeState.slug,p_id:staffState.announcementEditId||null,
-        p_title:title,p_body:body,p_images:images,p_active:!!routeState.$("announcement-active")?.checked});
+      check();
+      await rpc("so_save_announcement",{p_slug:shop,p_id:editId,
+        p_title:title,p_body:body,p_images:images,p_active:active});
+      check();
       staffState.announcementEditId="";
       return "公告已成功儲存";
     });return true;
