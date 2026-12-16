@@ -6,7 +6,7 @@ import {customerState} from "./state/customerState.js";
 import {crossStoreState} from "./state/crossStoreState.js";
 import {routeState} from "./state/routeState.js";
 import {sharedUiState} from "./state/sharedUiState.js";
-import {pickupState,pickupStatusLabel} from "./pickup-mode.js";
+import {pickupStatusLabel,currentCustomerPickupHistory,currentCustomerPickupCatalogOrders} from "./pickup-mode.js";
 import {pickupCancellation} from "./pickup-cancel-window.js";
 import {editBookingForm} from "./booking-edit.js";
 import {box,btn,esc,formatTaipeiCreated,jsStatus,selectedItemsHtml} from "./shared-ui.js";
@@ -97,7 +97,7 @@ export function renderCustomerDetail(){
  }
  // Use the existing user-scoped ordering RPC. A raw order ID is never enough
  // to fetch somebody else's order, and no separate unauthenticated endpoint is added.
- const orders=pickupState.customerHistory?.orders||pickupState.customer?.orders||[];
+ const orders=currentCustomerPickupHistory()?.orders||currentCustomerPickupCatalogOrders();
  const order=orders.find(x=>x.id===id)||
    (crossStoreState.customerActivity?.orders||[]).find(x=>x.id===id&&x.slug===routeState.slug);
  if(!order){

@@ -51,19 +51,45 @@ export function currentStaffPickupOrders(){
  return Array.isArray(orders)?orders:null;
 }
 
+let customerHistoryRead=0,customerHistoryScope=null,customerPickupActor;
+const pickupHistoryView=()=>routeState.view==="customer"&&
+ (routeState.customerTab==="order"||(routeState.customerTab==="detail"&&routeState.detailKind==="order"));
+function pickupHistoryScopeMatches(scope){
+ return !!scope&&pickupHistoryView()&&scope.actor===authState.session?.user?.id&&
+  scope.slug===routeState.slug&&scope.page===pickupState.customerHistoryPage;
+}
+export function currentCustomerPickupCatalogOrders(){return visiblePickupCatalog(pickupState).orders||[];}
+export function currentCustomerPickupHistory(){
+ return pickupHistoryScopeMatches(customerHistoryScope)?pickupState.customerHistory:null;
+}
+async function readCustomerPickupHistory(){
+ const actor=authState.session?.user?.id,slug=routeState.slug;
+ if(!actor||!slug||!pickupHistoryView())return;
+ const scope={actor,slug,page:pickupState.customerHistoryPage},read=++customerHistoryRead;
+ const current=()=>read===customerHistoryRead&&pickupHistoryScopeMatches(scope);
+ try{
+  const result=await rpc("so_pickup_my_orders",{p_slug:slug,p_page:scope.page});
+  if(!current())return;
+  if(!Array.isArray(result?.orders)||result.page!==scope.page||result.page_size!==25||
+     !Number.isSafeInteger(result.total)||result.total<0)
+   throw Error("無法核對取餐歷史頁面");
+  pickupState.customerHistory=result;customerHistoryScope=scope;
+ }catch(error){
+  if(current())console.warn("無法讀取訂餐完整歷史",error);
+ }
+}
 export async function loadPickupData(){
   if(routeState.view==="customer"&&customerState.customer){
     if(!pickupState.day)pickupState.day=taipei();
-    if(pickupState.customerSlug!==routeState.slug){
+    if(pickupState.customerSlug!==routeState.slug||customerPickupActor!==authState.session?.user?.id){
+      customerPickupActor=authState.session?.user?.id;customerHistoryScope=null;customerHistoryRead++;
       invalidatePickupCatalog();
       pickupState.customer=null;pickupState.customerSlug=routeState.slug;pickupState.groupId="";pickupState.groupData=null;couponState.code="";couponState.preview=null;
       pickupState.cart={};pickupState.slot="";pickupState.method="scheduled";pickupState.confirming=false;pickupState.phoneType="mobile";pickupState.phone="";pickupState.phoneArea="02";pickupState.phoneLocal="";pickupState.customerHistory=null;pickupState.customerHistoryPage=1
     }
+    const historyRead=readCustomerPickupHistory();
     if(!visiblePickupCatalog(pickupState).data||routeState.customerTab==="order")await readPickupCatalog(pickupState,rpc);
-    if(routeState.customerTab==="order"||(routeState.customerTab==="detail"&&routeState.detailKind==="order")){
-      try{pickupState.customerHistory=await rpc("so_pickup_my_orders",{p_slug:routeState.slug,p_page:pickupState.customerHistoryPage});}
-      catch(e){console.warn("無法讀取訂餐完整歷史",e);pickupState.customerHistory=null;}
-    }
+    await historyRead;
     await loadPickupGroupDraft(pickupState);
   }else if(routeState.view==="customer"){invalidatePickupCatalog();pickupState.customer=null;}
   if(routeState.view==="staff"&&staffState.staff&&["orders","settings","dashboard","calendar","customers"].includes(staffState.staffTab)){
@@ -178,7 +204,7 @@ function renderPickupOptionEditor(){
 }
 export function renderCustomerPickup(previewCatalog=null){
  const {data:d,settings,orders,failed}=previewCatalog||visiblePickupCatalog(pickupState);
- const orderHistory=settings?pickupState.customerHistory:null;
+ const orderHistory=settings?currentCustomerPickupHistory():null;
  const customerOrders=orderHistory?.orders||orders;
  const historyTotal=Number(orderHistory?.total??customerOrders.length);
  const historyMax=Math.max(1,Math.ceil(historyTotal/25));
@@ -472,7 +498,7 @@ export async function handlePickupAction(ev,b,a,id){
    return true;
  }
  if(a==="pickup-customer-history-page"){
-    const page=Number(b.dataset.page),max=Math.max(1,Math.ceil(Number(pickupState.customerHistory?.total||0)/25));
+    const page=Number(b.dataset.page),max=Math.max(1,Math.ceil(Number(currentCustomerPickupHistory()?.total||0)/25));
     if(Number.isInteger(page)&&page>=1&&page<=max){pickupState.customerHistoryPage=page;await load();}
     return true;
  }
@@ -552,7 +578,7 @@ export async function handlePickupAction(ev,b,a,id){
    pickupState.confirming=false;render();return true;
  }
  if(a==="pickup-repeat"){
-   const order=(pickupState.customerHistory?.orders||pickupState.customer?.orders||[]).find(x=>x.id===id);
+   const order=(currentCustomerPickupHistory()?.orders||visiblePickupCatalog(pickupState).orders||[]).find(x=>x.id===id);
    if(!order)return true;
    const {cart:next,skipped}=pickupRestoreOrder(order.items||[],pickupState.customer?.items||[]);
    if(!pickupCartCount(next)){window.alert("原訂單餐點已停售、缺貨或規格變更，請重新選擇");return true;}
