@@ -127,14 +127,26 @@ if(a==="save-customer-homepage"){
    });return true;
  }
  if(a==="pickup-menu-enabled"||a==="pickup-menu-sold-out"){
-   const item=(staffState.staff?.menu_items||[]).find(x=>x.id===id);
-   if(!item||item.kind==="SERVICE"){showActionFeedback("找不到可訂餐的商品","error");return true;}
-   const enabled=a==="pickup-menu-enabled"?!item.pickup_enabled:item.pickup_enabled;
-   const soldOut=a==="pickup-menu-sold-out"?!item.pickup_sold_out:item.pickup_sold_out;
+   const actor=authState.session?.user?.id,merchant=routeState.slug,role=staffState.staff?.role;
+   const getItem=()=>(staffState.staff?.menu_items||[]).find(x=>x.id===id);
+   const item=getItem();
+   const sameScope=()=>Boolean(actor&&merchant&&actor===authState.session?.user?.id&&merchant===routeState.slug&&
+      routeState.view==="staff"&&staffState.staff?.tenant?.slug===merchant&&role===staffState.staff?.role&&
+      ["OWNER","MANAGER","PLATFORM"].includes(role));
+   if(!sameScope()||!item||item.kind==="SERVICE"||typeof item.pickup_enabled!=="boolean"||typeof item.pickup_sold_out!=="boolean"){
+     showActionFeedback("無法確認本店商品狀態，請重新讀取菜單。","error");return true;
+   }
+   const {pickup_enabled:wasEnabled,pickup_sold_out:wasSoldOut,kind,name}=item;
+   const enabled=a==="pickup-menu-enabled"?!wasEnabled:wasEnabled;
+   const soldOut=a==="pickup-menu-sold-out"?!wasSoldOut:wasSoldOut;
    await act(async()=>{
-     await rpc("so_pickup_menu_control",{p_slug:routeState.slug,p_item_id:item.id,
-       p_enabled:enabled,p_sold_out:soldOut});
-     return "「"+item.name+"」的訂餐供應狀態已更新";
+     const current=getItem();
+     if(!sameScope()||!current||current.kind!==kind||current.pickup_enabled!==wasEnabled||current.pickup_sold_out!==wasSoldOut)
+       throw Error("商品或門市狀態已變更，請重新讀取菜單。");
+     const result=await rpc("so_pickup_menu_control",{p_slug:merchant,p_item_id:id,p_enabled:enabled,p_sold_out:soldOut});
+     if(!sameScope()||result?.id!==id||result.pickup_enabled!==enabled||result.pickup_sold_out!==soldOut)
+       throw Error("無法確認訂餐供應狀態，請重新讀取菜單後再確認。");
+     return "「"+name+"」的訂餐供應狀態已更新";
    });return true;
  }
  if(a==="menu-toggle"){
