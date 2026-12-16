@@ -1,3 +1,4 @@
+import {authState} from "./state/authState.js";
 import {crossStoreState} from "./state/crossStoreState.js";
 import {lineState} from "./state/lineState.js";
 import {queueState} from "./state/queueState.js";
@@ -24,17 +25,22 @@ export function syncCrossQueueRealtime(){
 }
 
 export async function refreshCrossStoreOverview(){
- if(routeState.view!=="customer"||lineState.lineLinkStatus!=="linked"||crossStoreState.crossRefreshBusy)return;
- const currentSlug=routeState.slug;
+ const currentSlug=routeState.slug,actor=authState.session?.user?.id;
+ const current=()=>routeState.view==="customer"&&routeState.slug===currentSlug&&
+   lineState.lineLinkStatus==="linked"&&authState.session?.user?.id===actor;
+ if(!actor||!currentSlug||!current()||crossStoreState.crossRefreshBusy)return;
  crossStoreState.crossRefreshBusy=true;
  try{
    const activity=await rpc("so_customer_cross_store_overview",{p_slug:currentSlug});
-   if(routeState.view!=="customer"||routeState.slug!==currentSlug)return;
-   crossStoreState.customerActivity=activity||{tickets:[],reservations:[]};crossStoreState.customerActivityError="";
+   if(!current())return;
+   if(!["tickets","reservations","orders"].every(key=>Array.isArray(activity?.[key])&&
+     activity[key].every(row=>row&&typeof row.id==="string"&&row.id.length>0&&typeof row.slug==="string"&&row.slug.length>0)))
+     throw Error("Invalid cross-store overview");
+   crossStoreState.customerActivity=activity;crossStoreState.customerActivityError="";
    crossStoreState.crossLastSuccessAt=new Date().toISOString();crossStoreState.crossLastSuccessShop=currentSlug;
    render();syncCrossQueueRealtime();
  }catch(e){
-   if(routeState.view==="customer"&&routeState.slug===currentSlug){
+   if(current()){
      crossStoreState.customerActivityError="跨店資料暫時無法同步，請重新整理。";
      render();
    }
