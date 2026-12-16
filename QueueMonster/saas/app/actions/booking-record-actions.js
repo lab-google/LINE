@@ -147,14 +147,30 @@ if(a==="edit-book-contact"){
   const slot=confirmedEditSlot(targetDate,targetTime);
   if(!record||record.status!=="CONFIRMED"||!slot){showActionFeedback("請先查詢並選擇有效的預約時段","error");return true;}
   if(!bookingEditPartyFits(slot,party)){showActionFeedback("此時段無法容納目前人數，請減少人數或改選時段。","error");return true;}
-  const targetSession=sessionMode?slot:null;
+  const actor=authState.session?.user?.id,merchant=routeState.slug,view=routeState.view;
+  const targetSession=sessionMode?slot:null, items=bookingState.editChosenItems.slice();
+  const sameView=()=>actor===authState.session?.user?.id&&merchant===routeState.slug&&
+    view===routeState.view&&bookingState.editingBookingId===bookingId&&
+    bookingState.editDate===targetDate&&bookingState.editTime===targetTime;
+  if(!actor||!merchant)return true;
   await act(async()=>{
-    const result=await rpc(sessionMode?"so_customer_edit_session_booking":"so_customer_edit_booking_with_items",
-      sessionMode?{p_slug:routeState.slug,p_booking_id:bookingId,p_session_id:targetTime,p_party:party,p_items:bookingState.editChosenItems.slice()}:
-       {p_slug:routeState.slug,p_booking_id:bookingId,p_date:targetDate,p_time:targetTime,p_party:party,p_items:bookingState.editChosenItems.slice()});
+    const unconfirmed=()=>Error("無法確認預約是否已改期，請先重新查閱原預約，不要直接重送。");
+    if(!sameView())throw unconfirmed();
+    let result;
+    try{
+      result=await rpc(sessionMode?"so_customer_edit_session_booking":"so_customer_edit_booking_with_items",
+        sessionMode?{p_slug:merchant,p_booking_id:bookingId,p_session_id:targetTime,p_party:party,p_items:items}:
+         {p_slug:merchant,p_booking_id:bookingId,p_date:targetDate,p_time:targetTime,p_party:party,p_items:items});
+    }catch{throw unconfirmed();}
+    if(!sameView()||result?.id!==bookingId||result.status!=="CONFIRMED"||
+      result.date!==targetDate||result.time!==(sessionMode?targetSession.time:targetTime)||
+      result.party!==party||typeof result.changed!=="boolean"||
+      (result.changed&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(result.event_id||"")))
+      throw unconfirmed();
+    const notice=result.changed?await sendLineNotice("notify-reservation-updated",{reservationId:bookingId}):null;
+    if(!sameView())throw unconfirmed();
     bookingState.editingBookingId="";bookingState.editSlots=null;bookingState.editChosenItems=[];finishManageLink();
     if(!result.changed)return "預約資料沒有變更";
-    const notice=await sendLineNotice("notify-reservation-updated",{reservationId:bookingId});
     return "預約已更新："+targetDate+" "+(sessionMode?targetSession.label:targetTime)+"，"+party+" 位"+customerNoticeSuffix(notice);
   });return true;
  }
