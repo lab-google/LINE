@@ -69,8 +69,8 @@ export function crossTicketCards(){
        '<div class="cross-ticket-meta">取號時間：'+esc(formatTaipeiCreated(x.created_at))+' ・ '+esc(x.party||1)+' 人／組</div>'+
        '<div class="cross-ticket-stats">'+
          '<div class="cross-ticket-stat"><span>我的號碼</span><strong>'+esc(x.number||"—")+'</strong></div>'+
-         '<div class="cross-ticket-stat"><span>目前叫號</span><strong>'+esc(x.current||"—")+'</strong></div>'+
-         '<div class="cross-ticket-stat"><span>前方等待</span><strong>'+esc(live?ahead:"—")+'</strong></div>'+
+         '<div class="cross-ticket-stat"><span>目前叫號</span><strong>'+esc(live&&!crossStale?(x.current||"—"):"—")+'</strong></div>'+
+         '<div class="cross-ticket-stat"><span>前方等待</span><strong>'+esc(live&&!crossStale?ahead:"—")+'</strong></div>'+
        '</div>'+
        '<div class="staff-actionbar">'+
        btn("查看該店詳細進度","open-cross-ticket","secondary",'data-merchant="'+esc(x.slug)+'" data-ticket="'+esc(x.id)+'"')+
