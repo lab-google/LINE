@@ -10,11 +10,11 @@ const parse=input=>[...new Set((input?.value||"").split(/[,，;；\s]+/).filter(
 }))].sort();
 const pad=n=>String(n).padStart(2,"0");
 const iso=(y,m,d)=>y+"-"+pad(m)+"-"+pad(d);
-function close(w){
+function close(w,restore=false){
  const panel=w?.querySelector(".qm-closed-calendar"),input=w?.querySelector("#"+ID);
  if(panel)panel.hidden=true;
  const button=w?.querySelector("[data-closed-open]");
- if(button)button.setAttribute("aria-expanded","false");
+ if(button){button.setAttribute("aria-expanded","false");if(restore)button.focus();}
 }
 function renderCalendar(w){
  const input=w.querySelector("#"+ID),panel=w.querySelector(".qm-closed-calendar");
@@ -40,6 +40,8 @@ function open(w){
  const first=parse(input)[0],date=first?new Date(first+"T12:00:00"):new Date();
  panel.dataset.year=String(date.getFullYear());panel.dataset.month=String(date.getMonth()+1);
  panel.hidden=false;w.querySelector("[data-closed-open]").setAttribute("aria-expanded","true");renderCalendar(w);
+ const grid=panel.querySelector(".qm-closed-grid");
+ (grid.querySelector("[aria-pressed=true]")||grid.querySelector("[data-closed-day]"))?.focus();
 }
 function move(w,step){
  const panel=w.querySelector(".qm-closed-calendar");
@@ -94,7 +96,7 @@ export function installClosedDatesPicker(){
  document.head.appendChild(style);
  document.addEventListener("click",event=>{
   const w=event.target.closest(".qm-closed-picker");
-  if(!w){document.querySelectorAll(".qm-closed-picker").forEach(close);return;}
+  if(!w){document.querySelectorAll(".qm-closed-picker").forEach(w=>close(w));return;}
   const shift=event.target.closest("[data-closed-shift]");
   if(shift){move(w,Number(shift.dataset.closedShift));return;}
   const day=event.target.closest("[data-closed-day]");
@@ -103,9 +105,11 @@ export function installClosedDatesPicker(){
    if(dates.has(value))dates.delete(value);else dates.add(value);
    input.value=[...dates].sort().join(",");
    input.dispatchEvent(new Event("change",{bubbles:true}));
-   renderCalendar(w);return;
+   renderCalendar(w);
+   w.querySelector('[data-closed-day="'+value+'"]')?.focus();
+   return;
   }
-  if(event.target.closest("[data-closed-done]")){close(w);return;}
+  if(event.target.closest("[data-closed-done]")){close(w,true);return;}
   if(event.target.closest("[data-closed-open]")){
    if(w.querySelector(".qm-closed-calendar").hidden)open(w);else close(w);
    return;
@@ -113,7 +117,12 @@ export function installClosedDatesPicker(){
   if(event.target.closest(".qm-closed-date-input"))close(w);
  });
  document.addEventListener("keydown",event=>{
-  if(event.key==="Escape")document.querySelectorAll(".qm-closed-picker").forEach(close);
+  if(event.key!=="Escape")return;
+  const w=event.target.closest(".qm-closed-picker");
+  if(w?.querySelector(".qm-closed-calendar:not([hidden])")){
+   event.preventDefault();
+   close(w,true);
+  }
   // Keep normal input keyboard behavior; Enter and Space must remain typeable.
  });
 }
