@@ -164,29 +164,36 @@ if(a==="save-customer-homepage"){
    const kind=b.dataset.kind;
    if(!["booking","queue"].includes(kind))return true;
    const label=kind==="booking"?"預約":"叫號";
-   if(feedbackState.busy||b.disabled)return true;
-   // Prevent rapid double-taps while waiting for the server-side preview.
+   const merchant=routeState.slug,actor=authState.session?.user?.id,view=routeState.view;
+   const current=()=>merchant&&actor&&routeState.slug===merchant&&routeState.view===view&&view==="staff"&&
+     authState.session?.user?.id===actor&&["OWNER","MANAGER","PLATFORM"].includes(staffState.staff?.role)&&b.isConnected;
+   if(!current()||feedbackState.busy||b.disabled)return true;
+   // Bind the read/confirmation to the exact store and account that opened it.
    b.disabled=true;
    let preview;
    try{
-     preview=await rpc("so_number_reset_preview",{p_slug:routeState.slug,p_kind:kind});
+     preview=await rpc("so_number_reset_preview",{p_slug:merchant,p_kind:kind});
    }catch(error){
-     showActionFeedback("無法確認未結案筆數，為避免錯誤重置，請稍後重試："+(error?.message||"未知錯誤"),"error");
+     if(current())showActionFeedback("無法確認未結案筆數，為避免錯誤重置，請稍後重試："+(error?.message||"未知錯誤"),"error");
      return true;
    }finally{
      if(b.isConnected)b.disabled=false;
    }
-   const count=Number(preview?.still_open);
-   if(!Number.isSafeInteger(count)||count<0){
+   if(!current()||feedbackState.busy)return true;
+   const count=preview?.still_open;
+   if(preview?.kind!==kind||!Number.isSafeInteger(count)||count<0){
      showActionFeedback("無法取得可信的未結案筆數，已取消重置。","error");return true;
    }
    const warning=count>0
      ?"目前還有 "+count+" 筆未結案"+label+"。重置後新舊批次可能出現相同顯示號碼，請以批次及紀錄識別，避免錯誤操作。"
      :"目前沒有未結案"+label+"。";
-   if(!confirm("確定重置「"+label+"」編號嗎？\n\n"+warning+"\n\n下一筆新"+(kind==="booking"?"預約":"取號")+"會從 1 開始；歷史資料與原編號都會保留。"))return true;
+   if(!confirm("確定重置門市「"+merchant+"」的"+label+"編號嗎？\n\n"+warning+"\n\n下一筆新"+(kind==="booking"?"預約":"取號")+"會從 1 開始；歷史資料與原編號都會保留。")||!current()||feedbackState.busy)return true;
    await act(async()=>{
-     const result=await rpc(kind==="booking"?"so_reset_booking_number":"so_reset_queue_number",{p_slug:routeState.slug});
-     const currentOpen=Number(result.still_open);
+     const result=await rpc(kind==="booking"?"so_reset_booking_number":"so_reset_queue_number",{p_slug:merchant});
+     const currentOpen=result?.still_open;
+     if(result?.next_number!==1||!Number.isSafeInteger(result?.round)||result.round<1||
+        typeof result.prefix!=="string"||!Number.isSafeInteger(currentOpen)||currentOpen<0)
+       throw Error("無法確認是否已重置，請先讀取目前編號再決定是否重試。");
      const changedCount=Number.isSafeInteger(currentOpen)&&currentOpen!==count
        ?"（重置時尚有 "+currentOpen+" 筆未結案；資料可能在確認期間變動）":"";
      return label+"編號已重置，新資料將從 "+(result.prefix||"")+"1 開始；既有資料未更動。"+changedCount;
