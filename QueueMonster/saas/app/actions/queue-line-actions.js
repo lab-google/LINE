@@ -1,3 +1,4 @@
+import {authState} from "../state/authState.js";
 import {customerState} from "../state/customerState.js";
 import {lineState} from "../state/lineState.js";
 import {queueState} from "../state/queueState.js";
@@ -86,14 +87,26 @@ if(a==="save-queue-near-alert"){
    return true;
   }
   if(a==="cancel-my-number"){
-  if(!confirm("確定取消排隊號碼嗎？"))return true;
-  await act(async()=>{
-    const ticket=(customerState.customer?.my_tickets||[]).find(x=>x.id===id);
-    await rpc("so_cancel_number",{p_id:id});
-    finishManageLink();
-    const notice=await sendLineNotice("notify-ticket-cancel",{ticketId:id});
-    return "已取消排隊"+(ticket?.number?"："+ticket.number:"")+customerNoticeSuffix(notice);
-  });return true;
-}
+    const actor=authState.session?.user?.id,merchant=routeState.slug,view=routeState.view,tab=routeState.customerTab;
+    const allowed=["WAITING","HOLD","PASSED"];
+    const find=()=>(customerState.customer?.my_tickets||[]).find(x=>x.id===id);
+    const ticket=find(),progress=allowed.map(status=>queueHoldScope(id,status)).find(Boolean);
+    const sameView=()=>actor===authState.session?.user?.id&&merchant===routeState.slug&&view===routeState.view&&tab===routeState.customerTab&&lineState.lineLinkStatus==="linked";
+    const eligible=()=>sameView()&&!queueProgressUnavailable()&&(allowed.includes(find()?.status)||!!(progress&&allowed.some(status=>queueHoldScope(id,status)===progress)));
+    if(!actor||!merchant||!id||view!=="customer"||!eligible()){showActionFeedback("這張號碼目前無法取消，請先重新查閱候位狀態。","error");return true;}
+    if(!confirm("確定取消排隊號碼嗎？"))return true;
+    await act(async()=>{
+      if(!eligible())throw Error("候位畫面或號碼狀態已變更，未送出取消。");
+      const unconfirmed=()=>Error("無法確認原號碼是否已取消，請先重新查閱候位狀態，不要直接重送。");
+      let result;
+      try{result=await rpc("so_cancel_number",{p_id:id});}catch{throw unconfirmed();}
+      if(result?.id!==id||result?.status!=="CANCELLED")throw unconfirmed();
+      if(!sameView())throw Error("已收到原號碼的取消回執。畫面已切換，請回原門市查看。");
+      finishManageLink();
+      const notice=await sendLineNotice("notify-ticket-cancel",{ticketId:id});
+      if(!sameView())throw Error("已收到原號碼的取消回執。畫面已切換，請回原門市查看。");
+      return "已取消排隊"+(ticket?.number?"："+ticket.number:"")+customerNoticeSuffix(notice);
+    });return true;
+  }
 return false;
 }
