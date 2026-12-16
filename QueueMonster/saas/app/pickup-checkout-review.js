@@ -1,15 +1,15 @@
 // Personal checkout summary and its next/submit controls share one renderer.
 // Updating this small region must not replace the editor or interrupt typing.
 import {btn,esc} from "./shared-ui.js";
-import {normalizeTaiwanPhone} from "./tw-phone.js";
+import {normalizeTaiwanPhone,pickupPhoneInputValue} from "./tw-phone.js";
 import {pickupCartAmount,pickupCartCount,pickupCartKey,pickupChosen,pickupEntries} from "./pickup-upgrades.js";
 import {currentPickupCoupon,pickupCouponCode} from "./pickup-coupons.js";
 
 const money=n=>"NT$ "+Number(n||0).toLocaleString("zh-TW",{maximumFractionDigits:2});
 const checkoutFields={
  "pickup-note":{key:"note"},
- "pickup-customer-phone":{key:"phone",digits:10},
- "pickup-customer-local":{key:"phoneLocal",digits:8}
+ "pickup-customer-phone":{key:"phone",type:"mobile"},
+ "pickup-customer-local":{key:"phoneLocal",type:"landline"}
 };
 
 export function pickupContactPhone(state){
@@ -70,7 +70,7 @@ export function renderIndividualPickupCheckout(state){
 export function updatePickupCheckoutField(state,input){
  if(typeof input?.value!=="string"||!Object.hasOwn(checkoutFields,input.id))return;
  const field=checkoutFields[input.id];
- const value=field.digits?input.value.replace(/\D/g,"").slice(0,field.digits):input.value;
+ const value=field.type?pickupPhoneInputValue(input.value,field.type):input.value;
  if(input.value!==value)input.value=value;
  if(state[field.key]===value)return;
  state[field.key]=value;

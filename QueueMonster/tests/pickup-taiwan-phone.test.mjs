@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import path from "node:path";
-import {isValidTaiwanPhone,normalizeTaiwanPhone} from "../saas/app/tw-phone.js";
+import {isValidTaiwanPhone,normalizeTaiwanPhone,pickupPhoneInputValue} from "../saas/app/tw-phone.js";
 
 const valid=[
  "0912345678","0987654321","02-23456789","03-2123456","037-234567",
@@ -50,4 +50,12 @@ test("phone type switch validates exact Taiwan mobile and area-based landline lo
   assert.equal(isValidTaiwanPhoneParts(...good),true,good.join(","));
  for(const bad of [["mobile","0223456789","",""],["mobile","091234567","",""],["mobile","09123456789","",""],["landline","","02","2345678"],["landline","","08","2234567"],["landline","","08","223456"],["landline","","037","2345678"],["landline","","04","5234567"],["landline","","09","12345678"],["landline","","0826","6123"]])
   assert.equal(isValidTaiwanPhoneParts(...bad),false,bad.join(","));
+});
+
+test("pickup editor accepts formatted and full-width phones without weakening validation",()=>{
+ for(const x of ["+886 912-345-678","＋８８６（９１２）３４５－６７８","０９１２－３４５－６７８"])
+  assert.equal(pickupPhoneInputValue(x,"mobile"),"0912345678");
+ assert.equal(pickupPhoneInputValue("２３４５－６７８９","landline"),"23456789");
+ for(const x of ["+886 9123456789","+886 23456789","+1 912345678"])
+  assert.match(pickupPhoneInputValue(x,"mobile"),/^\+/);
 });
