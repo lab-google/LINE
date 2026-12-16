@@ -259,9 +259,9 @@ test("booking variants reuse one contact field and idempotency payload implement
  assert.match(customer,/bookingContactFields\(\)\+/);
  assert.match(unit,/bookingContactFields\("unit"\)\+/);
  assert.match(unit,/import \{bookingContactFields,/);
- assert.match(ordinaryAction,/const details=bookingRequestDetails\(time,party,items\);\s*const requestId=await customerBookingRequestId\(details\);/);
+ assert.match(ordinaryAction,/const details=bookingRequestDetails\(time,party,items\);[\s\S]*?const requestId=await customerBookingRequestId\(details\);/);
  assert.match(ordinaryAction,/p_slug:details.merchant,p_date:details.date,p_time:details.time/);
- assert.match(unitAction,/const details=bookingRequestDetails\(s\.id,party,items\);\s*const requestId=await customerBookingRequestId\(details\);/);
+ assert.match(unitAction,/const details=bookingRequestDetails\(s\.id,party,items\);[\s\S]*?const requestId=await customerBookingRequestId\(details\);/);
  assert.match(unitAction,/p_slug:details.merchant,p_session_id:details.time/);
  assert.match(ordinaryAction,/p_request_id:requestId/);
  assert.match(unitAction,/p_request_id:requestId/);

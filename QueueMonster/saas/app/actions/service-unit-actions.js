@@ -12,12 +12,14 @@ import {render} from "./../staff-layout.js";
 import {customerNoticeSuffix,notifyLineCalled,sendLineNotice,sendBookingReply,sendTicketReply} from "./../line-session.js";
 import {selectedUnitSession,unitBookingFingerprint,unitNameForSession,unitQueueReady,unitSessionAvailable} from "./../service-units.js";
 import {bookingRequestDetails,validBookingContact} from "./../customer-booking.js";
-import {showActionFeedback} from "./../shared-ui.js";
+import {jsStatus,showActionFeedback} from "./../shared-ui.js";
 import {handleScheduleAction} from "../schedule-settings.js";
 import {selectCustomerDetail} from "../customer-detail.js";
 import {rememberStaffUnitCall,staffUnitCallScope} from "../staff/undo-status.js";
 import {staffSessionCurrent} from "../staff/queue-scope.js";
 
+const unitBookingReceiptId=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const unitBookingReceiptStatuses=new Set(["CONFIRMED","CHECKED_IN","COMPLETED","CANCELLED","NO_SHOW"]);
 export async function handleServiceUnitActions(ev,b,a,id){
 if(await handleScheduleAction(ev,b,a,id))return true;
 if(a==="save-unit-mode"){
@@ -127,12 +129,19 @@ if(a==="save-unit-mode"){
     const party=Number(val("customer-party")),items=bookingState.bookingChosenItems.slice();
     if(!Number.isInteger(party)||party<1||party>20)throw Error("請填寫正確人數");
     const details=bookingRequestDetails(s.id,party,items);
+    const actor=authState.session?.user?.id,draft=unitBookingFingerprint(s,party);
+    const isCurrent=()=>!!actor&&routeState.view==="customer"&&routeState.customerTab==="reserve"&&
+      routeState.slug===details.merchant&&authState.session?.user?.id===actor&&lineState.lineLinkStatus==="linked"&&
+      draft===unitBookingFingerprint(selectedUnitSession(),Number(val("customer-party")));
     const requestId=await customerBookingRequestId(details);
+    if(!isCurrent()||!unitSessionAvailable(selectedUnitSession(),"reserve"))throw Error("診間預約內容或登入已變更，請重新確認後再送出。");
     const result=await rpc("so_unit_book_once",{p_slug:details.merchant,p_session_id:details.time,
       p_name:details.name,p_phone:details.phone,p_party:details.party,p_items:details.items,p_request_id:requestId});
-    if(typeof result?.id!=="string"||!result.id)throw Error("沒有收到可核對的預約回執，請以相同資料重試。");
+    if(typeof result?.id!=="string"||!unitBookingReceiptId.test(result.id)||!unitBookingReceiptStatuses.has(result.status)||typeof result.replayed!=="boolean")throw Error("沒有收到可核對的預約回執，請以相同資料重試。");
     clearCustomerBookingRequest(requestId);
+    if(!isCurrent())return "已收到預約回執，請以原 LINE 帳號到原店家的預約紀錄核對。";
     if(!selectCustomerDetail("reservation",result.id))routeState.customerTab="mine";serviceUnitsState.unitSessionChoice="";bookingState.bookingChosenItems=[];serviceUnitsState.unitConfirmKey="";
+    if(result.status!=="CONFIRMED")return "先前送出的診間預約已找到，最新狀態："+jsStatus(result.status)+"。請查看預約詳情。";
     const notice=result.replayed?"":await sendBookingReply(result.id);
     return (result.replayed?"已找到先前的預約":"預約已成立")+"；"+unitNameForSession(s.id)+" "+s.name+
       (notice?customerNoticeSuffix(notice):"");
