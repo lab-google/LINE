@@ -41,15 +41,28 @@ function bindBookingContactKeyboard(overlay,opener,bookingId){
  });
 }
 
+const bookingLineRequests=new Set();
+
 export async function handleBookingRecordActions(ev,b,a,id){
 if(a==="booking-line-reply"){
- const booking=(customerState.customer?.my_reservations||[]).find(x=>x.id===id&&x.status==="CONFIRMED");
- if(!booking)return true;
- await act(async()=>{
+ const actor=authState.session?.user?.id,merchant=routeState.slug,view=routeState.view;
+ const {customerTab,detailId}=routeState;
+ const sameView=()=>authState.session?.user?.id===actor&&routeState.slug===merchant&&routeState.view===view&&
+  routeState.customerTab===customerTab&&routeState.detailId===detailId&&
+  (customerState.customer?.my_reservations||[]).some(x=>x.id===id&&x.status==="CONFIRMED");
+ if(!actor||!merchant||!sameView())return true;
+ const key=JSON.stringify([actor,merchant,view,customerTab,detailId,id]);
+ if(bookingLineRequests.has(key))return true;
+ bookingLineRequests.add(key);
+ try{
   const handoff=await lineReplyHandoff("reservation",id);
-  location.assign(handoff.oaMessageUrl);
-  return "正在開啟 LINE 聊天室；請按傳送取得預約確認卡";
- });return true;
+  if(sameView())location.assign(handoff.oaMessageUrl);
+ }catch{
+  if(sameView())showActionFeedback("LINE 確認訊息暫時無法產生，請稍後重試。","error");
+ }finally{
+  bookingLineRequests.delete(key);
+ }
+ return true;
 }
 if(a==="edit-book-contact"){
    const opener=b??document.activeElement;
