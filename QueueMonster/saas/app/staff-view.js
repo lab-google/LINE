@@ -41,7 +41,8 @@ export function renderStaffWorkspace(previewPickupHistory=null){
  const t=staffState.staff.tenant,openBookings=staffState.staff.pending_reservations||[],doneBookings=staffState.staff.processed_reservations||[],openTickets=staffState.staff.active_tickets||[],doneTickets=staffState.staff.processed_tickets||[],deletedBookings=staffState.staff.deleted_reservations||[],deletedTickets=staffState.staff.deleted_tickets||[];
  const r=openBookings.concat(doneBookings),q=openTickets.concat(doneTickets);
  const sessions=serviceUnitsState.unitConfig?.sessions||[],unitMode=serviceUnitsState.unitEnabled();
- const currentTickets=openTickets.filter(x=>staffTicketCurrent(x,sessions,unitMode));
+ const now=Date.now();
+ const currentTickets=openTickets.filter(x=>staffTicketCurrent(x,sessions,unitMode,now));
  const active=currentTickets.find(x=>x.status==="CALLED"),waiting=currentTickets.filter(x=>x.status==="WAITING");
  const pendingBookings=openBookings.filter(x=>x.status==="CONFIRMED"), finishedBookings=doneBookings.filter(x=>x.status==="COMPLETED");
  const role=staffState.staff.role,isManager=["OWNER","MANAGER","PLATFORM"].includes(role);
@@ -70,7 +71,7 @@ export function renderStaffWorkspace(previewPickupHistory=null){
   html=renderStaffCalendar({html});
  }
  else if(staffState.staffTab==="queue"){
-  html=renderStaffQueue({isManager,t,html});
+  html=renderStaffQueue({isManager,t,html,now});
  }
  else if(staffState.staffTab==="orders"){
   html=renderStaffPickup(previewPickupHistory);
@@ -85,7 +86,7 @@ export function renderStaffWorkspace(previewPickupHistory=null){
   html=renderStaffSettings({t,isManager,html,customersOnly:true});
   if(isManager)html+=renderPickupLoyalCustomers();
  }
- if(["dashboard","queue"].includes(staffState.staffTab)&&unitMode)html+='<span hidden data-queue-scope-refresh="'+staffQueueRefreshAt(sessions)+'"></span>';
+ if(["dashboard","queue"].includes(staffState.staffTab)&&unitMode)html+='<span hidden data-queue-scope-refresh="'+staffQueueRefreshAt(sessions,now)+'"></span>';
  if(t.onboarding_complete===false&&staffState.staffTab!=="settings"){
   html='<div class="alert" role="status">店家基本資料尚未完成，'+
     (isManager?'請至設定填寫並儲存後，店家才會公開搜尋。 <button type="button" class="btn outline" data-nav="staff" data-tab="settings">前往店家設定</button>':'請聯絡店家管理者完成設定。')+'</div>'+html;

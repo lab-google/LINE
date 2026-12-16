@@ -13,15 +13,15 @@ import {canUndoStaffChange,staffQueueActiveSession} from "./undo-status.js";
 
 // Single queue-management view for ordinary and session-based shops.
 // The selected session changes only which open queue is operated; histories and status controls stay shared.
-export function renderStaffQueue({isManager,t,html}){
+export function renderStaffQueue({isManager,t,html,now=Date.now()}){
  const unitMode=serviceUnitsState.unitEnabled();
  const configuredSessions=serviceUnitsState.unitConfig?.sessions||[];
- const sessions=unitMode?configuredSessions.filter(s=>staffSessionCurrent(s)):[];
+ const sessions=unitMode?configuredSessions.filter(s=>staffSessionCurrent(s,now)):[];
  const selected=staffQueueActiveSession(sessions);
  const rawOpen=(staffState.staff?.active_tickets||[]).filter(x=>!x.deleted_at);
- const allOpen=rawOpen.filter(x=>staffTicketCurrent(x,configuredSessions,unitMode));
- const cutoff=Date.now()-staffHistoryState.staffHistoryDays*86400000;
- const expired=rawOpen.filter(x=>!staffTicketCurrent(x,configuredSessions,unitMode)&&Date.parse(x.day+"T23:59:59+08:00")>=cutoff);
+ const allOpen=rawOpen.filter(x=>staffTicketCurrent(x,configuredSessions,unitMode,now));
+ const cutoff=now-staffHistoryState.staffHistoryDays*86400000;
+ const expired=rawOpen.filter(x=>!staffTicketCurrent(x,configuredSessions,unitMode,now)&&Date.parse(x.day+"T23:59:59+08:00")>=cutoff);
  const doneTickets=(staffState.staff?.processed_tickets||[]).filter(x=>!x.deleted_at);
   const completedTickets=doneTickets.filter(x=>x.status==="COMPLETED");
  const deletedTickets=staffState.staff?.deleted_tickets||[];
@@ -34,7 +34,7 @@ export function renderStaffQueue({isManager,t,html}){
  const held=openTickets.filter(x=>x.status==="HOLD");
  const callingEnabled=!!t.modules.calling&&(!unitMode||!!selected);
  const callableScope=unitMode?openTickets:openTickets.filter(x=>!x.service_session_id);
- const callAvailability=queueCallAvailability(callableScope);
+ const callAvailability=queueCallAvailability(callableScope,now);
 
  const card=x=>'<article class="staff-record '+(x.deleted_at?'staff-deleted-record':'')+'">'+
    '<div class="staff-record-head"><div><div class="staff-record-title">'+esc(x.number||"—")+'　'+esc(x.name||"顧客")+'</div>'+
