@@ -16,3 +16,18 @@ test("exact zero and null average wait are legitimate outcomes, not errors",asyn
  const f=harness(summary(),pickup());await f.loadStaffAnalytics();assert.equal(f.readyStaffAnalytics().status,"ready");
  const html=f.renderStaffAnalytics({isManager:true,html:""});assert.match(html,/尚無營運紀錄/);assert.doesNotMatch(html,/CSVdisabled/);
 });
+test("malformed nested pickup metrics and impossible punctuality must not enable export",async()=>{
+ for(const patch of [{popular_items:[null]},{popular_items:[{name:"青茶",quantity:1}]},
+                     {pickup_hours:[{hour:"24",orders:1,amount:50}]},{ready_recorded:1,on_time:2}]){
+  const app=harness(summary(),{...pickup(),...patch});await app.loadStaffAnalytics();
+  assert.equal(app.readyStaffAnalytics(),null);
+  const html=app.renderStaffAnalytics({isManager:true,html:""});
+  assert.match(html,/回傳不完整/);assert.match(html,/CSVdisabled/);
+ }
+});
+test("valid pickup item, hour and punctuality survive",async()=>{
+ const app=harness(summary(),{...pickup(),ready_recorded:2,on_time:1,
+  popular_items:[{name:"青茶",quantity:2,amount:50}],pickup_hours:[{hour:"09",orders:1,amount:50}]});
+ await app.loadStaffAnalytics();assert.equal(app.readyStaffAnalytics().status,"ready");
+ assert.match(app.renderStaffAnalytics({isManager:true,html:""}),/青茶.*09:00.*50\.0%/);
+});

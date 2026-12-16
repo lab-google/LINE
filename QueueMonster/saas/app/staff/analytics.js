@@ -33,7 +33,11 @@ function analyticsReceiptMatches(summary,pickup,days){
    counts(summary.orders,["total","valid","rejected","pending","accepted","preparing","ready","picked_up"])&&Number.isFinite(summary.orders.amount)&&
    Array.isArray(summary.daily)&&summary.daily.every(row=>
      typeof row?.date==="string"&&/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(row.date)&&counts(row,["reservations","tickets","orders"])&&Number.isFinite(row.order_amount))&&
-   counts(pickup,["ready_recorded","on_time"])&&Array.isArray(pickup.popular_items)&&Array.isArray(pickup.pickup_hours);
+   counts(pickup,["ready_recorded","on_time"])&&pickup.on_time<=pickup.ready_recorded&&
+   Array.isArray(pickup.popular_items)&&pickup.popular_items.every(row=>
+     typeof row?.name==="string"&&row.name.trim().length>0&&counts(row,["quantity"])&&Number.isFinite(row.amount))&&
+   Array.isArray(pickup.pickup_hours)&&pickup.pickup_hours.every(row=>
+     typeof row?.hour==="string"&&/^(?:[01]\d|2[0-3])$/.test(row.hour)&&counts(row,["orders"])&&Number.isFinite(row.amount));
 }
 
 export async function loadStaffAnalytics(){
