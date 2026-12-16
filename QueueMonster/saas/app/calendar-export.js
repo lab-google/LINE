@@ -28,10 +28,12 @@ export function reservationToIcs(record,tenant,generatedAt=new Date().toISOStrin
  const day=String(record.day||""),time=String(record.time||"");
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time))
   throw Error("預約時間格式不正確，請重新整理。");
- const start=new Date(day+"T"+(time.length===5?time+":00":time)+"+08:00");
- if(!Number.isFinite(start.getTime())||new Intl.DateTimeFormat("sv-SE",
-   {timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(start)!==day)
+ // Validate the Taipei civil date without relying on ICU locale data in WebViews.
+ const localIso=day+"T"+(time.length===5?time+":00":time);
+ const civil=new Date(localIso+"Z");
+ if(!Number.isFinite(civil.getTime())||civil.toISOString().slice(0,19)!==localIso)
   throw Error("預約日期無效，請重新整理。");
+ const start=new Date(localIso+"+08:00");
  const minutes=Number(tenant?.slot_minutes);
  const duration=Number.isInteger(minutes)&&minutes>=5&&minutes<=240?minutes:30;
  const end=new Date(start.getTime()+duration*60000);

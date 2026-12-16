@@ -61,3 +61,14 @@ test("calendar preserves database seconds and rejects partial time or altered id
  for(const id of [booking.id+"!", "-".repeat(36)])
   assert.throws(()=>reservationToIcs({...booking,id},{}),/識別碼/);
 });
+
+test("Taipei midnight exports across the UTC year boundary even without Swedish locale data",()=>{
+ const bare=runInNewContext(app.slice(begin,end)+"\n reservationToIcs",{
+  Date, Intl:{DateTimeFormat(){throw Error("locale unavailable")}}, Number,String,TextEncoder,Array,Error
+ });
+ const data=bare({...booking,day:"2027-01-01",time:"00:00:45"},{slot_minutes:30},"2026-12-31T15:00:00Z");
+ assert.match(data,/DTSTART:20261231T160045Z/);
+ assert.match(data,/DTEND:20261231T163045Z/);
+ assert.throws(()=>bare({...booking,day:"2027-02-29"},{}),/無效/);
+ assert.match(bare({...booking,day:"2028-02-29"},{}),/DTSTART:20280229T063000Z/);
+});
