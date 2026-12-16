@@ -60,14 +60,23 @@ export async function fetchBookingEditSlots(){
    if(!isCurrent())return;
    if(sessionMode){
      if(!Array.isArray(viewData?.units)||!Array.isArray(viewData?.sessions))throw Error("場次清單不完整");
-     const units=new Map((viewData.units||[]).filter(u=>u.active).map(u=>[u.id,u]));
-     bookingState.editSlots=(viewData.sessions||[]).filter(s=>s.active&&s.date===lookup&&units.has(s.unit_id)&&
-       Date.parse(s.date+"T"+s.start+":00+08:00")>Date.now()).map(s=>({
+     const units=new Map(viewData.units.filter(u=>u?.active===true).map(u=>[u.id,u]));
+     const sessions=viewData.sessions.filter(s=>s?.active===true&&s.date===lookup&&units.has(s.unit_id));
+     const ids=new Set();
+     const clock=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
+     const isOriginal=s=>lookup===record.day&&s.id===record.session_id;
+     for(const s of sessions){
+       if(typeof s.id!=="string"||!s.id.trim()||ids.has(s.id)||!clock.test(s.start)||!clock.test(s.end)||
+         !Number.isSafeInteger(s.capacity)||s.capacity<1||!Number.isSafeInteger(s.booked)||s.booked<0||
+         (isOriginal(s)&&(!Number.isSafeInteger(record.party)||record.party<1||s.booked<record.party)))
+         throw Error("場次名額資料不完整");
+       ids.add(s.id);
+     }
+     bookingState.editSlots=sessions.filter(s=>Date.parse(s.date+"T"+s.start+":00+08:00")>Date.now()).map(s=>({
          id:s.id,time:s.start,
          label:(units.get(s.unit_id)?.is_default?"一般場次":units.get(s.unit_id)?.name||"場次")+
            " · "+s.name+" "+s.start+"–"+s.end,
-         available:Math.max(0,Number(s.capacity)-Number(s.booked||0)+
-           (s.id===record.session_id?Number(record.party):0))
+         available:Math.max(0,s.capacity-s.booked+(isOriginal(s)?record.party:0))
        }));
    }else{
      if(!Array.isArray(viewData?.slots))throw Error("時段清單不完整");
