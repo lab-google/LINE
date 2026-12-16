@@ -43,7 +43,12 @@ if(a==="customer-history-close"){
   if(a==="login"||a==="signup"){const email=val("auth-email"),password=val("auth-pass");if(!email||password.length<8){feedbackState.err="請輸入 Email 與至少 8 字元的密碼";render();return true;}
  await act(async()=>{if(authState.session?.user?.is_anonymous){await lineState.supa.auth.signOut();authState.session=null}
  const r=a==="login"?await lineState.supa.auth.signInWithPassword({email,password}):await lineState.supa.auth.signUp({email,password});
- if(r.error)throw Error(r.error.message);authState.session=r.data.session;return a==="signup"?"帳號已送出註冊；如需確認信，請先驗證後登入。":"登入成功";});return true;}
+ if(r.error)throw Error(r.error.message);
+ const session=r.data?.session??null;
+ if(a==="login"&&(!session?.user||session.user.is_anonymous===true||
+   typeof session.user.id!=="string"||!session.user.id.trim()))
+   throw Error("無法確認登入成功，請重新開啟登入頁再試。");
+ authState.session=session;return a==="signup"?"帳號已送出註冊；如需確認信，請先驗證後登入。":"登入成功";});return true;}
 
 
   if(a==="logout"){await act(async()=>{const r=await lineState.supa.auth.signOut();if(r.error)throw Error(r.error.message);authState.session=null;authState.context=null;staffState.staff=null;return "已登出";});return true;}
