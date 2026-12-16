@@ -59,6 +59,13 @@ export async function refreshStaffCustomerBook(read,paint){
   const rows=await read("so_staff_customer_book",{p_slug:routeState.slug});
   if(!Array.isArray(rows))throw Error("Invalid customer book receipt");
   if(!current())return;
+  const ids=new Set();
+  for(const row of rows){
+   if(typeof row?.id!=="string"||!row.id.trim()||ids.has(row.id)||
+      (row.tags!=null&&!Array.isArray(row.tags)))
+    throw Error("Invalid customer book row");
+   ids.add(row.id);
+  }
   request.rows=rows;request.status="ready";
  }catch{
   if(!current())return;
