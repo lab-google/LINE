@@ -4,7 +4,7 @@ import {lineState} from "./state/lineState.js";
 import {routeState} from "./state/routeState.js";
 
 
-import {btn,esc,formatTaipeiCreated,jsStatus,selectedItemsHtml,showActionFeedback,tag} from "./shared-ui.js";
+import {btn,esc,formatTaipeiCreated,jsStatus,selectedItemNames,selectedItemsHtml,showActionFeedback,tag} from "./shared-ui.js";
 import {editBookingForm} from "./booking-edit.js";
 
 export function renderBookings(items,allowCancel){
@@ -63,7 +63,7 @@ export function openBookingReceipt(bookingId){
  const shop=customerState.customer?.tenant?.name||"門市";
  const status=jsStatus(record.status);
  const ref=String(record.reference_code||"—");
- const services=Array.isArray(record.selected_items)?record.selected_items.map(x=>x.name||x.title||"").filter(Boolean):[];
+ const services=selectedItemNames(record.selected_items);
  const markup='<div id="booking-receipt-overlay" class="receipt-backdrop" role="dialog" aria-modal="true" aria-label="預約憑證">'+
    '<article class="receipt-card"><div class="receipt-eyebrow">排隊怪獸 · 預約紀錄</div>'+
    '<h2>'+esc(shop)+'</h2><p class="receipt-number">'+esc(record.number||"—")+'</p>'+

@@ -52,10 +52,19 @@ export function formatTaipeiCreated(x){
   :"時間未記錄";
 }
 
+export function selectedItemNames(items){
+ if(!Array.isArray(items))return [];
+ return items.flatMap(item=>{
+  const name=[item?.name,item?.title].find(value=>typeof value==="string"&&value.trim());
+  return name?[name.trim()]:[];
+ });
+}
+
 export function selectedItemsHtml(items){
- if(!Array.isArray(items)||!items.length)return "";
+ const names=selectedItemNames(items);
+ if(!names.length)return "";
  return '<div class="small" style="margin-top:6px">已選餐點／服務：'+
-  items.map(x=>esc(x.name||"")).join("、")+'</div>';
+  names.map(esc).join("、")+'</div>';
 }
 
 export function menuModeLabel(mode){return ({REQUIRED:"必填",OPTIONAL:"選填",DISABLED:"不開放填寫"})[mode]||mode}
