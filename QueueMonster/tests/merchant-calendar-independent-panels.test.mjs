@@ -36,3 +36,20 @@ test("late lanes from a previous account cannot render in the same shop",async()
  h.calls[0].resolve(booking);h.calls[1].resolve(pickup);await old;
  assert.doesNotMatch(h.html(),/R-81|P-81/);
 });
+test("both calendars recover an out-of-range page after data shrinks",async()=>{
+ const h=fixture(),first=h.load();h.calls[0].resolve({...booking,total:101});h.calls[1].resolve({...pickup,total:101});await first;
+ h.state.pickupCalendarPage=2;
+ const pending=h.load(2);
+ assert.deepEqual(h.calls.slice(2).map(x=>x.params.p_page),[2,2]);
+ h.calls[2].resolve({...booking,total:1,items:[]});h.calls[3].resolve({...pickup,total:1,orders:[]});await tick();
+ assert.deepEqual(h.calls.slice(4).map(x=>x.params.p_page),[1,1]);
+ h.calls[4].resolve(booking);h.calls[5].resolve(pickup);await pending;
+ assert.equal(h.state.calendarPage,1);assert.equal(h.state.pickupCalendarPage,1);
+ assert.match(h.html(),/R-81/);assert.match(h.html(),/P-81/);
+});
+test("a stale tab never starts a page recovery",async()=>{
+ const h=fixture(),first=h.load();h.calls[0].resolve({...booking,total:101});h.calls[1].resolve({...pickup,total:101});await first;
+ const pending=h.load(2,"booking");h.route.slug="another-shop";
+ h.calls[2].resolve({...booking,items:[]});await pending;
+ assert.equal(h.calls.length,3);
+});
