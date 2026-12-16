@@ -6,7 +6,7 @@ import {routeState} from "../state/routeState.js";
 
 import {act,rpc,val} from "./../data-loading.js";
 import {showActionFeedback} from "./../shared-ui.js";
-import {queueNearAlertScope,queueProgressUnavailable,refreshQueueProgress,resetQueueProgress,stopQueueRealtime} from "./../queue-progress.js";
+import {queueHoldScope,queueNearAlertScope,queueProgressUnavailable,refreshQueueProgress,resetQueueProgress,stopQueueRealtime} from "./../queue-progress.js";
 import {render} from "./../staff-layout.js";
 import {connectLineSession,customerNoticeSuffix,sendLineNotice,lineReplyHandoff} from "./../line-session.js";
 import {finishManageLink} from "./../booking-edit.js";
@@ -67,16 +67,22 @@ if(a==="save-queue-near-alert"){
   }
  if(a==="hold-my-number"||a==="resume-my-number"){
    const resume=a==="resume-my-number";
-   if(!id||!confirm(resume?"確定恢復候位？順位會依門市設定重新計算。":"確定保留候位？保留期間不會被叫號，且恢復可能返回隊尾。"))return true;
-   // Discard a pre-action read, then let the normal success load fetch once.
-   resetQueueProgress();
-   let updated=false;
+   const previous=resume?"HOLD":"WAITING",next=resume?"WAITING":"HOLD";
+   const scope=id&&queueHoldScope(id,previous);
+   if(!scope){showActionFeedback("目前號碼狀態無法確認，請重新整理進度。","error");return true;}
+   if(!confirm(resume?"確定恢復候位？順位會依門市設定重新計算。":"確定保留候位？保留期間不會被叫號，且恢復可能返回隊尾。"))return true;
+   let needsRefresh=false;
    await act(async()=>{
-     await rpc("so_customer_hold_ticket",{p_ticket_id:id,p_resume:resume});
-     updated=true;
+     if(queueHoldScope(id,previous)!==scope)throw Error("候位畫面或號碼狀態已變更，未送出。");
+     resetQueueProgress();
+     needsRefresh=true;
+     const result=await rpc("so_customer_hold_ticket",{p_ticket_id:id,p_resume:resume});
+     if(queueHoldScope(id)!==scope)throw Error("候位畫面已切換，請回原號碼核對。");
+     if(result?.id!==id||result?.status!==next)throw Error("無法確認候位狀態已變更，請查看重新整理後的進度。");
+     needsRefresh=false;
      return resume?"已恢復候位；最新前方組數請以即時進度為準。":"號碼已保留，請在期限內恢復候位。";
    });
-   if(!updated)void refreshQueueProgress();
+   if(needsRefresh&&queueHoldScope(id)===scope)void refreshQueueProgress();
    return true;
   }
   if(a==="cancel-my-number"){

@@ -91,6 +91,16 @@ async function refreshNearAlert(id,key){
  }finally{if(nearAlertRequest===request)nearAlertRequest=null;}
 }
 
+export function queueHoldScope(id,expectedStatus=null){
+ const scope=queueProgressScope();
+ if(!scope||scope.ticket!==id)return null;
+ if(expectedStatus){
+  const mine=queueProgressSnapshot?.key===scope.key?queueProgressSnapshot.data.mine:null;
+  if(queueProgressUnavailable(scope)||mine?.id!==id||mine.status!==expectedStatus)return null;
+ }
+ return scope.key;
+}
+
 export function queueNearAlertScope(id){
  const scope=queueProgressScope();
  const receipt=queueProgressSnapshot?.key===scope?.key?queueProgressSnapshot?.data?.mine:null;
