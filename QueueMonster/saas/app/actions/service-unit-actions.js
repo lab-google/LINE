@@ -1,3 +1,4 @@
+import {authState} from "../state/authState.js";
 import {bookingState} from "../state/bookingState.js";
 import {customerState} from "../state/customerState.js";
 import {lineState} from "../state/lineState.js";
@@ -43,11 +44,18 @@ if(a==="save-unit-mode"){
  if(a==="unit-session-cancel"){serviceUnitsState.unitEditingSession="";serviceUnitsState.unitAdminUnit="";serviceUnitsState.showSessionForm=false;render();return true;}
  if(a==="unit-session-delete"){
    const selected=(serviceUnitsState.unitConfig?.sessions||[]).find(x=>x.id===id);
-   if(!selected)return true;
+   const shop=routeState.slug,actor=authState.session?.user?.id;
+   const current=()=>shop&&actor&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor;
+   if(!selected||!current())return true;
    if(!confirm("確定刪除「"+selected.name+"」（"+selected.start+"－"+selected.end+"）嗎？\n\n如有有效預約或候位號碼，系統會禁止刪除；過往紀錄會保留。"))return true;
    await act(async()=>{
-     await rpc("so_unit_manage",{p_slug:routeState.slug,p_action:"session_delete",p_data:{id}});
-     serviceUnitsState.unitEditingSession="";serviceUnitsState.showSessionForm=false;
+     if(!current()||!b.isConnected)throw Error("門市或登入已切換；請回原門市確認場次。");
+     const receipt=await rpc("so_unit_manage",{p_slug:shop,p_action:"session_delete",p_data:{id}});
+     if(!current())throw Error("門市或登入已切換；請回原門市確認場次。");
+     if(receipt?.ok!==true||receipt?.id!==id)throw Error("無法確認場次是否已刪除，請重新查詢後再決定是否重試。");
+     if(serviceUnitsState.unitEditingSession===id){
+       serviceUnitsState.unitEditingSession="";serviceUnitsState.unitAdminUnit="";serviceUnitsState.showSessionForm=false;
+     }
      return "場次已刪除，歷史紀錄仍保留";
    });return true;
  }
