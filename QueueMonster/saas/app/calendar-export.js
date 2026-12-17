@@ -65,10 +65,14 @@ export function downloadReservationIcs(bookingId){
  if(routeState.view!=="customer"||lineState.lineLinkStatus!=="linked"){
   showActionFeedback("請先完成 LINE 身分驗證，才能匯出自己的預約。","error");return;
  }
- const record=(customerState.customer?.my_reservations||[]).find(x=>x.id===bookingId);
+ const customer=customerState.customer;
+ if(!routeState.slug||customer?.tenant?.slug!==routeState.slug){
+  showActionFeedback("門市已切換或預約尚未載入，請重新整理後再匯出。","error");return;
+ }
+ const record=(customer?.my_reservations||[]).find(x=>x.id===bookingId);
  if(!record){showActionFeedback("找不到您的預約，請重新整理。","error");return;}
  try{
-  const data=reservationToIcs(record,customerState.customer?.tenant);
+  const data=reservationToIcs(record,customer.tenant);
   const href=URL.createObjectURL(new Blob([data],{type:"text/calendar;charset=utf-8"}));
   const anchor=document.createElement("a");
   anchor.href=href;anchor.download="LINE_booking_"+record.day+"_"+String(record.id).slice(0,8)+".ics";
