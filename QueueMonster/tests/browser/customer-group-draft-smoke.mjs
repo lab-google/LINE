@@ -47,7 +47,7 @@ try{
      case 'so_customer_booking_confirmation':return {data:{}};
      case 'so_customer_cross_store_overview':return {data:{reservations:[],tickets:[],orders:[]}};
      case 'so_unit_config':return {data:{multi:false,units:[],sessions:[]}};
-     case 'so_pickup_public':return {data:pickup};
+     case 'so_pickup_public':return {data:{...pickup,day:p.p_date}};
      case 'so_pickup_my_orders':return {data:{orders:[],total:0}};
      case 'so_pickup_group_create':qa.owner=true;qa.mineExists=false;qa.saved=[];return {data:{id:group}};
      case 'so_pickup_group_view':

@@ -30,6 +30,21 @@ export function visiblePickupCatalog(state){
 const methodFor=(method,data)=>data.settings.schedule_mode==="DISABLED"?"immediate":
  data.settings.schedule_mode==="REQUIRED"?"scheduled":method;
 
+// The published pickup RPC returns a complete dated snapshot even when pickup is closed.
+function pickupCatalogMatchesDay(data,day){
+ if(data?.day!==day||typeof data.settings?.enabled!=="boolean"||
+   !["DISABLED","REQUIRED","OPTIONAL"].includes(data.settings.schedule_mode))return false;
+ if(!Array.isArray(data.slots)||!Array.isArray(data.items)||!Array.isArray(data.orders))return false;
+ const clock=/^([01]\d|2[0-3]):[0-5]\d$/;
+ const present=value=>typeof value==="string"&&value.trim().length>0;
+ const unique=(rows,key)=>new Set(rows.map(row=>row[key])).size===rows.length;
+ return data.slots.every(row=>row&&present(row.time)&&clock.test(row.time)&&
+    Number.isSafeInteger(row.left)&&row.left>=0)&&unique(data.slots,"time")&&
+   data.items.every(row=>row&&present(row.id)&&present(row.name)&&
+    typeof row.price==="number"&&Number.isFinite(row.price)&&row.price>=0)&&unique(data.items,"id")&&
+   data.orders.every(row=>row&&present(row.id)&&present(row.status))&&unique(data.orders,"id");
+}
+
 export function readPickupCatalog(state,read,{reuse=false}={}){
  const scope=catalogScope(state);
  if(!scope)return Promise.resolve(false);
@@ -42,7 +57,7 @@ export function readPickupCatalog(state,read,{reuse=false}={}){
  const current=()=>pending===request&&catalogScope(state)?.key===scope.key;
  const fetchDay=async day=>{
   const data=await read("so_pickup_public",{p_slug:scope.slug,p_date:day});
-  if(!data||typeof data.settings?.enabled!=="boolean")throw Error("未取得有效的取餐菜單");
+  if(!pickupCatalogMatchesDay(data,day))throw Error("未取得所選日期的完整取餐菜單");
   return data;
  };
  failed="";

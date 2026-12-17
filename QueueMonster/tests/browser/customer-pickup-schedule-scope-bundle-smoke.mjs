@@ -72,7 +72,7 @@ try{
          qa.completed.push(step);
          if(mode==='late-date-error'||mode==='current-error')return {error:{message:'遲到的明日讀取錯誤'}};
         }
-        return reply(p.p_date);
+        const response=reply(p.p_date);return {...response,data:{...response.data,day:p.p_date}};
        }
        case 'so_pickup_my_orders':return ok({orders:existing,total:1});
        default:qa.unexpected.push(name);return {error:{message:'unexpected synthetic RPC '+name}};

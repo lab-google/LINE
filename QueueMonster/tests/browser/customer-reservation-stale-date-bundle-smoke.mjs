@@ -73,7 +73,7 @@ try{
         sessions:unit?[{id:p.p_date===otherDay?second:first,unit_id:'test-window',name:p.p_date===otherDay?'次日看診':'原預約場次',
          active:true,date:p.p_date,start:p.p_date===otherDay?'16:00':'15:00',end:p.p_date===otherDay?'17:00':'16:00',capacity:4,booked:2}]:[]});
        case 'so_unit_records':return result({reservations:[],tickets:[]});
-       case 'so_pickup_public':return result({settings:{enabled:false}});
+       case 'so_pickup_public':return result({day:p.p_date,settings:{enabled:false,schedule_mode:'REQUIRED'},items:[],orders:[],slots:[]});
        case 'so_customer_edit_session_booking':case 'so_customer_edit_booking_with_items':
         // Exercise the real confirmed action without changing any record or sending a notice.
         return result({changed:false});

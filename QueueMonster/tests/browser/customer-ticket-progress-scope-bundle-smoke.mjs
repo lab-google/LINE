@@ -60,7 +60,7 @@ try{
        case 'so_customer_cross_store_overview':return ok({reservations:[],tickets:records,orders:[]});
        case 'so_unit_config':return ok({multi:false,units:[],sessions:[]});
        case 'so_unit_records':return ok({reservations:[],tickets:[]});
-       case 'so_pickup_public':return ok({settings:{enabled:false}});
+       case 'so_pickup_public':return ok({day:p.p_date,settings:{enabled:false,schedule_mode:'REQUIRED'},items:[],orders:[],slots:[]});
        case 'so_customer_get_queue_near_alert':return ok({threshold:3});
        case 'so_customer_hold_ticket':
         if(mode!=='hold-reads'||p.p_ticket_id!==first||p.p_resume!==false){

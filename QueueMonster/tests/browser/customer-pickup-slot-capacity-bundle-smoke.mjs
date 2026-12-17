@@ -57,7 +57,7 @@ try{
        case 'so_customer_cross_store_overview':return ok({reservations:[],tickets:[],orders:[]});
        case 'so_unit_config':return ok({multi:false,units:[],sessions:[]});
        case 'so_unit_records':return ok({reservations:[],tickets:[]});
-       case 'so_pickup_public':return ok({settings:{enabled:true,schedule_mode:'REQUIRED',open_now:true,
+       case 'so_pickup_public':return ok({day:p.p_date,settings:{enabled:true,schedule_mode:'REQUIRED',open_now:true,
         capacity_basis:mode==='orders-basis'?'ORDERS':'ITEMS'},items,orders:qa.orders,
         slots:[{time:'11:00',left:qa.remaining},{time:'13:00',left:4}]});
        case 'so_pickup_my_orders':return ok({orders:qa.orders,total:qa.orders.length});

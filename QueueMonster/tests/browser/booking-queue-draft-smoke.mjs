@@ -52,7 +52,7 @@ try{
        case 'so_customer_cross_store_overview':return {data:{reservations:[],tickets:[]}};
        case 'so_unit_config':return {data:{multi:false,units:[],sessions:[]}};
        case 'so_unit_records':return {data:{reservations:[],tickets:[]}};
-       case 'so_pickup_public':return {data:{settings:{enabled:false}}};
+       case 'so_pickup_public':return {data:{day:p.p_date,settings:{enabled:false,schedule_mode:'REQUIRED'},items:[],orders:[],slots:[]}};
        case 'so_service_slot_availability':
         if(window.qa.holdSlots)await new Promise(resolve=>{window.qa.releaseSlots=resolve});
         window.qa.finishedSlots++;

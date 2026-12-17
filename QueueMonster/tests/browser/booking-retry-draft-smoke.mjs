@@ -52,7 +52,7 @@ try{
        case 'so_customer_cross_store_overview':return {data:{reservations:[],tickets:[]}};
        case 'so_unit_config':return {data:{multi,units:multi?[{id:'qa-room',name:'QA 窗口',active:true}]:[],sessions:multi?['15:00','16:00'].map((start,j)=>({id:j?'qa-window-b':'qa-window-a',unit_id:'qa-room',active:true,capacity:5,booked:0,date:p.p_date,start,end:j?'17:00':'16:00',name:j?'B 場次':'A 場次'})):[]}};
        case 'so_unit_records':return {data:{reservations:[],tickets:[]}};
-       case 'so_pickup_public':return {data:{settings:{enabled:false}}};
+       case 'so_pickup_public':return {data:{day:p.p_date,settings:{enabled:false,schedule_mode:'REQUIRED'},items:[],orders:[],slots:[]}};
        case 'so_service_slot_availability':return {data:{slots:['15:00','16:00'].map(time=>({time,available:5}))}};
        case 'so_book_with_contact_once':
        case 'so_unit_book_once': {

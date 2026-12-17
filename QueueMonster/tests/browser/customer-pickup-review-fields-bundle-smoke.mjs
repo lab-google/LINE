@@ -55,7 +55,7 @@ try{
        case 'so_customer_cross_store_overview':return ok({reservations:[],tickets:[],orders:[]});
        case 'so_unit_config':return ok({multi:false,units:[],sessions:[]});
        case 'so_unit_records':return ok({reservations:[],tickets:[]});
-       case 'so_pickup_public':return ok({settings:{enabled:true,schedule_mode:'DISABLED',open_now:true},items,orders:[],slots:[]});
+       case 'so_pickup_public':return ok({day:p.p_date,settings:{enabled:true,schedule_mode:'DISABLED',open_now:true},items,orders:[],slots:[]});
        case 'so_pickup_my_orders':return ok({orders:[],total:0});
        case 'so_pickup_place_phone':return {error:{message:'隔離截收：只核對送出內容，沒有建立訂單'}};
        default:qa.unexpected.push(name);return {error:{message:'unexpected synthetic RPC '+name}};

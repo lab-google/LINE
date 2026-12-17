@@ -49,7 +49,7 @@ try{
       case 'so_public_announcements':return {data:[]};
       case 'so_customer_cross_store_overview':return {data:{reservations:[],tickets:[],orders:[]}};
       case 'so_unit_config':return {data:{multi:false,units:[],sessions:[]}};
-      case 'so_pickup_public':return {data:{items,orders:qa.orders,slots:[],settings:{enabled:true,open_now:true,schedule_mode:'DISABLED'}}};
+      case 'so_pickup_public':return {data:{day:args.p_date,items,orders:qa.orders,slots:[],settings:{enabled:true,open_now:true,schedule_mode:'DISABLED'}}};
       case 'so_pickup_my_orders':return {data:{orders:qa.orders,total:qa.orders.length}};
       case 'so_pickup_coupon_preview':
        return {data:{code:args.p_code,discount:20,estimated_payable:args.p_estimated_total-20}};
