@@ -3,16 +3,16 @@ import {readFileSync} from "node:fs";
 import {test} from "node:test";
 const path="../saas/app/actions/booking-record-actions.js";
 const src=readFileSync(new URL(path,import.meta.url),"utf8").replace(/^import .*;$/gm,"").replace("export async function","async function");
-function fixture(result,{status="CONFIRMED",switchAt="",sameStore=false,detailStore="",onlyDetail=false}={}){
+function fixture(result,{status="CONFIRMED",switchAt="",sameStore=false,detailStore="",onlyDetail=false,listStore="demo-a"}={}){
  const route={slug:"demo-a"}, auth={session:{user:{id:"acct-a"}}};
  const state={editingBookingId:"a",manageKind:"reservation",manageItem:"a"};
- const records={customer:{my_reservations:onlyDetail?[]:[{id:"a",status}]}};
+ const records={customer:{tenant:{slug:listStore},my_reservations:onlyDetail?[]:[{id:"a",status}]}};
  const cross={customerActivity:{reservations:detailStore?[{id:"a",status:"CONFIRMED",slug:detailStore}]:[]}};
  const events=[];
  const hop=()=>{if(!sameStore){route.slug="demo-b";auth.session.user.id="acct-b";}state.editingBookingId="b";state.manageItem="b";};
  const action=new Function("routeState","authState","bookingState","customerState","crossStoreState","confirm","act","rpc","finishManageLink","sendLineNotice","customerNoticeSuffix",src+"\nreturn handleBookingRecordActions;")(
   route,auth,state,records,cross,()=>true,async work=>{try{events.push(["feedback",await work()]);}catch(e){events.push(["error",e.message]);}},
-  async (...args)=>{events.push(args);if(switchAt==="receipt")hop();return result;},
+  async (...args)=>{events.push(args);if(switchAt==="receipt")hop();if(result instanceof Error)throw result;return result;},
   ()=>events.push(["finish"]),async (...args)=>{events.push(args);if(switchAt==="notice")hop();return "";},()=> "");
  return {state,events,run:()=>action(null,null,"cancel-my-book","a")};
 }
@@ -33,4 +33,15 @@ test("verified detail without the personal list remains cancellable only for the
  assert.deepEqual(foreign.events,[]);
  const fresher=fixture(confirmed,{detailStore:"demo-a",status:"CANCELLED"});await fresher.run();
  assert.deepEqual(fresher.events,[]);
+});
+
+test("lost cancellation response is not a confirmed failure and does not retry",async()=>{
+ const f=fixture(new Error("connection dropped"));await f.run();
+ assert.deepEqual(f.events.map(x=>x[0]),["so_cancel_booking","error"]);
+ assert.match(f.events[1][1],/重新查閱預約狀態，不要直接重送/);
+ assert.equal(f.state.editingBookingId,"a");
+});
+test("stale personal list from another shop cannot start cancellation",async()=>{
+ const f=fixture(confirmed,{listStore:"demo-b"});await f.run();
+ assert.deepEqual(f.events,[]);
 });

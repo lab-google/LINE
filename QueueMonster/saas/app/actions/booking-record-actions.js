@@ -199,7 +199,8 @@ if(a==="edit-book-contact"){
   const sameCustomer=()=>actor===authState.session?.user?.id&&merchant===routeState.slug;
   const canCancel=()=>{
    if(!sameCustomer())return false;
-   const record=(customerState.customer?.my_reservations||[]).find(item=>item.id===id)||
+   const customer=customerState.customer;
+   const record=(customer?.tenant?.slug===merchant?customer.my_reservations||[]:[]).find(item=>item.id===id)||
     (crossStoreState.customerActivity?.reservations||[]).find(item=>item.id===id&&item.slug===merchant);
    return record?.status==="CONFIRMED";
   };
@@ -208,7 +209,9 @@ if(a==="edit-book-contact"){
     const verifyMessage="無法確認原預約是否已取消，請回原門市重新查閱預約狀態，不要直接重送。";
     const changedView=()=>Error("已收到原預約的取消回執。畫面已切換，請回原門市查看。");
     if(!canCancel())throw Error("這筆預約已不在目前的可取消清單，請重新查閱。");
-    const result=await rpc("so_cancel_booking",{p_id:id});
+    let result;
+    try{result=await rpc("so_cancel_booking",{p_id:id});}
+    catch{throw Error(verifyMessage);}
     if(result?.id!==id||result?.status!=="CANCELLED")throw Error(verifyMessage);
     if(!sameCustomer())throw changedView();
     if(bookingState.editingBookingId===id)bookingState.editingBookingId="";
