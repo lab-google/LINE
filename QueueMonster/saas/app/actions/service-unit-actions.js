@@ -25,10 +25,22 @@ const unitBookingReceiptStatuses=new Set(["CONFIRMED","CHECKED_IN","COMPLETED","
 export async function handleServiceUnitActions(ev,b,a,id){
 if(await handleScheduleAction(ev,b,a,id))return true;
 if(a==="save-unit-mode"){
+   const shop=routeState.slug,actor=authState.session?.user?.id;
+   const current=()=>shop&&actor&&b?.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor;
+   if(!current())return true;
+   const ids=["enable-units","group-units","link-units"],controls=ids.map(id=>routeState.$(id));
+   if(!controls.every(input=>input?.isConnected&&typeof input.checked==="boolean"))return true;
+   const [multi,grouped,linked]=controls;
+   const data={multi:multi.checked,grouped:grouped.checked,linked:linked.checked};
+   const sameForm=()=>controls.every((input,i)=>input.isConnected&&input===routeState.$(ids[i]));
    await act(async()=>{
-    await rpc("so_unit_manage",{p_slug:routeState.slug,p_action:"settings",p_data:{
-     multi:!!routeState.$("enable-units")?.checked,grouped:!!routeState.$("group-units")?.checked,linked:!!routeState.$("link-units")?.checked
-    }});
+    if(!current()||!sameForm()||multi.checked!==data.multi||grouped.checked!==data.grouped||linked.checked!==data.linked)
+      throw Error("門市、登入或設定內容已變更，未送出變更。");
+    const uncertain=()=>Error("無法確認服務單位設定已儲存；請回原門市核對，不要直接重送。");
+    let receipt;
+    try{receipt=await rpc("so_unit_manage",{p_slug:shop,p_action:"settings",p_data:data});}
+    catch{throw uncertain();}
+    if(!current()||!sameForm()||receipt?.ok!==true||receipt.id!==null)throw uncertain();
     return "服務單位顯示與連動設定已儲存";
    });return true;
  }
