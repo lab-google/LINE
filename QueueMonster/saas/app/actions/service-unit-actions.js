@@ -1,5 +1,6 @@
 import {authState} from "../state/authState.js";
 import {bookingState} from "../state/bookingState.js";
+import {crossStoreState} from "../state/crossStoreState.js";
 import {customerState} from "../state/customerState.js";
 import {lineState} from "../state/lineState.js";
 import {queueState} from "../state/queueState.js";
@@ -14,6 +15,7 @@ import {selectedUnitSession,unitBookingFingerprint,unitNameForSession,unitQueueR
 import {bookingRequestDetails,validBookingContact} from "./../customer-booking.js";
 import {jsStatus,showActionFeedback} from "./../shared-ui.js";
 import {handleScheduleAction} from "../schedule-settings.js";
+import {resetQueueProgress} from "../queue-progress.js";
 import {selectCustomerDetail} from "../customer-detail.js";
 import {rememberStaffUnitCall,staffUnitCallScope} from "../staff/undo-status.js";
 import {staffSessionCurrent} from "../staff/queue-scope.js";
@@ -157,21 +159,38 @@ if(a==="save-unit-mode"){
    });return true;
  }
  if(a==="unit-take"){
+   const merchant=routeState.slug,actor=authState.session?.user?.id,sessionId=b?.dataset.session;
+   const sameCustomer=()=>!!merchant&&!!actor&&routeState.view==="customer"&&
+     routeState.slug===merchant&&authState.session?.user?.id===actor&&lineState.lineLinkStatus==="linked";
+   const sameView=()=>sameCustomer()&&routeState.customerTab==="queue";
    await act(async()=>{
-    if(lineState.lineLinkStatus!=="linked")throw Error("請先完成 LINE 身分驗證");
-    const sessionId=b?.dataset.session,party=Number(val("customer-queue-party"));
+    if(!sameView()||!b?.isConnected)throw Error("門市或登入已變更，請重新確認場次後取號。");
+    const party=Number(val("customer-queue-party"));
     if(!Number.isInteger(party)||party<1||party>20)throw Error("請輸入 1～20 人的有效候位人數。");
     if(!unitQueueReady(sessionId,party)){
       if(sessionId&&!serviceUnitsState.unitSessionChoice)serviceUnitsState.unitSessionChoice=sessionId;
       throw Error("原場次已無法取號或資料不完整，請確認畫面後重新選擇。");
     }
-    const result=await rpc("so_unit_take_number",{p_slug:routeState.slug,p_session_id:sessionId,
-      p_party:party,p_items:queueState.queueChosenItems.slice()});
+    const items=queueState.queueChosenItems.slice();
+    const itemKey=list=>JSON.stringify([...list].sort());
+    const unchanged=()=>selectedUnitSession("queue")?.id===sessionId&&
+      Number(val("customer-queue-party"))===party&&itemKey(queueState.queueChosenItems)===itemKey(items);
+    const uncertain=()=>Error("無法確認本次場次取號，請先查閱原門市的我的紀錄，不要直接重送。");
+    let result;
+    try{result=await rpc("so_unit_take_number",{p_slug:merchant,p_session_id:sessionId,p_party:party,p_items:items});}
+    catch{throw uncertain();}
+    if(typeof result?.id!=="string"||!unitBookingReceiptId.test(result.id)||
+       typeof result.number!=="string"||!result.number.trim())throw uncertain();
+    const lookup="已收到原場次的取號回執，請回原門市的我的紀錄查看。";
+    if(!sameView())return lookup;
+    if(!unchanged())return "原先場次已取得號碼 "+result.number+"。後續調整仍保留在畫面上，尚未送出。";
     queueState.progressTicketId=result.id;routeState.customerTab="progress";queueState.queueChosenItems=[];
-    const u=new URL(location.href);u.searchParams.set("view","customer");u.searchParams.set("merchant",routeState.slug);
+    crossStoreState.crossCurrentStore=false;resetQueueProgress();
+    const u=new URL(location.href);u.searchParams.set("view","customer");u.searchParams.set("merchant",merchant);
     u.searchParams.set("tab","progress");u.searchParams.set("ticket",result.id);u.searchParams.delete("kind");u.searchParams.delete("item");
     history.pushState(null,"",u.pathname+u.search+u.hash);
     const notice=await sendTicketReply(result.id);
+    if(!sameCustomer()||routeState.customerTab!=="progress"||queueState.progressTicketId!==result.id)return lookup;
     return "已取得號碼 "+result.number+customerNoticeSuffix(notice);
    });return true;
  }
