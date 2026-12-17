@@ -99,9 +99,14 @@ if(a==="noop-queue-session"){return true;}
     });return true;
   }
   if(a==="announcement-toggle"){
-    if(!confirm("確定變更這篇公告的公開狀態？"))return true;
+    const shop=routeState.slug,actor=authState.session?.user?.id,active=b.dataset.active!=="true";
+    const current=()=>shop&&actor&&id&&b.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor;
+    if(!current()||!confirm("確定變更這篇公告的公開狀態？"))return true;
     await act(async()=>{
-      await rpc("so_set_announcement_active",{p_slug:routeState.slug,p_id:id,p_active:b.dataset.active!=="true"});
+      if(!current())throw Error("門市或登入已切換，未送出公告狀態變更。");
+      const receipt=await rpc("so_set_announcement_active",{p_slug:shop,p_id:id,p_active:active});
+      if(!current())throw Error("門市或登入已切換，請回原公告核對公開狀態。");
+      if(receipt?.id!==id||receipt.active!==active)throw Error("無法確認公告公開狀態已更新，請重新整理本門市後核對。");
       return "公告公開狀態已更新";
     });return true;
   }
