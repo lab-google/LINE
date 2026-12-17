@@ -139,12 +139,20 @@ if(a==="save-unit-mode"){
    });return true;
  }
  if(a==="unit-call"||a==="unit-recall"){
+   const sessionId=b.dataset.session,shop=routeState.slug,scope=staffUnitCallScope(sessionId),recall=a==="unit-recall";
+   const current=()=>shop&&scope&&b.isConnected&&routeState.slug===shop&&b.dataset.session===sessionId&&
+     staffUnitCallScope(sessionId)===scope&&staffSessionCurrent((serviceUnitsState.unitConfig?.sessions||[]).find(s=>s.id===sessionId));
+   if(!current()||(recall&&!unitBookingReceiptId.test(id||"")))return true;
    await act(async()=>{
-    const sessionId=b.dataset.session,scope=staffUnitCallScope(sessionId);
-    if(!scope||!staffSessionCurrent((serviceUnitsState.unitConfig?.sessions||[]).find(s=>s.id===sessionId)))throw Error("此場次已結束或不可操作，請重新整理");
-    const res=await rpc("so_unit_call",{p_slug:routeState.slug,p_session_id:sessionId,
-      p_action:a==="unit-call"?"call":"recall",p_ticket_id:a==="unit-recall"?id:null});
-    if(a==="unit-call")rememberStaffUnitCall(scope,sessionId,res);
+    if(!current())throw Error("門市、登入或叫號場次已切換，未送出叫號。");
+    const uncertain=()=>Error("無法確認叫號結果；請回原門市核對，不要直接重送。");
+    let res;
+    try{res=await rpc("so_unit_call",{p_slug:shop,p_session_id:sessionId,
+      p_action:recall?"recall":"call",p_ticket_id:recall?id:null});}catch{throw uncertain();}
+    if(!current()||res?.status!=="CALLED"||typeof res.ticket_id!=="string"||!unitBookingReceiptId.test(res.ticket_id)||
+      res.id!==res.ticket_id||(recall&&res.ticket_id!==id)||typeof res.number!=="string"||!res.number.trim()||
+      typeof res.line_call_event_id!=="string"||!unitBookingReceiptId.test(res.line_call_event_id))throw uncertain();
+    if(!recall)rememberStaffUnitCall(scope,sessionId,res);
     const notice=await notifyLineCalled(res.number,res.ticket_id,res.line_call_event_id);
     return "已叫號 "+res.number+"；"+notice;
    });return true;
