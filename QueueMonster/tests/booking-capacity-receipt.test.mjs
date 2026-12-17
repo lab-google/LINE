@@ -81,7 +81,7 @@ test("booking receipt traps keyboard focus and restores its opener on both close
  const handler=runInNewContext(src.slice(start).replace(/export function/g,"function")+
   "\n({open:openBookingReceipt,click:a=>{"+closeAction+"}})",{
    document:doc,routeState:{view:"customer"},lineState:{lineLinkStatus:"linked"},customerState:{customer},
-   showActionFeedback:()=>assert.fail("unexpected receipt warning"), esc:String, formatTaipeiCreated:String,jsStatus:String,
+   showActionFeedback:()=>assert.fail("unexpected receipt warning"), esc:String, formatTaipeiCreated:String,jsStatus:String,selectedItemNames:()=>[],
    btn:()=>"<button></button>", fetch:network,rpc:network
   });
  function press(key,shiftKey=false){
@@ -109,14 +109,14 @@ test("contact editor preserves draft but disables direct resending after an unco
  const act=loading.match(/export async function act\(fn\)\{[\s\S]*?(?=\n\nexport function checked)/);
  assert.ok(act,"exercise the real action locking and rerender implementation");
  const save={disabled:false,dataset:{act:"save-book-contact"}},cancel={disabled:false,dataset:{act:"close-book-contact"}},disabledBefore={disabled:true};
- const alert={hidden:true};
+ const alert={hidden:true},name={value:"測試顧客",readOnly:false},phone={value:"0900000000",readOnly:true};
  const modal={
    isConnected:true,contactBookingId:"mock-book",contactScope:{actor:"qa",merchant:"mock-shop"},
    querySelector:()=>alert,
-   querySelectorAll:()=>[save,cancel,disabledBefore].filter(x=>!x.disabled),
+   querySelectorAll:selector=>selector==="input"?[name,phone]:[save,cancel,disabledBefore].filter(x=>!x.disabled),
    remove(){this.isConnected=false;}
  };
- const elements={"contact-edit-name":{value:"測試顧客"},"contact-edit-phone":{value:"0900000000"}};
+ const elements={"contact-edit-name":name,"contact-edit-phone":phone};
  const writes=[],notices=[],feedback=[],globalButton={disabled:false};
  const state={busy:false},bookingState={bookingContactDirty:true};
  const handler=runInNewContext(act[0].replace("export ","")+"\n"+actions.slice(actions.indexOf("export async function handleBookingRecordActions")).replace("export ","")+"\nhandleBookingRecordActions;",{
@@ -132,6 +132,7 @@ test("contact editor preserves draft but disables direct resending after an unco
     writes.push(args);
     assert.equal(save.disabled,true);
     assert.equal(cancel.disabled,true);
+    assert.equal(name.readOnly,true);assert.equal(phone.readOnly,true);
     if(writes.length===1)throw Error("mocked failure");
     return {id:"mock-book",changed:true,event_id:"abcdef01-1234-4567-8234-abcdefabcdef"};
    },
@@ -141,6 +142,7 @@ test("contact editor preserves draft but disables direct resending after an unco
  });
  assert.equal(await handler(null,save,"save-book-contact","mock-book"),true);
  assert.equal(modal.isConnected,true);
+ assert.equal(name.readOnly,false);assert.equal(phone.readOnly,true);
  assert.equal(elements["contact-edit-name"].value,"測試顧客");
  assert.equal(elements["contact-edit-phone"].value,"0900000000");
  assert.equal(feedback.at(-1)[1],"error");
@@ -156,6 +158,7 @@ test("contact editor preserves draft but disables direct resending after an unco
  modal.contactUnconfirmed=false;save.disabled=false;
  assert.equal(await handler(null,save,"save-book-contact","mock-book"),true);
  assert.equal(modal.isConnected,false);
+ assert.equal(name.readOnly,false);assert.equal(phone.readOnly,true);
  assert.deepEqual(JSON.parse(JSON.stringify(writes[0])),JSON.parse(JSON.stringify(writes[1])));
  assert.equal(notices.length,1);
 });

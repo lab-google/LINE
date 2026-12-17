@@ -105,6 +105,8 @@ if(a==="edit-book-contact"){
    // act() disables buttons globally, but this body-mounted dialog is outside #root.
    const controls=[...overlay.querySelectorAll("button[data-act]:enabled")];
    overlay.contactSaving=true;
+   const fields=[...overlay.querySelectorAll("input")].map(input=>[input,input.readOnly]);
+   fields.forEach(([input])=>{input.readOnly=true;});
    try{
      await act(async()=>{
        if(!eligible())throw scopeChanged();
@@ -136,6 +138,7 @@ if(a==="edit-book-contact"){
      });
    }finally{
      overlay.contactSaving=false;
+     fields.forEach(([input,wasReadOnly])=>{input.readOnly=wasReadOnly;});
      if(overlay.isConnected)controls.forEach(control=>{
        control.disabled=Boolean(overlay.contactUnconfirmed&&control.dataset.act==="save-book-contact");
      });
