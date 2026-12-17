@@ -31,6 +31,11 @@ if(a==="customer-history-close"){
    staffHistoryState.customerHistorySeq++;staffHistoryState.customerHistoryUserId="";staffHistoryState.customerHistoryData=null;staffHistoryState.customerHistoryError="";
    render();return true;
  }
+ if(a==="customer-history-retry"){
+   if(!staffHistoryState.customerHistoryLoading&&staffHistoryState.customerHistoryError)
+     void loadCustomerHistory(staffHistoryState.customerHistoryPage);
+   return true;
+ }
  if(a==="customer-history-prev"||a==="customer-history-next"){
    if(staffHistoryState.customerHistoryLoading||!staffHistoryState.customerHistoryData)return true;
    const next=staffHistoryState.customerHistoryPage+(a==="customer-history-next"?1:-1);

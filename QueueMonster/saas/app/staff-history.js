@@ -1,3 +1,4 @@
+import {authState} from "./state/authState.js";
 import {historyBookingReceipt,historyBookingScope,historyDefaultFilters,readyHistoryBookingReceipt} from "./history-booking-filters.js";
 import {bookingState} from "./state/bookingState.js";
 import {serviceUnitsState} from "./state/serviceUnitsState.js";
@@ -120,7 +121,7 @@ export function customerHistoryDialog(){
    (x.deleted_at?'<div class="small">此筆已從顧客端隱藏（歷史仍保留）。</div>':"")+
    '</article>').join("");
  const body=staffHistoryState.customerHistoryLoading?'<p class="muted" role="status">正在查詢預約紀錄…</p>':
-   staffHistoryState.customerHistoryError?'<p class="alert" role="alert">'+esc(staffHistoryState.customerHistoryError)+'</p>':
+   staffHistoryState.customerHistoryError?'<p class="alert" role="alert">'+esc(staffHistoryState.customerHistoryError)+'</p>'+btn("重新查詢這一頁","customer-history-retry","outline"):
    data?'<p class="small">共 '+esc(total)+' 筆預約，顯示第 '+esc(page)+' / '+esc(pages)+' 頁。</p>'+
      (rows||'<p class="muted">這位顧客尚無預約紀錄。</p>')+
      '<div class="staff-actionbar">'+btn("上一頁","customer-history-prev","outline",page<=1?"disabled":"")+
@@ -133,22 +134,40 @@ export function customerHistoryDialog(){
 }
 
 export async function loadCustomerHistory(page=1){
- if(routeState.view!=="staff"||!["settings","customers"].includes(staffState.staffTab)||!staffState.staff||!staffHistoryState.customerHistoryUserId)return;
- const seq=++staffHistoryState.customerHistorySeq,customerId=staffHistoryState.customerHistoryUserId,merchant=routeState.slug;
+ const customerId=staffHistoryState.customerHistoryUserId,merchant=routeState.slug,actor=authState.session?.user?.id;
+ const scope=()=>routeState.view==="staff"&&["settings","customers"].includes(staffState.staffTab)&&
+   merchant&&actor&&customerId&&routeState.slug===merchant&&staffState.staff?.tenant?.slug===merchant&&
+   authState.session?.user?.id===actor&&staffHistoryState.customerHistoryUserId===customerId;
+ if(!scope()||!Number.isSafeInteger(page)||page<1)return;
+ const seq=++staffHistoryState.customerHistorySeq,current=()=>seq===staffHistoryState.customerHistorySeq&&scope();
+ const size=25;
+ staffHistoryState.customerHistoryPage=page;
  staffHistoryState.customerHistoryLoading=true;staffHistoryState.customerHistoryError="";render();
  try{
-   const result=await rpc("so_staff_customer_reservation_history",{
-     p_slug:merchant,p_customer_user_id:customerId,p_page:page,p_page_size:25
-   });
-   if(seq!==staffHistoryState.customerHistorySeq||customerId!==staffHistoryState.customerHistoryUserId||merchant!==routeState.slug)return;
-   staffHistoryState.customerHistoryData=result;staffHistoryState.customerHistoryPage=page;
- }catch(e){
-   if(seq!==staffHistoryState.customerHistorySeq||customerId!==staffHistoryState.customerHistoryUserId)return;
-   staffHistoryState.customerHistoryData=null;staffHistoryState.customerHistoryError=e?.message||"查詢顧客預約歷史失敗";
- }finally{
-   if(seq===staffHistoryState.customerHistorySeq&&customerId===staffHistoryState.customerHistoryUserId){
-     staffHistoryState.customerHistoryLoading=false;render();
+   for(let at=page,attempt=0;attempt<2;attempt++){
+     const result=await rpc("so_staff_customer_reservation_history",{
+       p_slug:merchant,p_customer_user_id:customerId,p_page:at,p_page_size:size
+     });
+     if(!current())return;
+     const total=result?.total,offset=(at-1)*size;
+     if(!Number.isSafeInteger(total)||total<0||result.page!==at||result.page_size!==size||
+        result.has_more!==(offset+size<total)||!Array.isArray(result.items)||
+        result.items.length!==Math.max(0,Math.min(size,total-offset))||
+        result.items.some(item=>!item||typeof item.id!=="string"||!item.id)||
+        new Set(result.items.map(item=>item.id)).size!==result.items.length)
+       throw Error("無法核對顧客預約的分頁，請重新查詢。");
+     const last=Math.max(1,Math.ceil(total/size));
+     if(at>last){at=last;continue;}
+     staffHistoryState.customerHistoryData=result;staffHistoryState.customerHistoryPage=at;return;
    }
+   throw Error("顧客預約筆數仍在變動，請重新查詢。");
+ }catch(e){
+   if(current()){
+     staffHistoryState.customerHistoryData=null;
+     staffHistoryState.customerHistoryError=e?.message||"查詢顧客預約歷史失敗";
+   }
+ }finally{
+   if(current()){staffHistoryState.customerHistoryLoading=false;render();}
  }
 }
 
