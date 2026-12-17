@@ -1,5 +1,6 @@
 import {serviceRuleResourceOptions} from "./staff/menu.js";
 import {trackHistoryFilterInput} from "./history-booking-filters.js";
+import {authState} from "./state/authState.js";
 import {bookingState} from "./state/bookingState.js";
 import {calendarState} from "./state/calendarState.js";
 import {customerState} from "./state/customerState.js";
@@ -14,7 +15,7 @@ import {staffState} from "./state/staffState.js";
 
 
 import {refreshServiceSlots,syncBookingPartyInput,syncBookingSubmitButtons} from "./customer-booking.js";
-import {jsStatus,menuChoiceReady} from "./shared-ui.js";
+import {authReady,jsStatus,menuChoiceReady} from "./shared-ui.js";
 import {render} from "./staff-layout.js";
 import {act,load,rpc} from "./data-loading.js";
 import {loadBookingCalendar} from "./booking-calendar.js";
@@ -122,11 +123,25 @@ document.addEventListener("change",async ev=>{
   if(feedbackState.busy)return;
   const kind=el.dataset.deleteKind,id=el.dataset.id,deleted=el.checked;
   if(!id||!["reservation","ticket"].includes(kind))return;
+  const slug=routeState.slug,day=routeState.day,actor=authState.session?.user?.id,role=staffState.staff?.role;
+  const tab=kind==="reservation"?"bookings":"queue",undo=sharedUiState.lastStaffChange;
+  const inScope=()=>authReady()&&!!slug&&!!actor&&!!role&&routeState.view==="staff"&&
+    slug===routeState.slug&&day===routeState.day&&actor===authState.session?.user?.id&&
+    staffState.staffTab===tab&&staffState.staff?.tenant?.slug===slug&&staffState.staff?.role===role;
+  if(!el.isConnected||!inScope()){render();return;}
   if(deleted&&!confirm("確定刪除這筆"+(kind==="reservation"?"預約":"號碼牌")+"？\n顧客的預約或取號畫面將直接不顯示，且不會發送 LINE 通知。")){render();return;}
   await act(async()=>{
-    const result=await rpc("so_staff_set_record_deleted",{p_slug:routeState.slug,p_kind:kind,p_id:id,p_deleted:deleted});
-    sharedUiState.lastStaffChange=null;
-    return (result.changed?(deleted?"已刪除":"已恢復"):"無須變更")+
+    if(!el.isConnected||!inScope())throw Error("目前畫面已變更，未送出。請回原門市重新查詢。");
+    const result=await rpc("so_staff_set_record_deleted",{p_slug:slug,p_kind:kind,p_id:id,p_deleted:deleted});
+    const changed=result?.changed===true&&result.id===id&&result.line_notified===false;
+    // The existing procedure omits the ID and notice flag when no change was needed.
+    const noChange=result?.changed===false&&(result.id===undefined||result.id===id)&&
+      (result.line_notified===undefined||result.line_notified===false);
+    if(!inScope()||result?.deleted!==deleted||(!changed&&!noChange))
+      throw Error("無法確認紀錄是否已更新，請回原門市重新查詢，不要直接重送。");
+    if(changed&&undo?.kind===kind&&undo.id===id&&sharedUiState.lastStaffChange===undo)
+      sharedUiState.lastStaffChange=null;
+    return (changed?(deleted?"已刪除":"已恢復"):"無須變更")+
       (kind==="reservation"?"預約":"號碼牌")+"；不會發送 LINE 通知";
   });return;
  }
