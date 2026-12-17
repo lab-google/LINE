@@ -245,10 +245,20 @@ if(a==="save-customer-homepage"){
    });return true;
   }
   if(a==="resource-save"){
+   const shop=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+   const name=val("resource-name"),kind=val("resource-kind");
+   const current=()=>shop&&actor&&b?.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&
+     authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===shop&&staffState.staff?.role===role&&
+     ["OWNER","MANAGER","PLATFORM"].includes(role)&&staffState.staffTab==="settings"&&staffState.settingsSection==="catalog";
    await act(async()=>{
-     const name=val("resource-name"),kind=val("resource-kind");
-     if(!name||!["STAFF","ROOM","EQUIPMENT"].includes(kind))throw Error("請輸入員工／房間／設備名稱與類型");
-     await rpc("so_resource_upsert",{p_slug:routeState.slug,p_name:name,p_kind:kind,p_active:true,p_resource_id:null});
+     if(!current())throw Error("門市或登入已變更，未新增預約資源。");
+     if(!name||[...name].length>80||!["STAFF","ROOM","EQUIPMENT"].includes(kind))throw Error("請輸入 1 至 80 字的資源名稱並選擇類型。");
+     const uncertain=()=>Error("無法確認是否已新增原門市資源，請重新讀取核對，不要直接重送。");
+     let receipt;
+     try{receipt=await rpc("so_resource_upsert",{p_slug:shop,p_name:name,p_kind:kind,p_active:true,p_resource_id:null});}
+     catch{throw uncertain();}
+     if(!current()||typeof receipt?.id!=="string"||!/^([0-9a-f]{8}-)([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(receipt?.id??"")||
+        receipt.name!==name||receipt.kind!==kind||receipt.active!==true)throw uncertain();
      return "已新增本店資源："+name;
    });return true;
  }
