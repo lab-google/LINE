@@ -117,15 +117,40 @@ if(a==="noop-queue-session"){return true;}
    });return true;
   }
   if(a==="save-booking-policy"){
+   const shop=routeState.slug,actor=authState.session?.user?.id;
+   const current=()=>shop&&actor&&b.isConnected&&routeState.view==="staff"&&
+     routeState.slug===shop&&authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===shop;
+   if(!current())return true;
    await act(async()=>{
-     const minutes=Number(val("schedule-min-notice"));
-     if(!Number.isInteger(minutes)||minutes<0||minutes>10080)throw Error("提前預約分鐘數必須是 0～10080 的整數");
-     // Keep historical closures, while retiring the legacy daily break interval.
-     const policy=staffState.staff?.bookingPolicy||{};
-     await rpc("so_set_booking_policy",{
-       p_slug:routeState.slug,p_closed_weekdays:policy.closed_weekdays||[],p_closed_dates:policy.closed_dates||[],
+     const input=val("schedule-min-notice");
+     const minutes=Number(input);
+     if(!/^\d+$/.test(input)||!Number.isInteger(minutes)||minutes<0||minutes>10080)
+       throw Error("請明確輸入 0～10080 的整數分鐘；只有輸入 0 才會取消限制。");
+     const unchanged=()=>current()&&val("schedule-min-notice")===input;
+     if(!unchanged())throw Error("畫面或輸入已變更，未儲存提前預約限制。");
+     // This RPC replaces the entire policy. Read the current store's closures,
+     // rather than writing previously rendered or default-zero settings back.
+     const policy=await rpc("so_get_booking_policy",{p_slug:shop});
+     if(!unchanged())throw Error("畫面或輸入已變更，未儲存提前預約限制。");
+     const days=policy?.closed_weekdays,dates=policy?.closed_dates;
+     const validDate=value=>{
+       if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+       const utc=new Date(value+"T00:00:00Z");
+       return Number.isFinite(utc.getTime())&&utc.toISOString().slice(0,10)===value;
+     };
+     if(!Array.isArray(days)||days.length>7||!days.every(n=>Number.isInteger(n)&&n>=0&&n<=6)||
+       !Array.isArray(dates)||dates.length>64||!dates.every(validDate))
+       throw Error("無法讀取目前公休設定，未儲存，請重新整理後再試。");
+     const receipt=await rpc("so_set_booking_policy",{
+       p_slug:shop,p_closed_weekdays:days,p_closed_dates:dates,
        p_break_start:"",p_break_end:"",p_min_notice_minutes:minutes
      });
+     const sameList=(actual,expected)=>Array.isArray(actual)&&
+       JSON.stringify(actual.slice().sort())===JSON.stringify(expected.slice().sort());
+     if(!unchanged()||receipt?.min_notice_minutes!==minutes||
+       !sameList(receipt.closed_weekdays,days)||!sameList(receipt.closed_dates,dates)||
+       receipt.break_start!==null||receipt.break_end!==null)
+       throw Error("無法確認提前預約限制已儲存，請回原門市核對，不要直接重送。");
      return "提前預約限制已儲存；舊版每日休息時間已清除，請以營業排程管理休息時段";
    });return true;
   }

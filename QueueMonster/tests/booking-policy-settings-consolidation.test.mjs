@@ -16,10 +16,10 @@ test("move advance reservation limit into operating schedule",()=>{
  assert.match(schedule,/save-booking-policy/);
 });
 test("preserve closed weekdays and dates, clear retired daily breaks on save",()=>{
- assert.match(actions,/Number\(val\("schedule-min-notice"\)\)/);
+ assert.match(actions,/const input=val\("schedule-min-notice"\);\s*const minutes=Number\(input\)/);
  assert.match(actions,/Number\.isInteger\(minutes\)\|\|minutes<0\|\|minutes>10080/);
- assert.match(actions,/p_closed_weekdays:policy\.closed_weekdays\|\|\[\]/);
- assert.match(actions,/p_closed_dates:policy\.closed_dates\|\|\[\]/);
+ assert.match(actions,/p_closed_weekdays:days/);
+ assert.match(actions,/p_closed_dates:dates/);
  assert.match(actions,/p_break_start:"",p_break_end:""/);
  assert.match(actions,/p_min_notice_minutes:minutes/);
 });

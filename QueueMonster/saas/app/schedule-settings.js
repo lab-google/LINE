@@ -295,9 +295,9 @@ export function renderScheduleSettings(isManager){
  const d=draft(),e=exceptionDraft();
  const unitOptions=(serviceUnitsState.unitConfig?.units||[]).filter(u=>u.active&&!u.is_default);
  const plans=Object.entries(d.templates).filter(([key])=>planKey(key));
- const minNotice=staffState.staff?.bookingPolicy?.min_notice_minutes??0;
+ const minNotice=staffState.staff?.bookingPolicy?.min_notice_minutes??"";
  const bookingNoticeSection='<section class="schedule-module schedule-module-notice"><div class="schedule-module-heading"><h3>預約受理限制</h3></div>'+
-  '<div class="schedule-module-body"><p class="small">0 表示不限制。儲存後會清除舊版每日休息時間。</p>'+
+  '<div class="schedule-module-body"><p class="small">輸入 0 表示不限制，欄位不得留空。儲存後會清除舊版每日休息時間並保留公休日。</p>'+
   '<div style="max-width:360px">'+field("最晚提前預約分鐘數","schedule-min-notice",minNotice,"number",'min="0" max="10080" step="1"')+'</div>'+
   '<div class="staff-actionbar" style="margin:14px 0 0">'+btn("儲存提前預約限制","save-booking-policy","primary")+'</div></div></section>';
  const planCards=plans.map(([key,windows])=>{
