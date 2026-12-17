@@ -79,12 +79,23 @@ if(a==="save-service-modes"){
  return initial?"店家資料已建立並公開搜尋":"企業設定與品牌 LOGO 已儲存";
  });return true;}
  if(a==="promote-staff-manager"){
-   const target=(staffState.staff?.members||[]).find(m=>m.user_id===id);
-   if(!target||target.role!=="STAFF"){showActionFeedback("找不到可設為管理者的員工。","error");return true;}
-   if(!window.confirm("確定將 "+(target.email||"這位員工")+" 設為管理者？對方將取得店家管理權限。"))return true;
+   const shop=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+   const target=(staffState.staff?.members||[]).find(m=>m.user_id===id&&m.role==="STAFF");
+   const email=target?.email;
+   const sameView=()=>shop&&actor&&b?.isConnected&&routeState.slug===shop&&routeState.view==="staff"&&
+     staffState.staffTab==="members"&&staffState.staff?.tenant?.slug===shop&&
+     authState.session?.user?.id===actor&&staffState.staff?.role===role&&["OWNER","MANAGER"].includes(role);
+   const sameEmployee=()=>target&&id&&id!==actor&&(staffState.staff?.members||[])
+     .some(m=>m.user_id===id&&m.role==="STAFF"&&m.email===email);
+   if(!sameView()||!sameEmployee()){showActionFeedback("員工或門市已切換，請回原門市重新確認。","error");return true;}
+   if(!window.confirm("確定將 "+(email||"這位員工")+" 設為管理者？對方將取得店家管理權限。"))return true;
    await act(async()=>{
-     const result=await rpc("so_promote_tenant_manager",{p_slug:routeState.slug,p_user_id:id});
-     if(!result?.promoted)throw Error("無法變更員工角色");
+     if(!sameView()||!sameEmployee())throw Error("員工或門市已切換，未送出權限變更。");
+     const uncertain=()=>Error("無法確認員工角色已變更；請回原門市核對，不要直接重送。");
+     let result;
+     try{result=await rpc("so_promote_tenant_manager",{p_slug:shop,p_user_id:id});}
+     catch{throw uncertain();}
+     if(!sameView()||result?.promoted!==true)throw uncertain();
      return "已新增一位管理者。若你是原本唯一管理者，現在可以退出店家。";
    });return true;
  }
