@@ -253,11 +253,31 @@ if(a==="save-customer-homepage"){
    });return true;
  }
  if(a==="resource-toggle"){
-   const item=(staffState.staff?.resourceContext?.resources||[]).find(x=>x.id===id);
-   if(!item){showActionFeedback("找不到本店資源","error");return true;}
+   const shop=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+   const resource=()=>staffState.staff?.resourceContext?.resources?.find(x=>x.id===id);
+   const item=resource(),name=item?.name,kind=item?.kind,active=item?.active;
+   const current=()=>{
+     const row=resource();
+     return shop&&actor&&b?.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&
+       authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===shop&&staffState.staff?.role===role&&
+       ["OWNER","MANAGER","PLATFORM"].includes(role)&&staffState.staffTab==="settings"&&staffState.settingsSection==="catalog"&&
+       row?.name===name&&row?.kind===kind&&row?.active===active&&b.dataset.resourceActive===String(active);
+   };
+   if(typeof active!=="boolean"||typeof name!=="string"||!name.trim()||
+      !["STAFF","ROOM","EQUIPMENT"].includes(kind)||!current()){
+     showActionFeedback("無法確認本門市的資源狀態，請重新讀取設定。","error");return true;
+   }
+   const change=active?"停用":"重新啟用",next=!active;
+   if(!confirm("確定"+change+"門市「"+shop+"」的預約資源「"+name+"」？既有預約不會更改。"))return true;
    await act(async()=>{
-     await rpc("so_resource_upsert",{p_slug:routeState.slug,p_name:item.name,p_kind:item.kind,p_active:!item.active,p_resource_id:item.id});
-     return "資源「"+item.name+"」已"+(item.active?"停用":"重新啟用");
+     if(!current())throw Error("門市、登入或資源已變更，未送出修改。");
+     const uncertain=()=>Error("無法確認原門市資源是否已更新，請重新讀取核對，不要直接重送。");
+     let receipt;
+     try{receipt=await rpc("so_resource_upsert",{p_slug:shop,p_name:name,p_kind:kind,p_active:next,p_resource_id:id});}
+     catch{throw uncertain();}
+     if(!current()||receipt?.id!==id||receipt.name!==name||receipt.kind!==kind||receipt.active!==next)
+       throw uncertain();
+     return "資源「"+name+"」已"+change;
    });return true;
  }
  if(a==="service-rule-save"){

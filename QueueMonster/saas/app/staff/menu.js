@@ -72,7 +72,7 @@ export function renderStaffMenu({t,isManager,html}){
    '<p class="small">同一資源在服務時長＋緩衝時間內不可重複預約；停用資源不會改變既有預約。</p>'+
    (resources.length?'<div class="scroll"><table class="rows"><thead><tr><th>類型</th><th>名稱</th><th>狀態</th><th>操作</th></tr></thead><tbody>'+
      resources.map(x=>'<tr><td>'+esc(({STAFF:"員工",ROOM:"房間",EQUIPMENT:"設備"})[x.kind]||x.kind)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.active?"啟用":"停用")+'</td><td>'+
-        (isManager?btn(x.active?"停用":"啟用","resource-toggle","outline",'data-id="'+esc(x.id)+'"'):"—")+'</td></tr>').join("")+
+        (isManager?btn(x.active?"停用":"啟用","resource-toggle","outline",'data-id="'+esc(x.id)+'" data-resource-active="'+esc(x.active)+'"'):"—")+'</td></tr>').join("")+
      '</tbody></table></div>':'<p class="small">尚未建立資源；可以先建立服務項目，之後再指派員工或房間。</p>')+
    (isManager?'<div class="grid"><div>'+field("資源名稱","resource-name","")+'</div><div><label for="resource-kind">類型</label><select class="field" id="resource-kind">'+
       [["STAFF","員工"],["ROOM","房間"],["EQUIPMENT","設備"]].map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join("")+
