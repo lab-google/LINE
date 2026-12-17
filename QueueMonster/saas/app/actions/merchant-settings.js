@@ -13,16 +13,28 @@ import {refreshServiceSlots} from "./../customer-booking.js";
 
 export async function handleMerchantSettings(ev,b,a,id){
 if(a==="save-customer-homepage"){
+  const shop=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+  const names=["homepage-title","homepage-subtitle","homepage-label","homepage-show-intro","homepage-show-label"];
+  const inputs=names.map(name=>routeState.$(name));
+  const current=()=>shop&&actor&&routeState.view==="staff"&&routeState.slug===shop&&
+    authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===shop&&
+    staffState.staff?.role===role&&["OWNER","MANAGER","PLATFORM"].includes(role)&&
+    b?.isConnected&&inputs.every((input,i)=>input?.isConnected&&routeState.$(names[i])===input);
+  const stale="門市或首頁設定畫面已變更，請回原門市確認。";
+  const uncertain="無法確認首頁設定是否已儲存，請先重新查閱，不要直接重送。";
+  if(!current()){showActionFeedback(stale,"error");return true;}
   await act(async()=>{
+    if(!current())throw Error(stale);
     const title=val("homepage-title"),subtitle=val("homepage-subtitle"),label=val("homepage-label");
     if(title.length>60||subtitle.length>180||label.length>32)throw Error("顧客首頁文字超過允許長度");
     if(/[\u0000-\u001f\u007f]/.test(title+subtitle+label))throw Error("首頁文字不可包含換行或控制字元");
-    const showIntro=!!routeState.$("homepage-show-intro")?.checked;
-    const showLabel=!!routeState.$("homepage-show-label")?.checked;
-    await rpc("so_set_customer_homepage",{
-      p_slug:routeState.slug,p_title:title,p_subtitle:subtitle,p_label:label,
-      p_show_label:showLabel,p_show_intro:showIntro
-    });
+    let receipt;
+    try{receipt=await rpc("so_set_customer_homepage",{
+      p_slug:shop,p_title:title,p_subtitle:subtitle,p_label:label,
+      p_show_label:inputs[4].checked,p_show_intro:inputs[3].checked
+    });}catch{throw Error(uncertain);}
+    if(!current())throw Error(stale);
+    if(receipt?.saved!==true)throw Error(uncertain);
     return "顧客首頁文字與顯示設定已儲存";
   });
   return true;
