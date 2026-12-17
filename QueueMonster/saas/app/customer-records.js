@@ -1,3 +1,4 @@
+import {authState} from "./state/authState.js";
 import {bookingState} from "./state/bookingState.js";
 import {customerState} from "./state/customerState.js";
 import {lineState} from "./state/lineState.js";
@@ -43,16 +44,40 @@ export function renderMyTickets(tickets){
  }).join("");
 }
 
-export function closeBookingReceipt(){
+export function closeBookingReceipt(restoreFocus=true){
  const overlay=document.getElementById("booking-receipt-overlay");
  if(!overlay)return;
  const opener=overlay.receiptOpener;
  overlay.remove();
- if(opener?.isConnected)opener.focus();
+ if(restoreFocus&&opener?.isConnected)opener.focus();
+}
+
+function bookingReceiptScope(){
+ const actor=authState.session?.user?.id,merchant=routeState.slug;
+ if(!actor||!merchant||routeState.view!=="customer"||lineState.lineLinkStatus!=="linked"||
+   customerState.customer?.tenant?.slug!==merchant)return null;
+ return JSON.stringify([actor,merchant,routeState.customerTab,routeState.detailKind,routeState.detailId]);
+}
+
+export function syncBookingReceiptScope(){
+ const overlay=document.getElementById("booking-receipt-overlay");
+ if(!overlay)return false;
+ if(overlay.receiptScope!==bookingReceiptScope()||
+   !customerState.customer?.my_reservations?.some(x=>x.id===overlay.receiptBookingId)){
+  closeBookingReceipt(false);return false;
+ }
+ return true;
+}
+
+export function printBookingReceipt(control){
+ if(syncBookingReceiptScope()&&document.getElementById("booking-receipt-overlay")?.contains(control))window.print();
+ else showActionFeedback("預約憑證已關閉或畫面已切換，請在原門市重新開啟。","error");
 }
 
 export function openBookingReceipt(bookingId){
- if(routeState.view!=="customer"||lineState.lineLinkStatus!=="linked"){
+ const scope=bookingReceiptScope();
+ if(!scope){
+   closeBookingReceipt(false);
    showActionFeedback("請先以原 LINE 帳號驗證，再查閱自己的預約。","error");return;
  }
  const record=(customerState.customer?.my_reservations||[]).find(x=>x.id===bookingId);
@@ -81,6 +106,8 @@ export function openBookingReceipt(bookingId){
  const overlay=document.getElementById("booking-receipt-overlay");
  const controls=[...overlay.querySelectorAll("button:not([disabled])")];
  overlay.receiptOpener=opener;
+ overlay.receiptScope=scope;
+ overlay.receiptBookingId=bookingId;
  overlay.addEventListener("keydown",event=>{
   if(event.key==="Escape"){
    event.preventDefault();event.stopPropagation();closeBookingReceipt();return;

@@ -9,7 +9,7 @@ import {act,rpc,val} from "./../data-loading.js";
 import {normalizeBookingPhone} from "./../customer-booking.js";
 import {customerNoticeSuffix,sendLineNotice,lineReplyHandoff} from "./../line-session.js";
 import {downloadReservationIcs} from "./../calendar-export.js";
-import {closeBookingReceipt,openBookingReceipt} from "./../customer-records.js";
+import {closeBookingReceipt,openBookingReceipt,printBookingReceipt} from "./../customer-records.js";
 import {beginBookingEdit,bookingEditPartyFits,confirmedEditSlot,fetchBookingEditSlots,finishManageLink} from "./../booking-edit.js";
 import {render} from "./../staff-layout.js";
 
@@ -148,7 +148,7 @@ if(a==="edit-book-contact"){
  if(a==="booking-ics"){downloadReservationIcs(id);return true;}
  if(a==="booking-receipt"){openBookingReceipt(id);return true;}
  if(a==="receipt-close"){closeBookingReceipt();return true;}
- if(a==="receipt-print"){window.print();return true;}
+ if(a==="receipt-print"){printBookingReceipt(b);return true;}
  if(a==="retry-book-edit-slots"){await fetchBookingEditSlots();return true;}
  if(a==="edit-book"){await beginBookingEdit(id);return true;}
  if(a==="close-book-edit"){bookingState.editingBookingId="";finishManageLink();render();return true;}

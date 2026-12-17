@@ -47,7 +47,7 @@ test("customers can view a timestamped current-state proof and print or save it"
  assert.match(app,/本憑證為/);
  assert.match(app,/不是即時有效性保證/);
  assert.match(app,/舊截圖及列印內容可能失效/);
- assert.match(app,/if\(a==="receipt-print"\)\{window\.print\(\);return true;\}/);
+ assert.match(app,/if\(a==="receipt-print"\)\{printBookingReceipt\(b\);return true;\}/);
  assert.match(css,/@media print/);
  assert.match(css,/#booking-receipt-overlay/);
  assert.match(css,/\.receipt-warning/);
@@ -75,12 +75,12 @@ test("booking receipt traps keyboard focus and restores its opener on both close
   overlay={querySelectorAll:()=>[print,close],addEventListener(type,h){this[type]=h;},
    remove(){overlay=null;doc.activeElement=doc.body;}};
  }};
- const customer={my_reservations:[{id:"case-1",status:"CONFIRMED",number:"A001"}]};
+ const customer={tenant:{slug:"receipt-shop"},my_reservations:[{id:"case-1",status:"CONFIRMED",number:"A001"}]};
  const original=JSON.stringify(customer);
  const network=()=>assert.fail("closing a receipt must not call the server");
  const handler=runInNewContext(src.slice(start).replace(/export function/g,"function")+
   "\n({open:openBookingReceipt,click:a=>{"+closeAction+"}})",{
-   document:doc,routeState:{view:"customer"},lineState:{lineLinkStatus:"linked"},customerState:{customer},
+   document:doc,authState:{session:{user:{id:"qa"}}},routeState:{view:"customer",slug:"receipt-shop"},lineState:{lineLinkStatus:"linked"},customerState:{customer},
    showActionFeedback:()=>assert.fail("unexpected receipt warning"), esc:String, formatTaipeiCreated:String,jsStatus:String,selectedItemNames:()=>[],
    btn:()=>"<button></button>", fetch:network,rpc:network
   });

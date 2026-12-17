@@ -1,3 +1,4 @@
+import {syncBookingReceiptScope} from "./customer-records.js";
 import {load} from "./data-loading.js";
 import {refreshQueueProgress,resetQueueProgress} from "./queue-progress.js";
 import {refreshCrossStoreOverview} from "./cross-store.js";
@@ -39,6 +40,7 @@ async function updateVisibleRecords(){
   }
 }
 export function initializeStartup(){
+  window.addEventListener("beforeprint",syncBookingReceiptScope);
   // Restore the correct per-record screen when browser Back/Forward is pressed.
   window.addEventListener("popstate",()=>{
     if(routeState.view!=="customer")return;
@@ -51,6 +53,7 @@ export function initializeStartup(){
     if(routeState.customerTab==="detail"&&(!routeState.detailKind||!routeState.detailId))routeState.customerTab="mine";
     queueState.progressTicketId=/^[0-9a-f-]{36}$/i.test(params.get("ticket")||"")?params.get("ticket"):"";
     bookingState.manageKind="";bookingState.manageItem="";bookingState.manageMode="view";
+    syncBookingReceiptScope();
     void load();
   });
   // No network timers for HQ, marketing home, directory or other static pages.
