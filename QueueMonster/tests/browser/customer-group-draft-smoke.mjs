@@ -35,7 +35,7 @@ try{
    const live={tenant:{slug,name:'QA 團購門市',modules:{pickup:true},onboarding_complete:true},my_reservations:[],my_tickets:[]};
    const product={id:item,name:'蛋餅',price:40,pickup_options:[{name:'加料',multiple:false,choices:[{name:'玉米',price:5},{name:'加蛋',price:10}]}]};
    const pickup={orders:[],items:[product,{id:other,name:'紅茶',price:20}],slots:[],settings:{enabled:true,open_now:true,schedule_mode:'DISABLED'}};
-   const qa=window.qa={calls:[],saved:[{id:item,qty:2,options:[{group:0,choice:1}]}],owner:mode==='owner',mineExists:true,fail:false};
+   const qa=window.qa={calls:[],saved:[{id:item,qty:2,options:[{group:0,choice:1}]}],owner:mode==='owner',mineExists:true,fail:false,hold:false,release:null};
    authState.session={user};customerState.publicBrandSlug=slug;
    lineState.lineLinkStatus='linked';lineState.lineConfig={};lineState.lineConfigSlug=slug;
    lineState.supa={auth:{getSession:async()=>({data:{session:{user}}})},rpc:async(name,p={})=>{
@@ -49,14 +49,15 @@ try{
      case 'so_unit_config':return {data:{multi:false,units:[],sessions:[]}};
      case 'so_pickup_public':return {data:{...pickup,day:p.p_date}};
      case 'so_pickup_my_orders':return {data:{orders:[],total:0}};
-     case 'so_pickup_group_create':qa.owner=true;qa.mineExists=false;qa.saved=[];return {data:{id:group}};
+     case 'so_pickup_group_create':qa.owner=true;qa.mineExists=false;qa.saved=[];return {data:{id:group,expires_at:new Date(Date.now()+3600000).toISOString()}};
      case 'so_pickup_group_view':
       if(qa.fail)return {error:{message:'fixture 無法讀取團購'}};
-      return {data:{id:group,owner:qa.owner,submitted:false,participants:[
+      return {data:{id:p.p_group,owner:qa.owner,submitted:false,participants:[
        {mine:false,name:'虛構團員',items:[{id:other,qty:4,options:[]}]},
        ...(qa.mineExists?[{mine:true,name:'虛構本人',items:structuredClone(qa.saved)}]:[])
       ]}};
      case 'so_pickup_group_save':
+      if(qa.hold)return new Promise(resolve=>qa.release=()=>resolve({data:{saved:true}}));
       qa.mineExists=true;qa.saved=structuredClone(p.p_items);return {data:{saved:true}};
      default:throw Error('unexpected fixture RPC '+name);
     }
@@ -103,8 +104,28 @@ try{
   await main.getByText('共 1 份',{exact:true}).waitFor();
   assert.equal(await main.getByRole('button',{name:'減少 紅茶'}).isEnabled(),true,"an intentional new group retains the host's chosen cart");
 
+  if(await dismiss.isVisible())await dismiss.click();
+  await page.evaluate(()=>{window.qa.hold=true});
+  await save.click();
+  await page.waitForFunction(()=>typeof window.qa.release==='function');
+  const otherGroup='44444444-4444-4444-8444-444444444444';
+  await page.evaluate(async id=>{
+   const next=new URL(location.href);
+   next.searchParams.set('group',id);
+   history.replaceState(null,'',next);
+   await (await import('./app/data-loading.js')).load();
+  },otherGroup);
+  await page.evaluate(()=>window.qa.release());
+  await page.waitForFunction(()=>!document.documentElement.dataset.lineSaasActionPending);
+  assert.match(await page.locator('#action-feedback').innerText(),/畫面已切換，請回原團購確認/);
+  assert.equal(await page.locator('#action-feedback').getByText('你的團購餐點已儲存').count(),0);
+  const groupWrites=await page.evaluate(()=>window.qa.calls.filter(c=>c.name==='so_pickup_group_save'));
+  assert.equal(groupWrites.length,3);
+  assert.equal(groupWrites[2].p_group,group);
+  assert.ok(new URL(page.url()).searchParams.get('group')===otherGroup);
+  if(process.env.EVIDENCE_PREFIX&&mode==='owner')await page.screenshot({path:process.env.EVIDENCE_PREFIX+width+'.png',fullPage:true});
   assert.equal(errors.length,0,errors.join('; '));
-  console.log(width+'x'+height+' '+mode+' PASS: reopens only own saved options; a local draft survives refresh; failed read cannot overwrite');
+  console.log(width+'x'+height+' '+mode+' PASS: reopens only own saved options; a local draft survives refresh; failed read cannot overwrite; stale save stays tied to original group');
   }catch(e){failures.push(e);console.error(width+'x'+height+' '+mode+' FAIL:',e.message)}
   finally{await ctx.close()}
  }

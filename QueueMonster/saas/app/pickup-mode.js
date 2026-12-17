@@ -451,6 +451,9 @@ export async function handlePickupAction(ev,b,a,id){
    const items=pickupEntries(pickupState.cart).map(x=>({id:x.id,qty:x.qty,options:x.options||[]}));
    await act(async()=>{
      const result=await rpc("so_pickup_group_save",{p_slug:draft.slug,p_group:draft.id,p_items:items});
+     const current=pickupGroupDraftReceipt(pickupState);
+     if(current?.scope!==draft.scope||current.generation!==draft.generation)
+       throw Error("團購畫面已切換，請回原團購確認餐點。");
      if(result?.saved!==true)throw Error("無法確認本人餐點已儲存，請重新讀取團購。");
      confirmSavedPickupGroupDraft(draft,items);
      return "你的團購餐點已儲存";
