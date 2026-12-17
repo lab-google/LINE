@@ -69,6 +69,10 @@ if(a==="edit-book-contact"){
    const actor=authState.session?.user?.id,merchant=routeState.slug;
    const bkg=(customerState.customer?.my_reservations||[]).find(x=>x.id===id);
    if(!actor||!merchant||!bkg||bkg.status!=="CONFIRMED")return true;
+   if(routeState.view!=="customer"||customerState.customer?.tenant?.slug!==merchant){
+     showActionFeedback("門市已切換或預約尚未載入，請重新整理後再修改。","error");
+     return true;
+   }
    document.getElementById("booking-contact-overlay")?.remove();
    document.body.insertAdjacentHTML("beforeend",'<div id="booking-contact-overlay" class="receipt-backdrop" role="dialog" aria-modal="true" aria-label="修改預約聯絡資料"><article class="receipt-card"><h2>修改預約聯絡資料</h2><p>預約 '+esc(bkg.number||"")+'</p>'+
      field("預約姓名","contact-edit-name",bkg.name||"","text",'maxlength="80" required')+
@@ -93,7 +97,8 @@ if(a==="edit-book-contact"){
    if(!overlay||overlay.contactSaving||overlay.contactUnconfirmed)return true;
    const sameView=()=>overlay.contactBookingId===id&&
      overlay.contactScope?.actor===authState.session?.user?.id&&
-     overlay.contactScope?.merchant===routeState.slug&&
+     overlay.contactScope?.merchant===routeState.slug&&routeState.view==="customer"&&
+     customerState.customer?.tenant?.slug===overlay.contactScope?.merchant&&
      document.getElementById("booking-contact-overlay")===overlay;
    const eligible=()=>sameView()&&(customerState.customer?.my_reservations||[]).some(x=>x.id===id&&x.status==="CONFIRMED");
    const scopeChanged=()=>Error("畫面或帳號已切換，請返回原門市核對預約。");
