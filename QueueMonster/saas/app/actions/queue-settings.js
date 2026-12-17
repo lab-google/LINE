@@ -91,9 +91,13 @@ if(a==="noop-queue-session"){return true;}
         }
       }
       check();
-      await rpc("so_save_announcement",{p_slug:shop,p_id:editId,
-        p_title:title,p_body:body,p_images:images,p_active:active});
+      const unconfirmed=()=>Error("無法確認公告已儲存；請先回原門市核對，不要直接重送。");
+      let receipt;
+      try{receipt=await rpc("so_save_announcement",{p_slug:shop,p_id:editId,
+        p_title:title,p_body:body,p_images:images,p_active:active});}catch{throw unconfirmed();}
       check();
+      if(typeof receipt?.id!=="string"||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(receipt.id)||
+        (editId!==null&&receipt.id!==editId)||receipt.active!==active)throw unconfirmed();
       staffState.announcementEditId="";
       return "公告已成功儲存";
     });return true;
