@@ -32,7 +32,7 @@ try{
     const mod=name=>import('./app/'+name+'.js');
     for(const [file,method] of [['route-state','initializeRouteState'],['service-units','initializeServiceUnits'],['shared-ui','initializeSharedUi'],['merchant-brand','initializeMerchantBrand'],['staff-list','initializeStaffView'],['staff-layout','initializeStaffLayout'],['click-actions','initializeClickActions'],['form-events','initializeFormEvents'],['pickup-mode','initializePickupMode']])(await mod(file))[method]();
     const {authState}=await mod('state/authState'),{customerState}=await mod('state/customerState'),{lineState}=await mod('state/lineState');
-    const user={id:'qa-coupon-buyer',is_anonymous:true},slug='fixture-shop';
+    const user={id:'qa-coupon-buyer',is_anonymous:false},slug='fixture-shop';
     authState.session={user};customerState.publicBrandSlug=slug;
     lineState.lineLinkStatus='linked';lineState.lineConfigSlug=slug;lineState.lineConfig={};
     const qa=window.qa={calls:[],orders:[]};
@@ -103,9 +103,12 @@ try{
    await apply.click();
    await p.waitForFunction(()=>typeof qa.releaseQuote==='function');
    await coupon.fill('SAVE20');
+   await coupon.fill('DELAY20');
    await p.evaluate(()=>qa.releaseQuote());
    await p.getByText(/優惠碼已變更，請重新套用/).first().waitFor();
-   assert.equal(await root.getByText(/優惠折抵 NT\$ 20，預計應付 NT\$ 60/).count(),0,'late quote cannot restore an edited coupon');
+   assert.equal(await root.getByText(/優惠折抵 NT\$ 20，預計應付 NT\$ 60/).count(),0,'late quote cannot restore a coupon edited away and back');
+   if(process.env.EVIDENCE_PREFIX)await p.screenshot({path:process.env.EVIDENCE_PREFIX+width+'.png',fullPage:true});
+   await coupon.fill('SAVE20');
    await apply.click();
    await root.getByText(/預計應付 NT\$ 60/).waitFor();
    await root.getByRole('button',{name:'增加 鮮蝦飯'}).click();

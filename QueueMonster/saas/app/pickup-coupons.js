@@ -7,7 +7,7 @@ import {box,btn,esc,field} from "./shared-ui.js";
 import {render} from "./staff-layout.js";
 
 export const couponState={code:"",preview:null,admin:[],edit:null};
-let pendingAdmin=null;
+let pendingAdmin=null,pickupCouponEditRevision=0;
 function adminScope(){
  const user=authState.session?.user,staff=staffState.staff;
  if(routeState.view!=="staff"||staffState.staffTab!=="customers"||!routeState.slug||
@@ -82,6 +82,7 @@ export function initializeCouponInputs(onChange=()=>{}){
   if(event.target?.id==="pickup-coupon-code"){
    couponState.code=event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g,"").slice(0,24);
    event.target.value=couponState.code;
+   pickupCouponEditRevision++;
    const hadQuote=!!couponState.preview;
    couponState.preview=null;
    const leftReview=onChange();
@@ -118,7 +119,8 @@ export async function handleCouponAction(action,button,total){
  if(action==="pickup-coupon-preview"){
    const code=pickupCouponCode(),slug=routeState.slug,actor=pickupCouponActor();
    if(!actor)return true;
-   const current=()=>pickupCouponActor()===actor&&routeState.slug===slug&&pickupCouponCode()===code;
+   const revision=pickupCouponEditRevision;
+   const current=()=>pickupCouponEditRevision===revision&&pickupCouponActor()===actor&&routeState.slug===slug&&pickupCouponCode()===code;
    if(!code){window.alert("請先輸入店家優惠碼");return true;}
    await act(async()=>{
      if(!current())throw Error("訂餐身分或門市已變更，請重新套用優惠碼。");
