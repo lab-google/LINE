@@ -35,11 +35,19 @@ if(a==="save-unit-mode"){
  if(a==="unit-edit"){serviceUnitsState.unitEditingId=id;render();return true;}
  if(a==="unit-new"){serviceUnitsState.unitEditingId="";render();return true;}
  if(a==="unit-save"){
+   const shop=routeState.slug,actor=authState.session?.user?.id,editId=serviceUnitsState.unitEditingId||null;
+   const current=()=>shop&&actor&&b?.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor&&(serviceUnitsState.unitEditingId||null)===editId;
+   if(!current())return true;
+   const name=val("unit-name").trim(),group=val("unit-group").trim(),active=!!routeState.$("unit-active")?.checked;
+   const order=val("unit-order").trim(),sortOrder=Number(order||0);
    await act(async()=>{
-    await rpc("so_unit_manage",{p_slug:routeState.slug,p_action:"unit",p_data:{
-     id:serviceUnitsState.unitEditingId||null,name:val("unit-name"),group:val("unit-group"),
-     sort_order:Number(val("unit-order")||0),active:!!routeState.$("unit-active")?.checked
-    }});
+    if(!current())throw Error("門市、登入或編輯窗口已切換，未送出變更。");
+    if(!name||Array.from(name).length>80||Array.from(group).length>60||(order&&!/^[+-]?[0-9]+$/.test(order))||!Number.isInteger(sortOrder)||sortOrder< -2147483648||sortOrder>2147483647)
+      throw Error("請輸入有效的服務窗口名稱、群組與整數排序。");
+    const uncertain=()=>Error("無法確認服務窗口已儲存；請回原門市核對，不要直接重送。");
+    let receipt;
+    try{receipt=await rpc("so_unit_manage",{p_slug:shop,p_action:"unit",p_data:{id:editId,name,group,sort_order:sortOrder,active}});}catch{throw uncertain();}
+    if(!current()||receipt?.ok!==true||typeof receipt.id!=="string"||!unitBookingReceiptId.test(receipt.id)||(editId!==null&&receipt.id!==editId))throw uncertain();
     serviceUnitsState.unitEditingId="";return "服務單位已儲存";
    });return true;
  }
