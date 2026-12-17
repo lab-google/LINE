@@ -28,18 +28,23 @@ if(a==="noop-queue-session"){return true;}
    });return true;
  }
  if(a==="save-hold-policy"){
-   const shop=routeState.slug,actor=authState.session?.user?.id;
-   const current=()=>shop&&actor&&b.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor;
+   const shop=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+   const ids=["hold-minutes","hold-limit","hold-return-mode"],inputs=ids.map(id=>routeState.$(id));
+   const values=inputs.map(input=>input?.value?.trim()),[rawMinutes,rawLimit,mode]=values;
+   const current=()=>shop&&actor&&b.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&
+     authState.session?.user?.id===actor&&staffState.staffTab==="settings"&&staffState.settingsSection==="catalog"&&
+     staffState.staff?.tenant?.slug===shop&&staffState.staff?.role===role&&["OWNER","MANAGER","PLATFORM"].includes(role)&&
+     inputs.every((input,i)=>input?.isConnected&&input===routeState.$(ids[i])&&input.value.trim()===values[i]);
    if(!current())return true;
    await act(async()=>{
-     if(!current())throw Error("門市或登入已切換，未送出保留規則。");
-     const rawMinutes=val("hold-minutes"),rawLimit=val("hold-limit"),mode=val("hold-return-mode");
+     if(!current())throw Error("門市、權限或設定內容已變更，未送出保留規則。");
      const minutes=Number(rawMinutes),max=Number(rawLimit);
      if(!rawMinutes||!rawLimit||!Number.isInteger(minutes)||minutes<1||minutes>120||!Number.isInteger(max)||max<0||max>10||!["END","ORIGINAL"].includes(mode))throw Error("請設定有效的保留時間、次數與恢復順位");
-     const receipt=await rpc("so_set_queue_hold_policy",{p_slug:shop,p_hold_minutes:minutes,p_max_holds:max,p_return_mode:mode});
-     if(!current())throw Error("門市或登入已切換，請回原門市核對保留規則。");
-     if(receipt?.hold_minutes!==minutes||receipt.max_holds!==max||receipt.return_mode!==mode)
-       throw Error("無法確認保留規則已儲存，請重新整理本門市後核對。");
+     const uncertain=()=>Error("無法確認原門市的保留規則是否已儲存，請重新讀取核對，不要直接重送。");
+     let receipt;
+     try{receipt=await rpc("so_set_queue_hold_policy",{p_slug:shop,p_hold_minutes:minutes,p_max_holds:max,p_return_mode:mode});}
+     catch{throw uncertain();}
+     if(!current()||receipt?.hold_minutes!==minutes||receipt.max_holds!==max||receipt.return_mode!==mode)throw uncertain();
      return "候位保留規則已儲存";
    });return true;
   }
