@@ -13,6 +13,7 @@ import {customerNoticeSuffix,sendBookingReply} from "./../line-session.js";
 import {selectCustomerDetail} from "../customer-detail.js";
 
 const bookingReceiptId=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const bookingReceiptStatuses=new Set(["CONFIRMED","CHECKED_IN","COMPLETED","CANCELLED","NO_SHOW"]);
 export async function handleBookingSubmit(ev,b,a,id){
 if(a==="book-back"){bookingState.bookingConfirmationKey="";render();return true;}
  if(a==="book"&&customerState.customer?.booking_confirmation_required!==false){
@@ -45,7 +46,7 @@ if(a==="book-back"){bookingState.bookingConfirmationKey="";render();return true;
   const requestId=await customerBookingRequestId(details);
   if(!isCurrent())throw Error("預約內容或登入狀態已變更，請重新確認後再送出。");
   const result=await rpc("so_book_with_contact_once",{p_slug:details.merchant,p_date:details.date,p_time:details.time,p_name:details.name,p_phone:details.phone,p_party:details.party,p_items:details.items,p_request_id:requestId});
-  if(typeof result?.id!=="string"||!bookingReceiptId.test(result.id)||typeof result.status!=="string"||!result.status)throw Error("沒有收到可核對的預約回執，請以相同資料重試。");
+  if(typeof result?.id!=="string"||!bookingReceiptId.test(result.id)||!bookingReceiptStatuses.has(result.status)||typeof result.replayed!=="boolean"||(!result.replayed&&result.status!=="CONFIRMED"))throw Error("沒有收到可核對的預約回執，請以相同資料重試。");
   // Clear only AFTER the database has acknowledged this ID. A lost response
   // leaves the same ID ready for a safe retry.
   clearCustomerBookingRequest(requestId);
