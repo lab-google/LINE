@@ -50,10 +50,17 @@ if(a==="save-unit-mode"){
    const shop=routeState.slug,actor=authState.session?.user?.id,editId=serviceUnitsState.unitEditingId||null;
    const current=()=>shop&&actor&&b?.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor&&(serviceUnitsState.unitEditingId||null)===editId;
    if(!current())return true;
-   const name=val("unit-name").trim(),group=val("unit-group").trim(),active=!!routeState.$("unit-active")?.checked;
-   const order=val("unit-order").trim(),sortOrder=Number(order||0);
+   const fields=["unit-name","unit-group","unit-order","unit-active"],controls=fields.map(key=>routeState.$(key));
+   const values=()=>[...controls.slice(0,3).map(input=>input.value),controls[3].checked];
+   const changed=()=>Error("服務窗口表單或內容已變更，未送出；請確認後再儲存。");
+   if(!controls.every(input=>input?.isConnected)||controls.slice(0,3).some(input=>typeof input.value!=="string")||
+      typeof controls[3].checked!=="boolean"){showActionFeedback(changed().message,"error");return true;}
+   const snapshot=values(),sameDraft=()=>controls.every((input,i)=>input.isConnected&&input===routeState.$(fields[i]))&&
+     values().every((value,i)=>value===snapshot[i]);
+   const [name,group,order]=snapshot.slice(0,3).map(value=>value.trim()),active=snapshot[3],sortOrder=Number(order||0);
    await act(async()=>{
     if(!current())throw Error("門市、登入或編輯窗口已切換，未送出變更。");
+    if(!sameDraft())throw changed();
     if(!name||Array.from(name).length>80||Array.from(group).length>60||(order&&!/^[+-]?[0-9]+$/.test(order))||!Number.isInteger(sortOrder)||sortOrder< -2147483648||sortOrder>2147483647)
       throw Error("請輸入有效的服務窗口名稱、群組與整數排序。");
     const uncertain=()=>Error("無法確認服務窗口已儲存；請回原門市核對，不要直接重送。");
