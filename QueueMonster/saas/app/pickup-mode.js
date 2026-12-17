@@ -46,6 +46,12 @@ export function currentStaffPickupEnabled(){
  const value=currentStaffPickupSnapshot()?.settings?.enabled;
  return typeof value==="boolean"?value:null;
 }
+function verifiedStaffPickupPermissions(){
+ const data=currentStaffPickupSnapshot();
+ const canView=data?.staff_can_view,canUpdate=data?.staff_can_update;
+ return typeof canView==="boolean"&&typeof canUpdate==="boolean"&&(canView||!canUpdate)
+   ?{canView,canUpdate}:null;
+}
 export function currentStaffPickupOrders(){
  const orders=currentStaffPickupSnapshot()?.orders;
  return Array.isArray(orders)?orders:null;
@@ -124,7 +130,7 @@ export async function loadPickupData(){
   // Shared createStoreLiveSync handles Realtime and the Free-plan API fallback.
 }
 export function renderPickupSettings(isManager){
- const data=pickupState.staff;
+ const data=currentStaffPickupSnapshot();
  if(!data)return box("線上點餐與取餐設定",'<p class="muted">暫時無法取得取餐設定，請重新整理或稍後再試。</p>');
  const s=data.settings||{};
  const select=(id,options,value)=>'<select class="field" id="'+id+'">'+options.map(([v,label])=>
@@ -150,11 +156,18 @@ export function renderPickupSettings(isManager){
    '<div class="inset" style="margin-top:12px"><strong>點餐連結</strong><p class="small">服務啟用後，可把下方網址提供給顧客。</p>'+
    (s.enabled?'<p style="overflow-wrap:anywhere"><a target="_blank" rel="noopener noreferrer" href="'+esc(new URL("./index.html?view=customer&merchant="+encodeURIComponent(routeState.slug)+"&tab=order",location.href).href)+'">'+
    esc(new URL("./index.html?view=customer&merchant="+encodeURIComponent(routeState.slug)+"&tab=order",location.href).href)+'</a></p>':'<p class="muted">尚未開放線上點餐</p>')+'</div>')+
-   (isManager?box("店員訂餐操作權限",
-    '<p class="small">只影響一般員工角色，負責人、管理者及平台管理員維持管理權限。已加入企業的員工不需要重複建立帳號。</p>'+
-    '<label class="checklist"><input id="pickup-staff-view" type="checkbox" '+(data.staff_can_view===false?"":"checked")+'>允許一般員工查看訂單與取餐日曆</label>'+
-    '<label class="checklist"><input id="pickup-staff-update" type="checkbox" '+(data.staff_can_update===false?"":"checked")+'>允許一般員工修改訂單狀態</label>'+
-    btn("儲存訂餐員工權限","pickup-staff-permissions-save","primary")):"");
+   (isManager?renderPickupStaffPermissions():"");
+}
+
+function renderPickupStaffPermissions(){
+ const permissions=verifiedStaffPickupPermissions();
+ return box("店員訂餐操作權限",permissions?
+  '<p class="small">只影響一般員工角色，負責人、管理者及平台管理員維持管理權限。已加入企業的員工不需要重複建立帳號。</p>'+
+  '<label class="checklist"><input id="pickup-staff-view" type="checkbox" '+(permissions.canView?"checked":"")+'>允許一般員工查看訂單與取餐日曆</label>'+
+  '<label class="checklist"><input id="pickup-staff-update" type="checkbox" '+(permissions.canUpdate?"checked":"")+'>允許一般員工修改訂單狀態</label>'+
+  btn("儲存訂餐員工權限","pickup-staff-permissions-save","primary"):
+  '<p class="alert" role="alert">暫時無法確認本門市的訂餐員工權限，請重新讀取後再修改。</p>'+
+  btn("重新讀取取餐設定","pickup-refresh","outline"));
 }
 
 function pickupGroupPanel(){
@@ -598,12 +611,33 @@ export async function handlePickupAction(ev,b,a,id){
    });return true;
  }
  if(a==="pickup-staff-permissions-save"){
-   const canView=!!routeState.$("pickup-staff-view")?.checked;
-   const canUpdate=!!routeState.$("pickup-staff-update")?.checked;
-   if(!canView&&canUpdate){window.alert("若關閉訂單檢視權限，也必須關閉修改權限");return true;}
+   const merchant=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+   const view=routeState.$("pickup-staff-view"),update=routeState.$("pickup-staff-update");
+   const canView=view?.checked,canUpdate=update?.checked;
+   const current=()=>!!merchant&&!!actor&&b?.isConnected&&routeState.view==="staff"&&routeState.slug===merchant&&
+     authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===merchant&&staffState.staff?.role===role&&
+     ["OWNER","MANAGER","PLATFORM"].includes(role)&&staffState.staffTab==="settings"&&staffState.settingsSection==="catalog";
+   const validControls=()=>view?.isConnected&&update?.isConnected&&view.type==="checkbox"&&update.type==="checkbox"&&
+     typeof canView==="boolean"&&typeof canUpdate==="boolean"&&view.checked===canView&&update.checked===canUpdate;
+   if(!current()||!validControls()||!verifiedStaffPickupPermissions()){
+     showActionFeedback("目前無法確認本門市訂餐員工權限，請重新讀取設定。","error");return true;
+   }
+   if(!canView&&canUpdate){
+     showActionFeedback("若關閉訂單檢視權限，也必須關閉修改權限。","error");return true;
+   }
    await act(async()=>{
-     await rpc("so_pickup_set_staff_permissions",{p_slug:routeState.slug,p_can_view:canView,p_can_update:canUpdate});
-     return "一般員工的訂餐權限已更新";
+     if(!current()||!validControls()||!verifiedStaffPickupPermissions())
+       throw Error("門市、帳號或權限畫面已變更，未送出修改。");
+     const uncertain=()=>Error("無法確認原門市的員工訂餐權限已更新，請重新讀取核對，不要直接重送。");
+     view.disabled=true;update.disabled=true;
+     try{
+       let receipt;
+       try{receipt=await rpc("so_pickup_set_staff_permissions",{p_slug:merchant,p_can_view:canView,p_can_update:canUpdate});}
+       catch{throw uncertain();}
+       if(!current()||!validControls()||receipt?.staff_can_view!==canView||receipt?.staff_can_update!==canUpdate)
+         throw uncertain();
+       return "一般員工的訂餐權限已更新";
+     }finally{view.disabled=false;update.disabled=false;}
    });return true;
  }
  if(a==="pickup-save"){
