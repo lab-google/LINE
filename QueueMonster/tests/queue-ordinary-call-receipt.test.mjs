@@ -8,11 +8,11 @@ async function execute(action,result,move){
  const route={view:"staff",slug:"qa-a",day:"2026-12-16"}, staff={staffTab:"queue",staff:{}},
  auth={session:{user:{id:"owner"}}},shared={lastStaffChange:null},requests=[],notices=[];
  let success="",error="";
- const run=new Function("routeState","staffState","authState","sharedUiState","act","rpc","notifyLineCalled","jsStatus","customerNoticeSuffix",code+"\nreturn handleStaffQueueActions;")(
+ const run=new Function("routeState","staffState","authState","sharedUiState","act","rpc","notifyLineCalled","staffUndoOperatorScope","jsStatus","customerNoticeSuffix",code+"\nreturn handleStaffQueueActions;")(
   route,staff,auth,shared,async job=>{try{success=await job()}catch(e){error=e.message}},
   async(_,args)=>{requests.push(args);if(move==="receipt"){route.slug="qa-b";shared.lastStaffChange={slug:"qa-b",id:"new"};}return result},
   async(...args)=>{notices.push(args);if(move==="notice"){route.slug="qa-b";shared.lastStaffChange={slug:"qa-b",id:"new"};}return "測試"},
-  x=>x,()=>"",
+  ()=>"fixture-operator",x=>x,()=>"",
  );
  await run(null,null,action,"own");return {success,error,requests,notices,undo:shared.lastStaffChange};
 }

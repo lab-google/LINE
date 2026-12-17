@@ -37,7 +37,7 @@ test("M08 selected call only acknowledges the chosen ticket and never creates a 
  const routeState={view:"staff",slug:"QA-A",day:"2026-12-15"}, staffState={staffTab:"queue",staff:{role:"OWNER"}},
   authState={session:{user:{id:"QA-owner"}}},sharedUiState={lastStaffChange:null};
  const requests=[],notices=[];let flash="",error="";
- const fn=new Function("routeState","staffState","authState","sharedUiState","window","act","rpc","notifyLineCalled",
+ const fn=new Function("routeState","staffState","authState","sharedUiState","window","act","rpc","notifyLineCalled","staffUndoOperatorScope",
   source.split("\n").filter(l=>!l.startsWith("import ")).join("\n").replaceAll("export ","")+
   "\nreturn handleStaffQueueActions;")(
  routeState,staffState,authState,sharedUiState,{prompt:()=>"合成測試"},async work=>{try{flash=await work();}catch(e){error=e.message;}},
@@ -45,7 +45,7 @@ test("M08 selected call only acknowledges the chosen ticket and never creates a 
   {success:true,ticket_id:"other",number:"Q-020"}:kind==="empty"?{}:kind==="no-event"?{success:true,ticket_id:"own",number:"Q-019"}:
   {success:true,ticket_id:"own",number:"Q-019",line_call_event_id:"event-fixture"};},async(...args)=>{notices.push(args);
   if(kind==="notify-switch"){routeState.slug="QA-B";sharedUiState.lastStaffChange={id:"previous-b",slug:"QA-B"};}
-  return "合成通知已截收";});
+  return "合成通知已截收";},()=>"fixture-operator");
  await fn(null,null,"call-selected","own");return {requests,notices,flash,error,undo:sharedUiState.lastStaffChange};
 };
  for(const type of ["wrong","empty","no-event"]){

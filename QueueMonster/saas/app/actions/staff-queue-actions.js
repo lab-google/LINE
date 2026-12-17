@@ -10,7 +10,7 @@ import {jsStatus,showActionFeedback} from "./../shared-ui.js";
 import {render} from "./../staff-layout.js";
 import {act,rpc} from "./../data-loading.js";
 import {customerNoticeSuffix,notifyLineCalled,sendLineNotice} from "./../line-session.js";
-import {canUndoStaffChange} from "../staff/undo-status.js";
+import {canUndoStaffChange,staffUndoOperatorScope} from "../staff/undo-status.js";
 
 // One RPC selector for every staff ticket correction, including undo.
 // Session-specific tickets use their session's collision rules; ordinary tickets keep legacy semantics.
@@ -62,6 +62,7 @@ if(a==="undo-staff"){
  }
 
  if(a==="call-selected"){
+  const operatorScope=staffUndoOperatorScope();
   if(!id||!staffState.staff||!["OWNER","MANAGER","PLATFORM"].includes(staffState.staff.role))return true;
   const merchant=routeState.slug,day=routeState.day,actor=authState.session?.user?.id,role=staffState.staff.role,tab=staffState.staffTab;
   const sameQueue=()=>routeState.view==="staff"&&routeState.slug===merchant&&routeState.day===day&&
@@ -83,7 +84,7 @@ if(a==="undo-staff"){
      throw Error("未能確認指定叫號結果。請回原門市重新整理並核對號碼，不要再次叫號。");
     }
     if(!sameQueue())throw Error("畫面已切換。原門市已收到這次叫號回執，請回原門市核對，不要重送。");
-    sharedUiState.lastStaffChange={kind:"ticket",id:result.ticket_id,label:result.number,before:"WAITING",after:"CALLED",slug:merchant,day};
+    sharedUiState.lastStaffChange={kind:"ticket",id:result.ticket_id,label:result.number,before:"WAITING",after:"CALLED",slug:merchant,day,operatorScope};
     const notice=await notifyLineCalled(result.number,result.ticket_id,result.line_call_event_id);
     if(!sameQueue())throw Error("畫面已切換。原門市已收到這次叫號回執，請回原門市核對，不要重送。");
     return "已指定叫號 "+result.number+"；"+notice;
@@ -92,7 +93,7 @@ if(a==="undo-staff"){
  if(["call","recall","start","complete","pass","return","cancel","checkin","no-show","cancel-book-staff"].includes(a)){
  if(["cancel","no-show","cancel-book-staff"].includes(a)&&!confirm("確定執行此操作？"))return true;
  const x=a==="no-show"?"no_show":a==="cancel-book-staff"?"cancel_booking":a;
- const calling=x==="call"||x==="recall";
+ const calling=x==="call"||x==="recall",operatorScope=staffUndoOperatorScope();
  const merchant=routeState.slug,day=routeState.day,actor=authState.session?.user?.id,tab=staffState.staffTab;
  const sameQueue=()=>routeState.view==="staff"&&routeState.slug===merchant&&routeState.day===day&&
    authState.session?.user?.id===actor&&staffState.staffTab===tab;
@@ -111,7 +112,7 @@ if(a==="undo-staff"){
        (x==="recall"&&result.ticket_id!==id)||typeof result.number!=="string"||!result.number.trim()||
        typeof result.line_call_event_id!=="string"||!result.line_call_event_id.trim())
       throw Error("未能確認叫號結果，請重新整理並核對號碼，不要重送。");
-    if(x==="call")sharedUiState.lastStaffChange={kind:"ticket",id:result.ticket_id,label:result.number,before:"WAITING",after:"CALLED",slug:merchant,day};
+    if(x==="call")sharedUiState.lastStaffChange={kind:"ticket",id:result.ticket_id,label:result.number,before:"WAITING",after:"CALLED",slug:merchant,day,operatorScope};
     const notice=await notifyLineCalled(result.number,result.ticket_id,result.line_call_event_id);
     if(!sameQueue())throw Error("畫面已切換，請回原門市核對叫號結果，不要重送。");
     return (x==="call"?"已叫號 ":"已重新呼叫 ")+result.number+"；"+notice;

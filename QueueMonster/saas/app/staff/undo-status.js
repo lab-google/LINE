@@ -20,12 +20,18 @@ export function staffUnitCallScope(sessionId){
  return JSON.stringify([slug,authState.session.user.id,staff.role,sessionId]);
 }
 
+export function staffUndoOperatorScope(){
+ const slug=routeState.slug,tab=staffState.staffTab,staff=staffState.staff;
+ if(routeState.view!=="staff"||!authReady()||!slug||staff?.tenant?.slug!==slug||
+    !staff.role||!["queue","bookings"].includes(tab))return "";
+ return JSON.stringify([slug,routeState.day,tab,authState.session.user.id,staff.role]);
+}
+
 export function canUndoStaffChange(){
  const previous=sharedUiState.lastStaffChange;
  if(!previous||previous.slug!==routeState.slug)return false;
- // Existing ordinary actions keep their original behavior. A session call
- // is only reversible from the same authenticated operator's queue.
- return !previous.unitCallScope||previous.unitCallScope===staffUnitCallScope(previous.sessionId);
+ if(previous.unitCallScope)return previous.unitCallScope===staffUnitCallScope(previous.sessionId);
+ return !!previous.operatorScope&&previous.operatorScope===staffUndoOperatorScope();
 }
 
 export function rememberStaffUnitCall(scope,sessionId,receipt){

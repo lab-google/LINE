@@ -1,3 +1,4 @@
+import {staffUndoOperatorScope} from "./staff/undo-status.js";
 import {serviceRuleResourceOptions} from "./staff/menu.js";
 import {trackHistoryFilterInput} from "./history-booking-filters.js";
 import {authState} from "./state/authState.js";
@@ -147,6 +148,7 @@ document.addEventListener("change",async ev=>{
  }
  if(el.dataset.statusKind){
   if(feedbackState.busy)return;
+  const operatorScope=staffUndoOperatorScope();
   const kind=el.dataset.statusKind, id=el.dataset.id, previous=el.dataset.previous, desired=el.value;
   if(!id||!previous||desired===previous)return;
   if(desired==="CANCELLED"&&!confirm("確定取消嗎？系統會通知顧客。")){render();return;}
@@ -163,7 +165,7 @@ document.addEventListener("change",async ev=>{
    const result=await rpc(procedure,args);
    const label=kind==="ticket"?(staffState.staff?.tickets||[]).find(x=>x.id===id)?.number:
     (staffState.staff?.reservations||[]).find(x=>x.id===id)?.name;
-   if(result.changed)sharedUiState.lastStaffChange={kind,id,label:label||(kind==="ticket"?"號碼牌":"預約"),before:previous,after:desired,slug:routeState.slug,day:routeState.day};
+   if(result.changed&&operatorScope&&operatorScope===staffUndoOperatorScope())sharedUiState.lastStaffChange={kind,id,label:label||(kind==="ticket"?"號碼牌":"預約"),before:previous,after:desired,slug:routeState.slug,day:routeState.day,operatorScope};
    let msg=(kind==="ticket"?"號碼牌 ":"預約 ")+(label||"")+"：已改為「"+jsStatus(desired)+"」";
    if(kind==="reservation"&&desired==="CHECKED_IN")msg+="，已完成預約報到（不會自動取號）";
    if(kind==="ticket"&&desired==="CALLED"&&result.changed)
