@@ -23,8 +23,9 @@ if(a==="take"){await act(async()=>{
   const shop=routeState.slug,actor=authState.session?.user?.id;
   const current=()=>shop&&actor&&b.isConnected&&routeState.slug===shop&&routeState.view==="customer"&&
     routeState.customerTab==="queue"&&authState.session?.user?.id===actor&&lineState.lineLinkStatus==="linked";
-  if(customerState.customer?.queue_session?.code==="REST")throw Error("門市目前休場，暫停新取號");
   if(lineState.lineLinkStatus!=="linked")throw Error("請先完成 LINE 授權");
+  if(customerState.customer?.tenant?.slug!==shop)throw Error("目前門市資料尚未載入，請重新整理後再取號。");
+  if(customerState.customer?.queue_session?.code==="REST")throw Error("門市目前休場，暫停新取號");
   const party=Number(val("customer-queue-party"));
   if(!Number.isInteger(party)||party<1||party>20)throw Error("請輸入 1～20 人的有效候位人數。");
   if(!current())throw Error("門市或登入已變更，請重新確認取號資料。");
