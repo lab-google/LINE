@@ -204,9 +204,10 @@ if(a==="save-customer-homepage"){
    const kind=b.dataset.kind;
    if(!["booking","queue"].includes(kind))return true;
    const label=kind==="booking"?"預約":"叫號";
-   const merchant=routeState.slug,actor=authState.session?.user?.id,view=routeState.view;
-   const current=()=>merchant&&actor&&routeState.slug===merchant&&routeState.view===view&&view==="staff"&&
-     authState.session?.user?.id===actor&&["OWNER","MANAGER","PLATFORM"].includes(staffState.staff?.role)&&b.isConnected;
+   const merchant=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+   const current=()=>merchant&&actor&&routeState.slug===merchant&&routeState.view==="staff"&&
+     authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===merchant&&
+     staffState.staff?.role===role&&["OWNER","MANAGER","PLATFORM"].includes(role)&&b.isConnected;
    if(!current()||feedbackState.busy||b.disabled)return true;
    // Bind the read/confirmation to the exact store and account that opened it.
    b.disabled=true;
@@ -220,20 +221,24 @@ if(a==="save-customer-homepage"){
      if(b.isConnected)b.disabled=false;
    }
    if(!current()||feedbackState.busy)return true;
-   const count=preview?.still_open;
-   if(preview?.kind!==kind||!Number.isSafeInteger(count)||count<0){
-     showActionFeedback("無法取得可信的未結案筆數，已取消重置。","error");return true;
+   const count=preview?.still_open,round=preview?.next_round,prefix=preview?.prefix;
+   if(preview?.kind!==kind||!Number.isSafeInteger(count)||count<0||
+      !Number.isSafeInteger(round)||round<1||typeof prefix!=="string"){
+     showActionFeedback("無法確認未結案筆數或下個編號批次，已取消重置。","error");return true;
    }
    const warning=count>0
      ?"目前還有 "+count+" 筆未結案"+label+"。重置後新舊批次可能出現相同顯示號碼，請以批次及紀錄識別，避免錯誤操作。"
      :"目前沒有未結案"+label+"。";
-   if(!confirm("確定重置門市「"+merchant+"」的"+label+"編號嗎？\n\n"+warning+"\n\n下一筆新"+(kind==="booking"?"預約":"取號")+"會從 1 開始；歷史資料與原編號都會保留。")||!current()||feedbackState.busy)return true;
+   if(!confirm("確定重置門市「"+merchant+"」的"+label+"編號嗎？\n\n"+warning+"\n\n下一筆新"+(kind==="booking"?"預約":"取號")+"預計從 "+prefix+"1 開始（批次 "+round+"）；歷史資料與原編號都會保留。")||!current()||feedbackState.busy)return true;
    await act(async()=>{
-     const result=await rpc(kind==="booking"?"so_reset_booking_number":"so_reset_queue_number",{p_slug:merchant});
+     if(!current())throw Error("門市或登入已切換，未送出編號重置。");
+     const uncertain=()=>Error("無法確認原門市的編號是否依確認內容重置，請先回原門市重新讀取，不要直接重送。");
+     let result;
+     try{result=await rpc(kind==="booking"?"so_reset_booking_number":"so_reset_queue_number",{p_slug:merchant});}
+     catch{throw uncertain();}
      const currentOpen=result?.still_open;
-     if(result?.next_number!==1||!Number.isSafeInteger(result?.round)||result.round<1||
-        typeof result.prefix!=="string"||!Number.isSafeInteger(currentOpen)||currentOpen<0)
-       throw Error("無法確認是否已重置，請先讀取目前編號再決定是否重試。");
+     if(!current()||result?.next_number!==1||result?.round!==round||result?.prefix!==prefix||
+        !Number.isSafeInteger(currentOpen)||currentOpen<0)throw uncertain();
      const changedCount=Number.isSafeInteger(currentOpen)&&currentOpen!==count
        ?"（重置時尚有 "+currentOpen+" 筆未結案；資料可能在確認期間變動）":"";
      return label+"編號已重置，新資料將從 "+(result.prefix||"")+"1 開始；既有資料未更動。"+changedCount;
