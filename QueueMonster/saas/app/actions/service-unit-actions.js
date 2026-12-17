@@ -70,14 +70,21 @@ if(a==="save-unit-mode"){
    const selected=(serviceUnitsState.unitConfig?.sessions||[]).find(x=>x.id===id);
    const shop=routeState.slug,actor=authState.session?.user?.id;
    const current=()=>shop&&actor&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor;
-   if(!selected||!current())return true;
+   const signature=s=>s&&JSON.stringify([s.id,s.unit_id,s.date,s.name,s.start,s.end,s.capacity,s.active]);
+   const confirmed=signature(selected),originalDraft=serviceUnitsState.unitEditingSession,originalForm=serviceUnitsState.showSessionForm;
+   if(!selected||!current()||!b.isConnected)return true;
    if(!confirm("確定刪除「"+selected.name+"」（"+selected.start+"－"+selected.end+"）嗎？\n\n如有有效預約或候位號碼，系統會禁止刪除；過往紀錄會保留。"))return true;
    await act(async()=>{
      if(!current()||!b.isConnected)throw Error("門市或登入已切換；請回原門市確認場次。");
-     const receipt=await rpc("so_unit_manage",{p_slug:shop,p_action:"session_delete",p_data:{id}});
+     const latest=(serviceUnitsState.unitConfig?.sessions||[]).find(x=>x.id===id);
+     if(signature(latest)!==confirmed)throw Error("場次資料已變更，未送出刪除；請重新確認。");
+     const uncertain=()=>Error("無法確認場次是否已刪除，請先回原門市重新查詢，不要直接重送。");
+     let receipt;
+     try{receipt=await rpc("so_unit_manage",{p_slug:shop,p_action:"session_delete",p_data:{id}});}
+     catch{throw uncertain();}
      if(!current())throw Error("門市或登入已切換；請回原門市確認場次。");
-     if(receipt?.ok!==true||receipt?.id!==id)throw Error("無法確認場次是否已刪除，請重新查詢後再決定是否重試。");
-     if(serviceUnitsState.unitEditingSession===id){
+     if(receipt?.ok!==true||receipt?.id!==id)throw uncertain();
+     if(b.isConnected&&originalDraft===id&&serviceUnitsState.unitEditingSession===originalDraft&&serviceUnitsState.showSessionForm===originalForm){
        serviceUnitsState.unitEditingSession="";serviceUnitsState.unitAdminUnit="";serviceUnitsState.showSessionForm=false;
      }
      return "場次已刪除，歷史紀錄仍保留";
