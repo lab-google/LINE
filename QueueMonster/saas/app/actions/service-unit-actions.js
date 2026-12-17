@@ -62,7 +62,12 @@ if(a==="save-unit-mode"){
    });return true;
  }
  if(a==="unit-session-save"){
-   const editing=(serviceUnitsState.unitConfig?.sessions||[]).find(s=>s.id===serviceUnitsState.unitEditingSession);
+   const shop=routeState.slug,actor=authState.session?.user?.id,editId=serviceUnitsState.unitEditingSession||null;
+   const current=()=>shop&&actor&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor&&
+     b.isConnected&&serviceUnitsState.showSessionForm&&(serviceUnitsState.unitEditingSession||null)===editId;
+   const scopeChanged="門市、登入或編輯的場次已切換；請回原門市確認場次。";
+   if(!current())return true;
+   const editing=(serviceUnitsState.unitConfig?.sessions||[]).find(s=>s.id===editId);
    const date=val("unit-session-date");
    const parsedDate=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+"T00:00:00Z"):null;
    const validDate=parsedDate&&!Number.isNaN(parsedDate.valueOf())&&parsedDate.toISOString().slice(0,10)===date;
@@ -91,10 +96,14 @@ if(a==="save-unit-mode"){
        !confirm("此場次已有預約或取號紀錄。修改後會保留原場次、預約和號碼牌，並同步相關資料。\n\n若更動日期、時間或服務窗口，請主動通知受影響顧客。確定儲存修改？"))return true;
    }
    await act(async()=>{
-    await rpc("so_unit_manage",{p_slug:routeState.slug,p_action:"session",p_data:{
-      id:serviceUnitsState.unitEditingSession||null,unit_id:unitId,date,
+    if(!current())throw Error(scopeChanged);
+    const receipt=await rpc("so_unit_manage",{p_slug:shop,p_action:"session",p_data:{
+      id:editId,unit_id:unitId,date,
       name,start,end,capacity:newCapacity,active:newActive
     }});
+    if(!current())throw Error(scopeChanged);
+    if(receipt?.ok!==true||typeof receipt.id!=="string"||!unitBookingReceiptId.test(receipt.id)||(editId&&receipt.id!==editId))
+      throw Error("無法確認場次是否已儲存，請先重新查詢，不要直接重送。");
     serviceUnitsState.unitAdminDate=date;
     serviceUnitsState.unitEditingSession="";serviceUnitsState.unitAdminUnit="";serviceUnitsState.showSessionForm=false;
     return "場次設定已儲存";
