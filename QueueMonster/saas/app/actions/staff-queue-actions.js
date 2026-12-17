@@ -25,24 +25,39 @@ export async function handleStaffQueueActions(ev,b,a,id){
 if(a==="undo-staff"){
   const previous=sharedUiState.lastStaffChange;
   if(!canUndoStaffChange()){feedbackState.err="沒有可還原的操作";showActionFeedback(feedbackState.err,"error");render();return true;}
+  const merchant=routeState.slug,day=routeState.day,tab=staffState.staffTab,actor=authState.session?.user?.id,role=staffState.staff?.role;
+  const sameView=()=>routeState.view==="staff"&&routeState.slug===merchant&&routeState.day===day&&staffState.staffTab===tab&&
+    staffState.staff?.tenant?.slug===merchant&&staffState.staff?.role===role&&authState.session?.user?.id===actor;
+  const sameUndo=()=>sameView()&&sharedUiState.lastStaffChange===previous&&canUndoStaffChange();
+  if(!merchant||!actor||!role||!sameUndo())return true;
   await act(async()=>{
+    const unsure=()=>Error("無法確認還原結果，請回原門市重新整理並核對狀態，不要直接重送。");
+    if(!sameUndo()||!b.isConnected)throw Error("畫面已切換，未送出還原。");
     const proc=previous.kind==="reservation"?"so_staff_set_reservation_status":
       previous.unitCallScope?"so_unit_set_ticket_status":ticketStatusRpc(previous.id);
     const args=previous.kind==="reservation"?
-      {p_slug:routeState.slug,p_reservation_id:previous.id,p_status:previous.before,p_expected_status:previous.after}:
-      {p_slug:routeState.slug,p_ticket_id:previous.id,p_status:previous.before,p_expected_status:previous.after};
-    const result=await rpc(proc,args);
-    if(previous.unitCallScope&&result?.changed!==true)throw Error("未確認號碼還原，請重新整理後核對目前狀態");
-    if(result.changed)sharedUiState.lastStaffChange=null;
-    if(result.changed&&previous.kind==="reservation"&&previous.after==="CANCELLED"&&previous.before==="CONFIRMED"){
-      const notice=await sendLineNotice("notify-reservation-restored",{reservationId:previous.id});
-      return "已還原 "+previous.label+" 為「"+jsStatus(previous.before)+"」；"+notice;
+      {p_slug:merchant,p_reservation_id:previous.id,p_status:previous.before,p_expected_status:previous.after}:
+      {p_slug:merchant,p_ticket_id:previous.id,p_status:previous.before,p_expected_status:previous.after};
+    let result;
+    try{result=await rpc(proc,args);}catch{
+      if(sameUndo())sharedUiState.lastStaffChange=null;
+      throw unsure();
     }
-    if(result.changed&&previous.kind==="ticket"&&previous.after==="CANCELLED"&&["WAITING","HOLD"].includes(previous.before)){
-      const notice=await sendLineNotice("notify-ticket-restored",{ticketId:previous.id,eventId:result.line_restore_event_id});
-      return "已還原 "+previous.label+" 為「"+jsStatus(previous.before)+"」；"+notice;
-    }
-    return "已還原 "+previous.label+" 為「"+jsStatus(previous.before)+"」；不會重新發送 LINE 通知";
+    if(!sameUndo())throw unsure();
+    const identifier=previous.kind==="reservation"?result?.reservation_id:result?.ticket_id;
+    const needsRestoreEvent=previous.kind==="ticket"&&previous.after==="CANCELLED"&&["WAITING","HOLD"].includes(previous.before);
+    sharedUiState.lastStaffChange=null;
+    // Legacy unit receipts omit previous_status/status. They do return the changed ticket ID.
+    if(result?.changed!==true||identifier!==previous.id||
+       (proc!=="so_unit_set_ticket_status"&&(result.status!==previous.before||result.previous_status!==previous.after))||
+       (needsRestoreEvent&&(typeof result.line_restore_event_id!=="string"||!result.line_restore_event_id.trim())))throw unsure();
+    let notice="不會重新發送 LINE 通知";
+    if(previous.kind==="reservation"&&previous.after==="CANCELLED"&&previous.before==="CONFIRMED")
+      notice=await sendLineNotice("notify-reservation-restored",{reservationId:previous.id});
+    if(needsRestoreEvent)
+      notice=await sendLineNotice("notify-ticket-restored",{ticketId:previous.id,eventId:result.line_restore_event_id});
+    if(!sameView())throw unsure();
+    return "已還原 "+previous.label+" 為「"+jsStatus(previous.before)+"」；"+notice;
   });return true;
  }
 
