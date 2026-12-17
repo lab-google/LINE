@@ -18,9 +18,14 @@ export async function handleQueueLineActions(ev,b,a,id){
   return true;
  }
  if(a==="queue-line-reply"){
-  if(!id)return true;
+  const scope=id&&queueHoldScope(id);
+  const current=()=>Boolean(scope&&queueHoldScope(id)===scope&&!queueProgressUnavailable());
+  if(!current())return true;
   await act(async()=>{
+   const changed=()=>Error("候位畫面已切換或進度無法確認，請回原號碼取得 LINE 確認。");
+   if(!current())throw changed();
    const handoff=await lineReplyHandoff("ticket",id);
+   if(!current())throw changed();
    location.assign(handoff.oaMessageUrl);
    return "正在開啟 LINE 聊天室；請按傳送取得取號確認卡";
   });return true;
