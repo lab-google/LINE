@@ -111,9 +111,26 @@ if(a==="noop-queue-session"){return true;}
     });return true;
   }
   if(a==="save-booking-confirmation"){
+   const shop=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role;
+   const input=routeState.$("policy-confirm-required"),required=input?.checked;
+   const current=()=>shop&&actor&&b?.isConnected&&input?.isConnected&&
+     routeState.$("policy-confirm-required")===input&&input.type==="checkbox"&&
+     routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor&&
+     staffState.staffTab==="settings"&&staffState.settingsSection==="catalog"&&
+     staffState.staff?.tenant?.slug===shop&&staffState.staff?.role===role&&
+     ["OWNER","MANAGER","PLATFORM"].includes(role)&&
+     typeof staffState.staff?.bookingPolicy?.require_confirmation==="boolean"&&typeof required==="boolean"&&input.checked===required;
    await act(async()=>{
-     await rpc("so_set_booking_confirmation",{p_slug:routeState.slug,p_required:!!routeState.$("policy-confirm-required")?.checked});
-     return "二次確認設定已儲存";
+     if(!current())throw Error("無法確認目前門市或設定，未送出二次確認變更。");
+     const unconfirmed=()=>Error("無法確認原門市的二次確認設定是否已儲存，請重新讀取核對，不要直接重送。");
+     input.disabled=true;
+     try{
+       let receipt;
+       try{receipt=await rpc("so_set_booking_confirmation",{p_slug:shop,p_required:required});}
+       catch{throw unconfirmed();}
+       if(!current()||receipt?.required!==required)throw unconfirmed();
+       return "二次確認設定已儲存";
+     }finally{input.disabled=false;}
    });return true;
   }
   if(a==="save-booking-policy"){

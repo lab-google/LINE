@@ -45,6 +45,16 @@ function serviceLink(kind,label,enabled){
  '</div>';
 }
 
+function renderBookingConfirmationSettings(policy){
+  if(typeof policy?.require_confirmation!=="boolean")return box("預約送出前二次確認",
+    '<p class="alert" role="alert">暫時無法確認本門市的二次確認設定，請重新讀取後再修改。</p>'+
+    btn("重新讀取服務狀態","reload-service-modes","outline"));
+  return box("預約送出前二次確認",
+    '<p class="small">開啟時，顧客會先看到預約內容，再決定是否真正送出。</p>'+
+    '<label class="checklist"><input id="policy-confirm-required" type="checkbox" '+(policy.require_confirmation?"checked":"")+'>送出前顯示確認卡</label>'+
+    '<div style="margin-top:14px">'+btn("儲存二次確認設定","save-booking-confirmation","primary")+'</div>');
+}
+
 export function renderStaffSettings({t,isManager,html,customersOnly=false}){
   const policy=staffState.staff.bookingPolicy||{};
   const serviceModules=t.modules||{};
@@ -80,10 +90,7 @@ export function renderStaffSettings({t,isManager,html,customersOnly=false}){
      '</div><div><label for="hold-return-mode">恢復後順位</label><select id="hold-return-mode" class="field">'+
      [["END","返回隊尾"],["ORIGINAL","返回原順位"]].map(([v,name])=>'<option value="'+v+'" '+((staffState.staff.queue_hold_policy?.return_mode||"END")===v?"selected":"")+'>'+name+'</option>').join("")+
      '</select></div></div><div class="staff-actionbar">'+btn("儲存候位保留規則","save-hold-policy","primary")+'</div>'):"")],
-["catalog",(isManager?box("預約送出前二次確認",
-    '<p class="small">預設開啟。顧客會先看到預約內容，再決定是否真正送出。</p>'+
-    '<label class="checklist"><input id="policy-confirm-required" type="checkbox" '+(policy.require_confirmation!==false?"checked":"")+'>送出前顯示確認卡</label>'+
-    '<div style="margin-top:14px">'+btn("儲存二次確認設定","save-booking-confirmation","primary")+'</div>'):"")],
+["catalog",(isManager?renderBookingConfirmationSettings(policy):"")],
 ["customers",(customersOnly&&isManager?box("顧客簿、未到店紀錄與黑名單",
     '<p class="small">本店將已驗證的同一 LINE 身分之預約與訂餐資料合併計算；未驗證的同名或電話不會自動合併。黑名單可只記錄警示，也可選擇禁止新的預約。</p>'+
     renderStaffCustomerBook()):"")],
