@@ -11,14 +11,24 @@ test("preserve and label inactive, missing and existing default assignments with
  assert.doesNotMatch(f(null),/value="(stopped|default)"/);
 });
 test("only an explicit valid selection can send the service rule save",async()=>{
- const writes=[];let selectedOptions=[{disabled:true,value:"stopped"}];
- const fields={"rule-service":{value:"B"},"rule-duration":{value:"30"},"rule-buffer":{value:"0"},"rule-show-duration":{checked:true}};
- const routeState={slug:"qa",$:id=>id==="rule-resource"?{selectedOptions}:fields[id]};
- const act=async f=>f();const rpc=async (...v)=>writes.push(v);
- const f=new Function("routeState","staffState","act","rpc","val",source+"\nreturn handleMerchantSettings")(routeState,{staff:{resourceContext:{resources:[{id:"stopped",active:false}]}}},act,rpc,id=>fields[id]?.value||"");
- await assert.rejects(f(null,null,"service-rule-save"),/已停用/);
- selectedOptions=[];await assert.rejects(f(null,null,"service-rule-save"),/無法確認/);
- assert.equal(writes.length,0);
- selectedOptions=[{disabled:false,value:""}];await f(null,null,"service-rule-save");
- assert.equal(writes[0][1].p_resource_id,null);
+ const calls=[],alerts=[];
+ const resource={value:"stopped",selectedOptions:[{disabled:true,value:"stopped"}]};
+ const fields={"rule-service":{value:"B"},"rule-duration":{value:"30"},"rule-buffer":{value:"0"},"rule-resource":resource,"rule-show-duration":{checked:true}};
+ const routeState={view:"staff",slug:"qa",$:id=>fields[id]};
+ const staffState={staffTab:"menu",staff:{role:"OWNER",tenant:{slug:"qa"},resourceContext:{resources:[{id:"stopped",active:false}]}}};
+ const authState={session:{user:{id:"test-actor"}}};
+ const receipt={item_id:"B",duration_minutes:30,buffer_minutes:0,resource_id:null};
+ const act=async f=>f(),rpc=async (name,body)=>{
+  calls.push([name,body]);
+  return name==="so_service_rule_save"?receipt:{service_rules:[{...receipt,show_duration_to_customer:true}]};
+ };
+ const f=new Function("routeState","staffState","authState","act","rpc","showActionFeedback",source+"\nreturn handleMerchantSettings")(routeState,staffState,authState,act,rpc,msg=>alerts.push(msg));
+ const run=()=>f(null,{isConnected:true},"service-rule-save");
+ await run(); assert.match(alerts.at(-1),/已停用/);
+ resource.selectedOptions=[];await run();assert.match(alerts.at(-1),/無法確認/);
+ assert.equal(calls.length,0);
+ resource.value="";resource.selectedOptions=[{disabled:false,value:""}];await run();
+ assert.equal(calls.length,2);
+ assert.equal(calls[0][1].p_resource_id,null);
+ assert.deepEqual(calls[1],["so_staff_resource_context",{p_slug:"qa"}]);
 });

@@ -306,16 +306,42 @@ if(a==="save-customer-homepage"){
    });return true;
  }
  if(a==="service-rule-save"){
+   const merchant=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role,tab=staffState.staffTab;
+   const ids=["rule-service","rule-duration","rule-buffer","rule-resource","rule-show-duration"];
+   const fields=ids.map(id=>routeState.$(id)),[service,durationField,bufferField,resourceField,visibility]=fields;
+   const current=()=>merchant&&actor&&b?.isConnected&&routeState.view==="staff"&&routeState.slug===merchant&&
+     authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===merchant&&staffState.staff?.role===role&&
+     staffState.staffTab===tab&&["OWNER","MANAGER","PLATFORM"].includes(role)&&fields.every((field,i)=>field&&routeState.$(ids[i])===field);
+   if(!current()){showActionFeedback("請重新讀取本門市的服務規則。","error");return true;}
+   const item=service.value,duration=Number(durationField.value),buffer=Number(bufferField.value);
+   const showDuration=visibility.checked,option=resourceField.selectedOptions?.[0],resource=option?.value;
+   const resourceValid=()=>option&&!option.disabled&&(!resource||
+     (staffState.staff?.resourceContext?.resources||[]).some(x=>x.id===resource&&x.active));
+   if(!resourceValid()){
+     showActionFeedback("目前資源已停用或無法確認；請選擇有效資源，或明確改成不指定。","error");return true;
+   }
+   if(!item||!/^\d+$/.test(durationField.value)||!/^\d+$/.test(bufferField.value)||duration<5||duration>480||buffer<0||buffer>120){
+     showActionFeedback("服務時間應為 5～480 分鐘，緩衝 0～120 分鐘；無緩衝請明確填 0。","error");return true;
+   }
+   const draft=fields.map(field=>field.value);
+   const matches=row=>row?.item_id===item&&row.duration_minutes===duration&&row.buffer_minutes===buffer&&row.resource_id===(resource||null);
    await act(async()=>{
-     const item=val("rule-service"),duration=Number(val("rule-duration")),buffer=Number(val("rule-buffer"));
-     const option=routeState.$("rule-resource")?.selectedOptions?.[0],resource=option?.value;
-     if(!option||option.disabled||(resource&&!(staffState.staff?.resourceContext?.resources||[]).some(x=>x.id===resource&&x.active)))
-       throw Error("目前資源已停用或無法確認；請選擇有效資源，或明確改成不指定。");
-     if(!item||!Number.isInteger(duration)||duration<5||duration>480||!Number.isInteger(buffer)||buffer<0||buffer>120)
-       throw Error("服務時間應為 5～480 分鐘，緩衝 0～120 分鐘");
-     await rpc("so_service_rule_save",{p_slug:routeState.slug,p_item_id:item,p_duration:duration,p_buffer:buffer,
-       p_resource_id:resource||null,p_show_duration:!!routeState.$("rule-show-duration")?.checked});
-     return "服務時長、緩衝與指定資源已儲存；既有預約保留原本的時間快照";
+     if(!current()||fields.some((field,i)=>field.value!==draft[i])||visibility.checked!==showDuration||!resourceValid())
+       throw Error("門市或服務規則已變更，未送出修改。");
+     const previous=fields.map(field=>field.disabled);
+     fields.forEach(field=>{field.disabled=true;});
+     try{
+       const receipt=await rpc("so_service_rule_save",{p_slug:merchant,p_item_id:item,p_duration:duration,p_buffer:buffer,
+         p_resource_id:resource||null,p_show_duration:showDuration});
+       const uncertain=()=>Error("無法確認原門市的服務規則，請先重新讀取核對，不要直接重送。");
+       if(!current()||!matches(receipt))throw uncertain();
+       let saved;
+       try{saved=await rpc("so_staff_resource_context",{p_slug:merchant});}catch{throw uncertain();}
+       const exact=Array.isArray(saved?.service_rules)?saved.service_rules.filter(row=>row?.item_id===item):[];
+       if(!current()||exact.length!==1||!matches(exact[0])||exact[0].show_duration_to_customer!==showDuration)
+         throw uncertain();
+       return "服務時長、緩衝與指定資源已儲存；既有預約保留原本的時間快照";
+     }finally{fields.forEach((field,i)=>{field.disabled=previous[i];});}
    });return true;
  }
  if(a==="save-menu-modes"){
