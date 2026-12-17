@@ -32,3 +32,18 @@ test("only an explicit valid selection can send the service rule save",async()=>
  assert.equal(calls[0][1].p_resource_id,null);
  assert.deepEqual(calls[1],["so_staff_resource_context",{p_slug:"qa"}]);
 });
+test("service rule interrupted write asks for reconciliation and restores controls",async()=>{
+ const calls=[];
+ const fields={"rule-service":{value:"B"},"rule-duration":{value:"30"},"rule-buffer":{value:"0"},
+  "rule-resource":{selectedOptions:[{value:""}]},"rule-show-duration":{checked:true,disabled:true}};
+ const routeState={view:"staff",slug:"qa",$:id=>fields[id]};
+ const staffState={staffTab:"menu",staff:{role:"OWNER",tenant:{slug:"qa"}}};
+ const authState={session:{user:{id:"test-actor"}}};
+ const rpc=async name=>{calls.push(name);throw Error("Failed to fetch");};
+ const handler=new Function("routeState","staffState","authState","act","rpc",source+"\nreturn handleMerchantSettings")
+  (routeState,staffState,authState,async f=>f(),rpc);
+ await assert.rejects(handler(null,{isConnected:true},"service-rule-save"),/不要直接重送/);
+ assert.deepEqual(calls,["so_service_rule_save"]);
+ assert.equal(fields["rule-show-duration"].disabled,true);
+ assert.ok(Object.entries(fields).filter(([id])=>id!=="rule-show-duration").every(([,f])=>!f.disabled));
+});

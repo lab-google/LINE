@@ -343,9 +343,10 @@ if(a==="save-customer-homepage"){
      const previous=fields.map(field=>field.disabled);
      fields.forEach(field=>{field.disabled=true;});
      try{
-       const receipt=await rpc("so_service_rule_save",{p_slug:merchant,p_item_id:item,p_duration:duration,p_buffer:buffer,
-         p_resource_id:resource||null,p_show_duration:showDuration});
        const uncertain=()=>Error("無法確認原門市的服務規則，請先重新讀取核對，不要直接重送。");
+       let receipt;
+       try{receipt=await rpc("so_service_rule_save",{p_slug:merchant,p_item_id:item,p_duration:duration,p_buffer:buffer,
+         p_resource_id:resource||null,p_show_duration:showDuration});}catch{throw uncertain();}
        if(!current()||!matches(receipt))throw uncertain();
        let saved;
        try{saved=await rpc("so_staff_resource_context",{p_slug:merchant});}catch{throw uncertain();}
