@@ -66,6 +66,15 @@ export function historyCsvContent(items){
  return "\uFEFF"+[columns,...rows].map(row=>row.map(safeHistoryCsvCell).join(",")).join("\r\n");
 }
 
+function completeHistoricalBookingPage(result,page,size){
+ const total=result?.total,offset=(page-1)*size,items=result?.items;
+ return Number.isSafeInteger(total)&&total>=0&&result.page===page&&result.page_size===size&&
+   result.has_more===(offset+size<total)&&Array.isArray(items)&&
+   items.length===Math.max(0,Math.min(size,total-offset))&&
+   items.every(row=>typeof row?.id==="string"&&row.id.trim())&&
+   new Set(items.map(row=>row.id)).size===items.length;
+}
+
 export async function exportHistoricalBookings(){
  if(routeState.view!=="staff"||staffState.staffTab!=="bookings"||!["OWNER","MANAGER","PLATFORM"].includes(staffState.staff?.role)){
   showActionFeedback("僅企業管理者可匯出預約資料。","error");return;
@@ -87,7 +96,7 @@ export async function exportHistoricalBookings(){
   const pages=Math.ceil(total/100);
   for(let page=1;page<=pages;page++){
    const data=await rpc("so_staff_reservation_search",{...query,p_page:page,p_page_size:100});
-   if(readyHistoryBookingReceipt()!==receipt||Number(data?.total)!==total)
+   if(readyHistoryBookingReceipt()!==receipt||!completeHistoricalBookingPage(data,page,100)||data.total!==total)
     throw Error("搜尋結果在匯出期間發生變動；請重新查詢後匯出，避免資料缺漏。");
    for(const record of data.items||[]){
     if(ids.has(record.id))throw Error("預約排序在匯出期間發生變動，請重新查詢後重試。");
@@ -203,7 +212,7 @@ export async function searchHistoricalBookings(page=staffHistoryState.historical
   const query={p_slug:merchant,...(staffHistoryState.historicalBookingFilters||historyDefaultFilters)};
   const result=await rpc("so_staff_reservation_search",{...query,p_page:page,p_page_size:25});
   if(request!==staffHistoryState.historicalBookingToken||scope!==historyBookingScope())return;
-  if(!Array.isArray(result?.items))throw Error("沒有收到完整的預約搜尋結果，請重新查詢。");
+  if(!completeHistoricalBookingPage(result,page,25))throw Error("預約搜尋分頁和筆數不符，請重新查詢。");
   staffHistoryState.historicalBookingPage=page;
   staffHistoryState.historicalBookingReceipt={scope,query,result};
  }catch(e){

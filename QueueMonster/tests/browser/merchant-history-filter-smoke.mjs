@@ -42,6 +42,7 @@ try{
    lineState.supa={rpc:async(name,p={})=>{
     if(name!=='so_staff_reservation_search')throw Error('unexpected fixture RPC '+name);
     qa.calls.push({...p});
+    if(p.p_search==='缺頁 測試')return {data:{...reply(p,26,'BAD-').data,items:[]}};
     if(p.p_search==='乙 測試'&&p.p_page_size===25)return new Promise(resolve=>qa.pending.push({p,resolve,done:false}));
     return p.p_search==='丙 測試'?reply(p,1,'NEW-C-'):p.p_search==='乙 測試'?reply(p,1,'NEW-B-'):reply(p,26,'OLD-A-');
    }};
@@ -94,6 +95,11 @@ try{
   await search.click();await main.getByText(/NEW-C-1/).waitFor();
   const corrected=await save('reconciled C');
   assert.match(corrected,/NEW-C-1/);assert.doesNotMatch(corrected,/OLD-A-|NEW-B-/);
+  await field.fill('缺頁 測試');await search.click();
+  await main.getByRole('alert').filter({hasText:'預約搜尋分頁和筆數不符'}).waitFor();
+  assert.equal(await main.getByText('沒有符合條件的預約。',{exact:true}).count(),0);
+  assert.equal(await exportCSV.count(),0);
+  if(process.env.EVIDENCE_PREFIX)await page.screenshot({path:process.env.EVIDENCE_PREFIX+width+'.png',fullPage:true});
   const terms=await page.evaluate(()=>window.qa.calls.filter(p=>p.p_page_size===100).map(p=>p.p_search));
   assert.deepEqual(terms,['甲 測試','甲 測試','丙 測試']);
   assert.equal(errors.length,0,errors.join('; '));
