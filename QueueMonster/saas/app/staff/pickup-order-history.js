@@ -34,6 +34,9 @@ export async function loadPickupOrderHistory({filter,page,initialRender=true}={}
    if(activeRequest!==request||historyScope()!==scope)return null;
    if(!Array.isArray(result?.orders)||!Number.isInteger(result.total)||result.total<0||
      result.page!==target||!Number.isInteger(result.page_size)||result.page_size<1)throw Error("讀取到不完整的歷史訂單");
+   const offset=(target-1)*result.page_size;
+   const expectedRows=Math.min(result.page_size,Math.max(0,result.total-offset));
+   if(result.orders.length!==expectedRows)throw Error("歷史訂單筆數與頁碼不符");
    return result;
   }
   const lastPage=result=>Math.max(1,Math.ceil(result.total/result.page_size));

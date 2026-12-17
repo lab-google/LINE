@@ -35,7 +35,7 @@ try{
      can_prepare:true,items:[{name:'蛋餅',qty:2}],total:80});
    lineState.lineConfig={};lineState.lineConfigSlug=slug;
    const history=(page,total,orders)=>({data:{page,page_size:25,total,orders}});
-   let closedFails=true;
+   let closedFails=true, partial=true;
    lineState.supa={auth:{getSession:async()=>({data:{session:{user}}})},
     rpc:async(name,p={})=>{
      qa.calls.push({name,...p});
@@ -49,7 +49,10 @@ try{
       case 'so_pickup_staff':return {data:{orders:[order('LIVE-008','PREPARING')],settings:{enabled:true},can_update:true}};
       case 'so_pickup_history':{
        if(p.p_filter==='closed'&&closedFails){closedFails=false;return {error:{message:'fixture 歷史暫時離線'}}}
-       if(p.p_filter==='closed')return history(p.p_page,26,[order(p.p_page===1?'DONE-P001':'DONE-P026','PICKED_UP')]);
+       if(p.p_filter==='closed'&&partial){partial=false;return history(1,26,[])}
+       if(p.p_filter==='closed')return history(p.p_page,26,p.p_page===1
+        ? Array.from({length:25},(_,i)=>order('DONE-P'+String(i+1).padStart(3,'0'),'PICKED_UP'))
+        : [order('DONE-P026','PICKED_UP')]);
        if(p.p_filter==='all'){
         const result=await new Promise(resolve=>qa.pending.push(()=>resolve(history(1,1,[order('STALE-ALL','PICKED_UP')]))));
         qa.responses.push('all');return result;
@@ -68,6 +71,11 @@ try{
     'failed history was incorrectly presented as a successful result with 0 rows');
   await panel.getByRole('alert').filter({hasText:/暫時無法讀取歷史訂單/}).waitFor();
   const staffRequests=await page.evaluate(()=>window.qa.calls.filter(c=>c.name==='so_pickup_staff').length);
+  await panel.getByRole('button',{name:'重新查詢歷史訂單'}).click();
+  await panel.getByRole('alert').filter({hasText:/暫時無法讀取歷史訂單/}).waitFor();
+  assert.equal(await panel.getByText('目前沒有符合條件的訂單。',{exact:true}).count(),0);
+  assert.equal(await live.isVisible(),true);
+  if(process.env.EVIDENCE_PREFIX)await page.screenshot({path:process.env.EVIDENCE_PREFIX+width+'.png',fullPage:true});
   await panel.getByRole('button',{name:'重新查詢歷史訂單'}).click();
   await panel.getByText('DONE-P001',{exact:true}).waitFor();
   await panel.getByRole('button',{name:'下一頁'}).click();

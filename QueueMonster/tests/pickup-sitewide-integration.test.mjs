@@ -435,9 +435,9 @@ test("C08 repeat ordering skips malformed historical options without losing curr
 test("merchant pickup history recovers the last valid page when filtered records shrink",async()=>{
  await (async (assert,source)=>{
  const scenarios=[
-   {totals:[20,20],expected:[3,1],page:1,length:1,status:"ready"},
+   {totals:[20,20],expected:[3,1],page:1,length:20,status:"ready"},
    {totals:[0,0],expected:[3,1],page:1,length:0,status:"ready"},
-   {totals:[80],expected:[3],page:3,length:1,status:"ready"},
+   {totals:[80],expected:[3],page:3,length:25,status:"ready"},
    {totals:[40,20],expected:[3,2],page:1,length:undefined,status:"error"},
    {totals:[20],expected:[3],page:1,length:undefined,status:"idle",switchStore:true}
  ];
@@ -452,7 +452,7 @@ test("merchant pickup history recovers the last valid page when filtered records
    const total=totals[pages.length];
    pages.push(args.p_page);
    if(switchStore)route.slug="another-fixture";
-   return {orders:total>25*(args.p_page-1)?[{id:"fixture-order"}]:[],total,page:args.p_page,page_size:25};
+   return {orders:Array.from({length:Math.min(25,Math.max(0,total-25*(args.p_page-1)))},(_,index)=>({id:"fixture-order-"+index})),total,page:args.p_page,page_size:25};
   };
   const {loadPickupOrderHistory,pickupOrderHistory}=new Function(
    "authState","routeState","staffState","rpc","render",source.split("\n")
