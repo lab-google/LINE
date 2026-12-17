@@ -319,10 +319,27 @@ if(a==="save-customer-homepage"){
    });return true;
  }
  if(a==="save-menu-modes"){
+   const merchant=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role,tab=staffState.staffTab;
+   const bookingField=routeState.$("menu-book-mode"),queueField=routeState.$("menu-queue-mode");
+   const booking=bookingField?.value,queue=queueField?.value,valid=["REQUIRED","OPTIONAL","DISABLED"];
+   const current=()=>merchant&&actor&&b?.isConnected&&routeState.view==="staff"&&routeState.slug===merchant&&
+     authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===merchant&&staffState.staff?.role===role&&
+     staffState.staffTab===tab&&["OWNER","MANAGER","PLATFORM"].includes(role)&&
+     routeState.$("menu-book-mode")===bookingField&&routeState.$("menu-queue-mode")===queueField;
+   if(!current()||!valid.includes(booking)||!valid.includes(queue)){
+     showActionFeedback("請重新讀取本門市的預約與取號選擇規則，再確認兩項設定。","error");return true;
+   }
    await act(async()=>{
-     const value=await rpc("so_menu_set_modes",{p_slug:routeState.slug,
-       p_booking_mode:val("menu-book-mode"),p_queue_mode:val("menu-queue-mode")});
-     return "菜單及服務規則已儲存：預約「"+menuModeLabel(value.booking)+"」，現場取號「"+menuModeLabel(value.queue)+"」";
+     if(!current()||bookingField.value!==booking||queueField.value!==queue)
+       throw Error("門市或選擇規則已變更，未送出修改。");
+     const fields=[bookingField,queueField].map(field=>[field,field.disabled]);
+     fields.forEach(([field])=>{field.disabled=true;});
+     try{
+       const receipt=await rpc("so_menu_set_modes",{p_slug:merchant,p_booking_mode:booking,p_queue_mode:queue});
+       if(!current()||receipt?.booking!==booking||receipt.queue!==queue)
+         throw Error("無法確認原門市的選擇規則，請先重新讀取核對，不要直接重送。");
+       return "菜單及服務規則已儲存：預約「"+menuModeLabel(booking)+"」，現場取號「"+menuModeLabel(queue)+"」";
+     }finally{fields.forEach(([field,disabled])=>{field.disabled=disabled;});}
    });return true;
  }
 return false;
