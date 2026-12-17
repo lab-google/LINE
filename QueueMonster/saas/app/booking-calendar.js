@@ -161,7 +161,7 @@ export async function loadBookingCalendar(page=calendarState.calendarPage,lane="
     const rows=data[arrayKeys.at(-1)];
     if(arrayKeys.some(key=>!Array.isArray(data[key])||
        data[key].some(row=>!row||typeof row!=="object"||Array.isArray(row)))||
-       (total>0&&rows.length===0)||(total===0&&rows.length>0))
+       rows.length!==Math.min(100,total-(at-1)*100))
      throw Error("無法核對日曆資料，請重新查詢。");
     return {data,at};
    }

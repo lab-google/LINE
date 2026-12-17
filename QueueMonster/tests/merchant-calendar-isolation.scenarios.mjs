@@ -42,3 +42,12 @@ test('same date at another shop: no previous shop rows, page number or late rece
  h.calls[2].resolve(booking);h.calls[3].resolve(pickup);await a;
  assert.doesNotMatch(h.screen(),/QA-ORDER/);assert.match(h.screen(),/此區間目前沒有有效/);
 });
+test('both calendar lanes reject partial nonempty pages instead of presenting them as complete',async()=>{
+ const h=harness();const result=h.loadBookingCalendar();
+ h.calls[0].resolve({total:2,items:[{number:"QA-BOOKING"}],daily:[]});
+ h.calls[1].resolve({...pickup,total:2});await result;
+ assert.equal(h.calendarState.calendarResult,null);
+ assert.equal(h.calendarState.pickupCalendarResult,null);
+ assert.match(h.calendarState.calendarError,/無法核對日曆資料/);
+ assert.match(h.calendarState.pickupCalendarError,/無法核對日曆資料/);
+});
