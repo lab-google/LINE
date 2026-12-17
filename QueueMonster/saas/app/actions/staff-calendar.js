@@ -86,6 +86,9 @@ if(a==="pickup-calendar-prev"||a==="pickup-calendar-next"){
    if(routeState.view!=="staff"||staffState.staffTab!=="bookings"||!["OWNER","MANAGER","PLATFORM"].includes(staffState.staff?.role)){
      showActionFeedback("僅企業管理者可匯出預約資料。","error");return true;
    }
+   if(!routeState.slug||staffState.staff.tenant?.slug!==routeState.slug){
+     showActionFeedback("目前門市的預約尚未載入，請重新整理後再匯出。","error");return true;
+   }
    if(staffBookingFiltersUnapplied(readStaffBookingFilters(val))){
      showActionFeedback("篩選條件已變更，請先按「套用篩選」再匯出。","error");return true;
    }
