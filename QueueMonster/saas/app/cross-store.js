@@ -24,27 +24,42 @@ export function syncCrossQueueRealtime(){
   stopCrossQueueRealtime();
 }
 
-export async function refreshCrossStoreOverview(){
+let crossRequest=null;
+const emptyCrossActivity=()=>({tickets:[],reservations:[],orders:[]});
+export async function refreshCrossStoreOverview({renderResult=true}={}){
  const currentSlug=routeState.slug,actor=authState.session?.user?.id;
  const current=()=>routeState.view==="customer"&&routeState.slug===currentSlug&&
    lineState.lineLinkStatus==="linked"&&authState.session?.user?.id===actor;
- if(!actor||!currentSlug||!current()||crossStoreState.crossRefreshBusy)return;
- crossStoreState.crossRefreshBusy=true;
- try{
-   const activity=await rpc("so_customer_cross_store_overview",{p_slug:currentSlug});
-   if(!current())return;
-   if(!["tickets","reservations","orders"].every(key=>Array.isArray(activity?.[key])&&
-     activity[key].every(row=>row&&typeof row.id==="string"&&row.id.length>0&&typeof row.slug==="string"&&row.slug.length>0)))
-     throw Error("Invalid cross-store overview");
-   crossStoreState.customerActivity=activity;crossStoreState.customerActivityError="";
-   crossStoreState.crossLastSuccessAt=new Date().toISOString();crossStoreState.crossLastSuccessShop=currentSlug;
-   render();syncCrossQueueRealtime();
- }catch(e){
-   if(current()){
-     crossStoreState.customerActivityError="跨店資料暫時無法同步，請重新整理。";
-     render();
-   }
- }finally{crossStoreState.crossRefreshBusy=false}
+ if(!actor||!currentSlug||!current())return;
+ // Same-user history may stay visible while refreshing; never carry it across a login.
+ if(crossStoreState.crossLastSuccessActor!==actor){
+   crossStoreState.customerActivity=emptyCrossActivity();
+   crossStoreState.customerActivityError="";
+   crossStoreState.crossLastSuccessAt="";
+   crossStoreState.crossLastSuccessShop="";
+   crossStoreState.crossLastSuccessActor="";
+ }
+ if(crossRequest?.actor!==actor||crossRequest?.slug!==currentSlug){
+   const request={actor,slug:currentSlug};
+   const active=()=>crossRequest===request&&current();
+   crossRequest=request;
+   request.pending=(async()=>{
+     try{
+       const activity=await rpc("so_customer_cross_store_overview",{p_slug:currentSlug});
+       if(!active())return;
+       if(!["tickets","reservations","orders"].every(key=>Array.isArray(activity?.[key])&&
+         activity[key].every(row=>row&&typeof row.id==="string"&&row.id.trim()&&typeof row.slug==="string"&&row.slug.trim())))
+         throw Error("Invalid cross-store overview");
+       crossStoreState.customerActivity=activity;crossStoreState.customerActivityError="";
+       crossStoreState.crossLastSuccessAt=new Date().toISOString();crossStoreState.crossLastSuccessShop=currentSlug;
+       crossStoreState.crossLastSuccessActor=actor;
+     }catch(e){
+       if(active())crossStoreState.customerActivityError="跨店資料暫時無法同步，請重新整理。";
+     }finally{if(crossRequest===request)crossRequest=null;}
+   })();
+ }
+ await crossRequest?.pending;
+ if(renderResult&&current()){render();syncCrossQueueRealtime();}
 }
 
 export function crossTicketCards(){
@@ -87,7 +102,9 @@ export function crossRecords(){
  const tickets=crossStoreState.customerActivity?.tickets||[];
  const orders=crossStoreState.customerActivity?.orders||[];
  const errMessage=crossStoreState.customerActivityError?
-   '<p class="alert">'+esc(crossStoreState.customerActivityError)+'</p>':"";
+   '<p class="alert" role="alert">'+esc(crossStoreState.customerActivityError)+'</p>':"";
+ if(errMessage&&!crossStoreState.crossLastSuccessAt)
+   return errMessage+'<div class="staff-actionbar">'+btn("重新整理歷史紀錄","cross-refresh","outline")+'</div>';
  const item=(x,type,label,meta,action,idAttr)=>{
   const status=type==="order"?pickupStatusLabel(x.status):tag(x.status);
   const right=type==="order"?'<span class="customer-history-state">'+esc(status)+'</span>':status;

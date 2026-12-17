@@ -28,7 +28,7 @@ import {historyBookingReceipt} from "./history-booking-filters.js";
 import {loadBookingCalendar} from "./booking-calendar.js";
 import {loadStaffAnalytics} from "./staff/analytics.js";
 import {refreshStaffCustomerBook} from "./staff/customer-book.js";
-import {stopCrossQueueRealtime,syncCrossQueueRealtime} from "./cross-store.js";
+import {refreshCrossStoreOverview,stopCrossQueueRealtime,syncCrossQueueRealtime} from "./cross-store.js";
 import {loadPickupData} from "./pickup-mode.js";
 import {refreshQueueProgress,stopQueueRealtime} from "./queue-progress.js";
 
@@ -112,14 +112,7 @@ export async function load(){
        customerState.customer.booking_confirmation_required=setting?.require_confirmation!==false;
      }catch(_e){customerState.customer.booking_confirmation_required=true;}
    }
-   if(lineState.lineLinkStatus==="linked"){
-     try{
-       crossStoreState.customerActivity=await rpc("so_customer_cross_store_overview",{p_slug:routeState.slug});
-       crossStoreState.customerActivityError="";crossStoreState.crossLastSuccessAt=new Date().toISOString();crossStoreState.crossLastSuccessShop=routeState.slug;
-     }catch(e){
-       crossStoreState.customerActivityError="跨店資料暫時無法同步，請重新整理。";
-     }
-   }
+   if(lineState.lineLinkStatus==="linked")await refreshCrossStoreOverview({renderResult:false});
    if(customerState.customer&&routeState.customerTab==="reserve"&&!customerState.customer.tenant.modules?.reservation)routeState.customerTab="home";
    if(customerState.customer&&routeState.customerTab==="queue"&&!customerState.customer.tenant.modules?.queue)routeState.customerTab="home";
    if(customerState.customer&&bookingState.manageKind==="reservation"&&bookingState.manageMode==="edit"&&bookingState.manageItem&&bookingState.editingBookingId!==bookingState.manageItem){

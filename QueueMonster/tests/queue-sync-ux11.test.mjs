@@ -42,7 +42,7 @@ test("UX-11 queue displays cached snapshot warning, actual Taipei timestamp and 
 test("UX-11 cross-store sync timestamp scoped by merchant and manual refresh available",()=>{
  assert.match(app,/crossLastSuccessAt="";\s*crossLastSuccessShop="";/);
  assert.match(app,/crossLastSuccessAt=new Date\(\)\.toISOString\(\);crossLastSuccessShop=currentSlug/);
- assert.match(app,/crossLastSuccessAt=new Date\(\)\.toISOString\(\);crossLastSuccessShop=slug/);
+ assert.match(app,/await refreshCrossStoreOverview\(\{renderResult:false\}\)/);
  assert.match(app,/const lastCrossSync=crossLastSuccessShop===slug\?crossLastSuccessAt:""/);
  assert.match(app,/const crossStale=!!customerActivityError\|\|navigator\.onLine===false/);
  assert.match(app,/跨店進度未即時同步，以下紀錄可能不是最新狀態/);
