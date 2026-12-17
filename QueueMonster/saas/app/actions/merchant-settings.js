@@ -168,13 +168,28 @@ if(a==="save-customer-homepage"){
    });return true;
  }
  if(a==="menu-toggle"){
-   const item=(staffState.staff?.menu_items||[]).find(x=>x.id===id);
-   if(!item){showActionFeedback("找不到這個項目","error");return true;}
+   const merchant=routeState.slug,actor=authState.session?.user?.id,role=staffState.staff?.role,tab=staffState.staffTab;
+   const item=()=>(staffState.staff?.menu_items||[]).find(x=>x.id===id);
+   const original=item();
+   const current=()=>merchant&&actor&&b?.isConnected&&routeState.view==="staff"&&routeState.slug===merchant&&
+     authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===merchant&&staffState.staff?.role===role&&
+     staffState.staffTab===tab&&["OWNER","MANAGER","PLATFORM"].includes(role);
+   if(!current()||!original||typeof original.active!=="boolean"){
+     showActionFeedback("無法確認本門市菜單項目，請重新讀取。","error");return true;
+   }
+   const snapshot={...original},active=!snapshot.active;
    await act(async()=>{
-     await rpc("so_menu_save",{p_slug:routeState.slug,p_kind:item.kind,p_name:item.name,
-       p_description:item.description||"",p_price:item.price,
-       p_sort_order:item.sort_order,p_active:!item.active,p_item_id:item.id});
-     return "「"+item.name+"」已"+(item.active?"下架":"上架");
+     const live=item();
+     if(!current()||!live||!["name","kind","description","price","sort_order","active"].every(k=>live[k]===snapshot[k]))
+       throw Error("菜單項目或門市已變更，未送出修改。");
+     const uncertain=()=>Error("無法確認原門市的上下架結果，請重新讀取菜單核對，不要直接重送。");
+     let result;
+     try{result=await rpc("so_menu_save",{p_slug:merchant,p_kind:snapshot.kind,p_name:snapshot.name,
+       p_description:snapshot.description||"",p_price:snapshot.price,
+       p_sort_order:snapshot.sort_order,p_active:active,p_item_id:id});}
+     catch{throw uncertain();}
+     if(!current()||result?.id!==id||result.name!==snapshot.name||result.active!==active)throw uncertain();
+     return "「"+snapshot.name+"」已"+(active?"上架":"下架");
    });return true;
  }
  if(a==="save-number-prefix"){
