@@ -117,7 +117,7 @@ if(a==="save-unit-mode"){
      const unit=(serviceUnitsState.unitConfig?.units||[]).find(u=>u.id===editing.unit_id);
      const oldUnit=unit?.is_default?null:editing.unit_id;
      const changed=editing.date!==date||oldUnit!==unitId||
-       editing.start!==start||editing.end!==end||
+       second(editing.start||"")!==from||second(editing.end||"")!==to||
        editing.capacity!==newCapacity||editing.active!==newActive;
      const records=[...(serviceUnitsState.unitRecords?.reservations||[]),...(serviceUnitsState.unitRecords?.tickets||[])]
        .filter(x=>x.session_id===editing.id);
