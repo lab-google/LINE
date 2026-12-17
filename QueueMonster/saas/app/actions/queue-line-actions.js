@@ -84,14 +84,18 @@ if(a==="save-queue-near-alert"){
    const scope=id&&queueHoldScope(id,previous);
    if(!scope){showActionFeedback("目前號碼狀態無法確認，請重新整理進度。","error");return true;}
    if(!confirm(resume?"確定恢復候位？順位會依門市設定重新計算。":"確定保留候位？保留期間不會被叫號，且恢復可能返回隊尾。"))return true;
+   const origin=()=>b?.isConnected&&b.dataset.act===a&&b.dataset.id===id;
    let needsRefresh=false;
    await act(async()=>{
-     if(queueHoldScope(id,previous)!==scope)throw Error("候位畫面或號碼狀態已變更，未送出。");
+     if(!origin()||queueHoldScope(id,previous)!==scope)throw Error("候位畫面或號碼狀態已變更，未送出。");
      resetQueueProgress();
      needsRefresh=true;
-     const result=await rpc("so_customer_hold_ticket",{p_ticket_id:id,p_resume:resume});
-     if(queueHoldScope(id)!==scope)throw Error("候位畫面已切換，請回原號碼核對。");
-     if(result?.id!==id||result?.status!==next)throw Error("無法確認候位狀態已變更，請查看重新整理後的進度。");
+     const uncertain=()=>Error("無法確認原號碼是否已變更，請先重新查閱候位狀態，不要直接重送。");
+     let result;
+     try{result=await rpc("so_customer_hold_ticket",{p_ticket_id:id,p_resume:resume});}
+     catch{throw uncertain();}
+     if(result?.id!==id||result?.status!==next)throw uncertain();
+     if(!origin()||queueHoldScope(id)!==scope)throw Error("已收到原號碼的處理回執。畫面已切換，請回原號碼查看。");
      needsRefresh=false;
      return resume?"已恢復候位；最新前方組數請以即時進度為準。":"號碼已保留，請在期限內恢復候位。";
    });
