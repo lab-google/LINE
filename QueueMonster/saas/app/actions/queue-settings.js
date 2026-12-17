@@ -61,7 +61,9 @@ if(a==="noop-queue-session"){return true;}
        p_blacklisted:draft.blacklisted,p_block_new_bookings:draft.block
      });
      if(result?.saved!==true||result?.customer_id!==draft.id)throw Error("無法確認這位顧客已儲存；已保留輸入，請先核對。");
-     if(!acknowledgeStaffCustomerFlagDraft(draft))throw Error("顧客畫面已切換，請回原顧客確認儲存結果。");
+     const acknowledged=acknowledgeStaffCustomerFlagDraft(draft);
+     if(acknowledged==="stale")throw Error("顧客畫面已切換，請回原顧客確認儲存結果。");
+     if(acknowledged==="newer-draft")return "上一版顧客資料已保存；另有尚未儲存的修改。";
      return "顧客標籤及預約限制已保存";
    });return true;
   }

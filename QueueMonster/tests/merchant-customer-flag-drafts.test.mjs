@@ -9,13 +9,13 @@ async function fixture(){
    render:()=>{},esc:String,btn:(name,action)=>name+action,field:(l,id,y)=>y,
    trackHistoryFilterInput:()=>{},document:{addEventListener:(k,fn)=>listeners[k]=fn},
    act:async fn=>{try{feedback.push(await fn())}catch(e){feedback.push(e.message)}},
-   rpc:async (n,args)=>{writes.push(args);if(reply instanceof Error)throw reply;return reply;},val:id=>els[id]?.value?.trim()||""};
- const app=new Function(...Object.keys(args),code+"\nreturn {initializeFormEvents,refreshStaffCustomerBook,renderStaffCustomerBook,handleQueueSettings};")(...Object.values(args));
+   rpc:async (n,args)=>{writes.push(args);if(reply instanceof Error)throw reply;return await reply;},val:id=>els[id]?.value?.trim()||""};
+ const app=new Function(...Object.keys(args),code+"\nreturn {initializeFormEvents,refreshStaffCustomerBook,renderStaffCustomerBook,handleQueueSettings,invalidateStaffCustomerBookRead};")(...Object.values(args));
  app.initializeFormEvents();await app.refreshStaffCustomerBook(async()=>entries,()=>{});
  function set(id,notes){
   els={"customer-flag-picker":{value:id},"customer-flag-notes":{value:notes,id:"customer-flag-notes"},"customer-flag-tags":{value:"甲、待確認"},"customer-flag-blacklisted":{checked:true},"customer-flag-block":{checked:false}};
  }
- return {state,route,writes,feedback,load:rows=>app.refreshStaffCustomerBook(async()=>rows,()=>{}),html:app.renderStaffCustomerBook,set,reply:r=>reply=r,notes:()=>listeners.input({target:els["customer-flag-notes"]}),save:()=>app.handleQueueSettings(null,null,"save-customer-flags","")};
+ return {state,route,writes,feedback,invalidate:app.invalidateStaffCustomerBookRead,load:rows=>app.refreshStaffCustomerBook(async()=>rows,()=>{}),html:app.renderStaffCustomerBook,set,reply:r=>reply=r,notes:()=>listeners.input({target:els["customer-flag-notes"]}),save:()=>app.handleQueueSettings(null,null,"save-customer-flags","")};
 }
 test("draft notes remain only for that customer when switching and coming back",async()=>{
  const f=await fixture();f.set("a","甲待確認");f.notes();f.state.customerFlagSelected="b";
@@ -43,4 +43,24 @@ test("invalid customer receipt never exposes customer actions; legitimate retrie
  await f.load([{id:"a",name:"QA重試",tags:[],bookings:1}]);
  assert.match(f.html(),/QA重試/);
  assert.match(f.html(),/save-customer-flags/);
+});
+
+test("a receipt for the previous revision leaves newer edits explicitly unsaved",async()=>{
+ const f=await fixture();let done;f.reply(new Promise(resolve=>{done=resolve}));
+ f.set("a","送出的版本");const pending=f.save();
+ f.set("a","還沒儲存的新修改");f.notes();
+ done({customer_id:"a",saved:true});await pending;
+ assert.match(f.feedback.at(-1),/上一版.*尚未儲存/);
+ assert.match(f.html(),/還沒儲存的新修改/);
+ assert.equal(f.writes.length,1);
+ assert.equal(f.writes[0].p_notes,"送出的版本");
+});
+test("an old receipt after leaving and reopening the same customer cannot report current save",async()=>{
+ const f=await fixture();let done;f.reply(new Promise(resolve=>{done=resolve}));
+ f.set("a","舊頁的草稿");const pending=f.save();
+ f.invalidate();await f.load([{id:"a",name:"重新開啟",notes:"重新讀取備註",tags:[],bookings:1}]);
+ done({customer_id:"a",saved:true});await pending;
+ assert.match(f.feedback.at(-1),/畫面已切換/);
+ assert.match(f.html(),/重新讀取備註/);
+ assert.equal(f.writes.length,1);
 });

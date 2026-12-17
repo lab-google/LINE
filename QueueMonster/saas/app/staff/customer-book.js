@@ -38,15 +38,16 @@ export function rememberStaffCustomerFlagDraft(){
  const notes=routeState.$("customer-flag-notes"),tags=routeState.$("customer-flag-tags");
  const blacklisted=routeState.$("customer-flag-blacklisted"),block=routeState.$("customer-flag-block");
  if(!notes||!tags||!blacklisted||!block)return null;
- const draft={scope:draftScope,id,notes:notes.value,tags:tags.value,blacklisted:blacklisted.checked,block:block.checked};
+ const draft={scope:draftScope,read:customerBookRead,id,notes:notes.value,tags:tags.value,blacklisted:blacklisted.checked,block:block.checked};
  drafts.set(id,draft);return draft;
 }
 
 export function acknowledgeStaffCustomerFlagDraft(draft){
  const drafts=staffCustomerFlagDrafts();
- if(!drafts||draftScope!==draft.scope)return false;
- if(drafts.get(draft.id)===draft)drafts.delete(draft.id);
- return staffState.customerFlagSelected===draft.id;
+ if(!drafts||draftScope!==draft.scope||customerBookRead!==draft.read)return "stale";
+ if(drafts.get(draft.id)!==draft)return "newer-draft";
+ drafts.delete(draft.id);
+ return staffState.customerFlagSelected===draft.id?"saved":"stale";
 }
 
 export async function refreshStaffCustomerBook(read,paint){
