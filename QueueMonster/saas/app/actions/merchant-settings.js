@@ -180,14 +180,24 @@ if(a==="save-customer-homepage"){
  if(a==="save-number-prefix"){
    const kind=b.dataset.kind;
    if(!["booking","queue"].includes(kind))return true;
-   const prefix=document.getElementById("prefix-"+kind)?.value??"";
-   const visibleLength=typeof Intl.Segmenter==="function"
-     ?Array.from(new Intl.Segmenter("zh-Hant",{granularity:"grapheme"}).segment(prefix)).length
-     :Array.from(prefix).length;
-   if(visibleLength>3||/[\u0000-\u001f\u007f]/.test(prefix)){showActionFeedback("前綴最多 3 個可見字元，不能包含控制字元","error");return true;}
+   const merchant=routeState.slug,actor=authState.session?.user?.id;
+   const current=()=>merchant&&actor&&routeState.view==="staff"&&routeState.slug===merchant&&
+     authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===merchant&&
+     ["OWNER","MANAGER","PLATFORM"].includes(staffState.staff?.role)&&b.isConnected;
+   if(!current())return true;
+   const input=document.getElementById("prefix-"+kind);
+   if(typeof input?.value!=="string"){showActionFeedback("請重新讀取前綴設定","error");return true;}
+   const prefix=input.value;
+   if(Array.from(prefix).length>3||/\p{Cc}/u.test(prefix)){
+     showActionFeedback("前綴最多 3 個字元，不能包含控制字元","error");return true;
+   }
+   const changed="門市或登入已切換；請回原門市確認前綴。";
    await act(async()=>{
-     const result=await rpc(kind==="booking"?"so_set_booking_prefix":"so_set_queue_prefix",{p_slug:routeState.slug,p_prefix:prefix});
-     return (kind==="booking"?"預約":"叫號")+"前綴已設為："+(result.prefix||"（無前綴）")+"，不影響既有編號";
+     if(!current())throw Error(changed);
+     const result=await rpc(kind==="booking"?"so_set_booking_prefix":"so_set_queue_prefix",{p_slug:merchant,p_prefix:prefix});
+     if(!current())throw Error(changed);
+     if(result?.prefix!==prefix)throw Error("無法確認前綴是否已儲存，請先重新查詢，不要直接重送。");
+     return (kind==="booking"?"預約":"叫號")+"前綴已設為："+(prefix||"（無前綴）")+"，不影響既有編號";
    });return true;
   }
   if(a==="reset-serial"){
