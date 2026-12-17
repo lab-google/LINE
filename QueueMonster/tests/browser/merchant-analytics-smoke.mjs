@@ -39,7 +39,9 @@ try{
    qa.resolve=(days,mode='normal')=>{
     for(const q of qa.pending.filter(x=>x.days===days&&!x.done)){
      q.done=true;
-     q.resolve(mode==='partial'&&q.name==='so_pickup_analytics'?{error:{message:'fixture report timeout'}}:{data:response(q.name,days,mode==='empty')});
+     const data=response(q.name,days,mode==='empty');
+     if(mode==='duplicate'&&data.daily)data.daily.push({...data.daily[0],date:data.daily[0].date+'T00:00:00'});
+     q.resolve(mode==='partial'&&q.name==='so_pickup_analytics'?{error:{message:'fixture report timeout'}}:{data});
     }
    };
    l.supa={auth:{getSession:async()=>({data:{session:{access_token:'fixture',user:account}}})},
@@ -94,6 +96,12 @@ try{
   await main.getByRole('alert').filter({hasText:/網路連線異常/}).waitFor();
   assert.equal(await main.getByText('9023',{exact:true}).count(),0,'failed query must not reuse previous totals');
   assert.equal(await exportCSV.isDisabled(),true);
+  await main.getByRole('button',{name:'重新查詢營運分析'}).click();
+  await page.waitForFunction(()=>window.qa.pending.filter(x=>x.days===7&&!x.done).length===2);
+  await page.evaluate(()=>window.qa.resolve(7,'duplicate'));
+  await main.getByRole('alert').filter({hasText:'營運分析回傳不完整'}).waitFor();
+  assert.equal(await exportCSV.isDisabled(),true,'duplicate report dates cannot export');
+  if(process.env.EVIDENCE_PREFIX)await page.screenshot({path:process.env.EVIDENCE_PREFIX+width+'.png',fullPage:true});
   await main.getByRole('button',{name:'重新查詢營運分析'}).click();
   await page.waitForFunction(()=>window.qa.pending.filter(x=>x.days===7&&!x.done).length===2);
   await page.evaluate(()=>window.qa.resolve(7,'empty'));
