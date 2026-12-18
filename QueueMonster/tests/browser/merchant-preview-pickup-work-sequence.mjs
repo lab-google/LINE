@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {acceptPreviewPickupConfirmations} from "./accept-preview-pickup-confirmations.mjs";
 import path from "node:path";
 import {readFile} from "node:fs/promises";
 import {chromium} from "../../../.github/frontend/node_modules/playwright/index.mjs";
@@ -34,7 +35,7 @@ try{
      return route.fulfill({contentType:type||"application/octet-stream",body});
     }catch{return route.abort()}
    });
-   const page=await context.newPage();page.setDefaultTimeout(45000);
+   const page=await context.newPage();acceptPreviewPickupConfirmations(page);page.setDefaultTimeout(45000);
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
    await page.clock.install({time:new Date("2026-12-19T00:45:00Z")});
    await page.clock.pauseAt(new Date("2026-12-19T00:45:01Z"));

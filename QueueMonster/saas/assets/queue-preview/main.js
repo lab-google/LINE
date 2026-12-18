@@ -30,6 +30,7 @@ import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
 import {createTrialContactEditor,trialContactBooking,trialContactFields} from "./booking-contact.js";
 import {pickupWorkSequence} from "../../app/pickup-work-sequence.js";
+import {trialPickupStaffDecision} from "./pickup-staff-decision.js";
 import {trialPickupHandoff} from "./pickup-handoff.js";
 import {trialPickupRestoreBlocked,trialPickupSlotUsage,trialScheduledPickupSlots} from "./pickup-availability.js";
 import {salonCountsTowardCapacity,salonSlotRemaining} from "./salon-capacity.js";
@@ -369,7 +370,8 @@ function command(source,el){
    if(!o.own||!trialPickupHandoff(o).canWithdraw)return;
    save();o.status="CANCELLED";o.withdrawn_before_handoff=true;
   }else{
-   if(!trialPickupHandoff(o).released||!["NEW","ACCEPTED","PREPARING","READY","PICKED_UP","REJECTED","CANCELLED"].includes(el.value))return;
+   if(!trialPickupHandoff(o).released)return;
+   if(!trialPickupStaffDecision(o,el.expected,el.value)){render("訂單 "+o.number+" 狀態已變更或操作無效，請核對後再試。");return}
    if(trialPickupRestoreBlocked(F.pickupSlots,pickupUsage(),o,el.value)){render("原取餐時段已額滿，未恢復 "+o.number+"。");return}
    if(!trialPickupStatusAllowed(el.value,pickupPreparation(o).can_prepare)){render("尚未到建議製作時間");return}
    save();o.status=el.value;
@@ -518,7 +520,12 @@ if(pane){
     (skipped?" 有 "+skipped+" 項因停售、缺貨或規格變動無法完整帶入。":"");
    render();return
   }
-  if(act==="pickup-status"){intent({act,id:el.dataset.id,value:el.dataset.status});return}
+  if(act==="pickup-status"){
+   const id=el.dataset.id,expected=el.dataset.expected,value=el.dataset.status;
+   const decision=trialPickupStaffDecision(staffOrders.find(o=>o.id===id),expected,value);
+   if(!decision||decision.confirm&&!window.confirm(decision.confirm))return;
+   intent({act,id,expected,value});return
+  }
   if(act==="pickup-history-filter"){pickupFilter=el.dataset.filter;render();return}
   if(act==="pickup-kitchen-toggle"){P.kitchenMode=!P.kitchenMode;render();return}
   if(["pickup-refresh","pickup-history-retry"].includes(act)){if(pane==="staff")intent({act:"pickup-refresh"});else render();return}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {isPreviewPickupConfirmation} from "./accept-preview-pickup-confirmations.mjs";
 import path from "node:path";
 import {readFile} from "node:fs/promises";
 import {chromium} from "../../../.github/frontend/node_modules/playwright/index.mjs";
@@ -27,6 +28,7 @@ try{
    const errors=[];page.on("pageerror",e=>errors.push(e.message));
    const prompts=[];let confirmReplace=false;
    page.on("dialog",async dialog=>{
+    if(isPreviewPickupConfirmation(dialog)){await dialog.accept();return}
     prompts.push({type:dialog.type(),message:dialog.message()});
     if(confirmReplace)await dialog.accept();else await dialog.dismiss();
    });

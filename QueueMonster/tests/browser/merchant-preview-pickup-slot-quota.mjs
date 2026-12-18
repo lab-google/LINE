@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {acceptPreviewPickupConfirmations} from "./accept-preview-pickup-confirmations.mjs";
 import path from "node:path";
 import {readFile} from "node:fs/promises";
 import {chromium} from "../../../.github/frontend/node_modules/playwright/index.mjs";
@@ -34,7 +35,7 @@ try{
      return route.fulfill({contentType:type||"application/octet-stream",body});
     }catch{return route.abort()}
    });
-   const page=await context.newPage();page.setDefaultTimeout(9000);
+   const page=await context.newPage();acceptPreviewPickupConfirmations(page);page.setDefaultTimeout(9000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto(origin+siteBase+'queue-preview.html?embed=1&scene=breakfast'+(live?'&qa='+Date.now():''),{waitUntil:live?'commit':'domcontentloaded',timeout:40000});
    await page.locator('meta[name="line-saas-build"]').waitFor({state:'attached'});

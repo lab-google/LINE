@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {isPreviewPickupConfirmation} from "./accept-preview-pickup-confirmations.mjs";
 import path from "node:path";
 import {readFile} from "node:fs/promises";
 import {chromium} from "../../../.github/frontend/node_modules/playwright/index.mjs";
@@ -25,7 +26,7 @@ try{
    });
    const page=await context.newPage();page.setDefaultTimeout(7000);
    const errors=[];page.on("pageerror",e=>errors.push(e.message));
-   const dialogs=[];page.on("dialog",async d=>{dialogs.push(d.message());await d.dismiss()});
+   const dialogs=[];page.on("dialog",async d=>{if(isPreviewPickupConfirmation(d)){await d.accept();return}dialogs.push(d.message());await d.dismiss()});
    await page.clock.install({time:new Date("2026-12-18T12:12:00Z")}); // 20:12 Taipei.
    await page.goto(origin+"/queue-preview.html?embed=1&scene=breakfast",{waitUntil:"domcontentloaded"});
    const staff=page.frameLocator("#staff-root"),guest=page.frameLocator("#customer-root");
