@@ -21,10 +21,14 @@ function cartFromLines(lines){
  if(!Array.isArray(lines))throw Error("未收到完整的團購餐點");
  const cart={};
  for(const line of lines){
-  const qty=Number(line.qty),options=line.options??[];
-  if(!itemId.test(String(line.id))||!Number.isInteger(qty)||qty<1||qty>20||!Array.isArray(options)||
-   options.some(x=>x?.group==null||x?.choice==null||!Number.isInteger(Number(x.group))||Number(x.group)<0||!Number.isInteger(Number(x.choice))||Number(x.choice)<0))throw Error("未收到完整的團購餐點");
-  pickupAdd(cart,line.id.toLowerCase(),options,qty);
+  const qty=line?.qty,options=line?.options??[];
+  const whole=value=>(typeof value==="number"||(typeof value==="string"&&/^\d+$/.test(value)))&&
+   Number.isSafeInteger(Number(value))&&Number(value)>=0;
+  if(typeof line?.id!=="string"||!itemId.test(line.id)||!whole(qty)||Number(qty)<1||Number(qty)>20||!Array.isArray(options)||
+   options.some(x=>!whole(x?.group)||!whole(x?.choice)))throw Error("未收到完整的團購餐點");
+  const id=line.id.toLowerCase(),key=pickupCartKey(id,options);
+  if(Object.hasOwn(cart,key))throw Error("未收到唯一的團購餐點");
+  pickupAdd(cart,id,options,Number(qty));
  }
  return cart;
 }
