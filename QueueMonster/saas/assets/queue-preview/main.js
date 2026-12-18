@@ -21,6 +21,7 @@ import * as F from "./scene-data.js";
 import {trialQueueAhead} from "./queue-position.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
+import {trialPickupHandoff} from "./pickup-handoff.js";
 import {trialScheduledPickupSlots} from "./pickup-availability.js";
 import {salonCountsTowardCapacity,salonSlotRemaining} from "./salon-capacity.js";
 import {syncBookingSubmitButtons,syncBookingPartyInput} from "../../app/customer-booking.js";
@@ -42,7 +43,7 @@ let editResult=null,pendingEdit="",editError="",pickupRepeatNotice="";
 let bookingRestoreError=null;
 let pickupTimingNotice="",pickupSubmitRequest="",pickupSubmitResult=null;
 let bookings=[],orders=[],staffOrders=[],detailId="",detailKind="",staffSession="",bookingSeq=3,orderSeq=3,pickupTimer=null,pickupFilter="all";
-const pickupVisible=(now=Date.now())=>orders.filter(o=>o.status!=="NEW"||now-Date.parse(o.created_at)>=15000);
+const pickupVisible=(now=Date.now())=>orders.filter(o=>trialPickupHandoff(o,now).released);
 const pickupPreparation=(o,now)=>trialPreparation(o,F.pickupSettings.prep_minutes,now);
 const followsPreparation=(o,status)=>trialPickupStatusAllowed(status,o.can_prepare);
 const staffPickupOrders=(now=Date.now())=>pickupVisible(now).map(o=>({...o,...pickupPreparation(o,now)}));
@@ -98,19 +99,20 @@ function sendBoard(visible=scene==="breakfast"?staffPickupOrders():[]){
  send(board.contentWindow,msg);
 }
 function setCustomerTab(tab){customerTab=tab;render()}
-function snapshot(staffOrders=scene==="breakfast"?staffPickupOrders():[]){return {tickets,bookings,orders,staffOrders,detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts,customerTab,staffTab,editResult,bookingRestoreError,pickupSubmitResult,canUndo:history.length>0,resetEpoch}}
+function snapshot(pane,visible=pane==="staff"&&scene==="breakfast"?staffPickupOrders():[]){
+ return {tickets,bookings,orders:pane==="customer"?orders.filter(o=>o.own):[],staffOrders:visible,detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts,customerTab,staffTab,editResult,bookingRestoreError,pickupSubmitResult,canUndo:history.length>0,resetEpoch}
+}
 let remoteCanUndo=false,resetEpoch=0;
 function render(message=""){
  if(!pane){
    const now=Date.now();
    const available=scene==="breakfast"?staffPickupOrders(now):[];
-   const state=snapshot(available);
-   send(staffFrame.contentWindow,{type:"qm-preview-state",state});
-   send(customerFrame.contentWindow,{type:"qm-preview-state",state});
+   send(staffFrame.contentWindow,{type:"qm-preview-state",state:snapshot("staff",available)});
+   send(customerFrame.contentWindow,{type:"qm-preview-state",state:snapshot("customer")});
    sendBoard(available);
    feedback.textContent=(message?message+"｜":"")+(scene==="breakfast"?"待接單 "+available.filter(o=>o.status==="NEW").length+" 筆":scene==="salon"?"待報到 "+bookings.filter(b=>b.status==="CONFIRMED"&&!b.deleted_at).length+" 筆":"目前叫號："+(current()?.number||"尚未叫號")+"｜候位 "+waiting().length+" 組");
    if(pickupTimer)clearTimeout(pickupTimer);
-   const nextGrace=Math.min(...orders.filter(o=>o.status==="NEW").map(o=>Date.parse(o.created_at)+15000).filter(x=>x>now));
+   const nextGrace=Math.min(...orders.map(o=>trialPickupHandoff(o,now).next));
    const nextPrep=Math.min(...orders.filter(o=>o.scheduled&&["NEW","ACCEPTED"].includes(o.status)).map(o=>pickupPreparation(o,now).at).filter(x=>x>now));
    const next=Math.min(nextGrace,nextPrep);
    if(Number.isFinite(next))pickupTimer=setTimeout(()=>render(Date.now()>=nextGrace?"新訂單已交給店家":""),Math.min(2147483647,Math.max(1,next-now+10)));
@@ -291,10 +293,10 @@ function command(source,el){
  if(action==="pickup-status"||action==="pickup-cancel"){
   const o=orders.find(x=>x.id===el.id);if(!o)return;
   if(action==="pickup-cancel"){
-   if(!o.own||o.status!=="NEW"||Date.now()-Date.parse(o.created_at)>=15000)return;
-   save();o.status="CANCELLED";
+   if(!o.own||!trialPickupHandoff(o).canWithdraw)return;
+   save();o.status="CANCELLED";o.withdrawn_before_handoff=true;
   }else{
-   if(!pickupVisible().includes(o)||!["NEW","ACCEPTED","PREPARING","READY","PICKED_UP","REJECTED","CANCELLED"].includes(el.value))return;
+   if(!trialPickupHandoff(o).released||!["NEW","ACCEPTED","PREPARING","READY","PICKED_UP","REJECTED","CANCELLED"].includes(el.value))return;
    if(!followsPreparation(pickupPreparation(o),el.value)){render("尚未到建議製作時間");return}
    save();o.status=el.value;
   }
@@ -476,7 +478,7 @@ if(pane){
   const source=event.source===staffFrame.contentWindow?"staff":event.source===customerFrame.contentWindow?"customer":"";
   if(event.source===board.contentWindow&&event.data?.type==="qm-board-ready"){sendBoard();return}
   if(!source)return;
-  if(event.data?.type==="qm-preview-ready")send(event.source,{type:"qm-preview-state",state:snapshot()});
+  if(event.data?.type==="qm-preview-ready")send(event.source,{type:"qm-preview-state",state:snapshot(source)});
   else if(event.data?.type==="qm-preview-intent"&&event.data.payload)command(source,event.data.payload);
   else if(event.data?.type==="qm-preview-pane-height"){const n=Number(event.data.height),frame=source==="staff"?staffFrame:customerFrame;if(Number.isFinite(n)&&n>=180&&n<=8000)frame.style.height=n+"px"}
   else if(event.data?.type==="qm-preview-jump"){const panel=$("board-panel");panel.open=true;panel.scrollIntoView({block:"start",behavior:"smooth"})}
@@ -484,7 +486,7 @@ if(pane){
  reset();
  for(const frame of [staffFrame,board,customerFrame]){
   if(frame===board&&scene==="salon")continue;
-  frame.addEventListener("load",()=>{if(frame===board)sendBoard();else send(frame.contentWindow,{type:"qm-preview-state",state:snapshot()})});
+  frame.addEventListener("load",()=>{if(frame===board)sendBoard();else send(frame.contentWindow,{type:"qm-preview-state",state:snapshot(frame===staffFrame?"staff":"customer")})});
   const u=new URL(frame.dataset.src,location.href);u.searchParams.set("scene",scene);if(frame===board&&scene==="breakfast")u.pathname=u.pathname.replace(/board\.html$/,"pickup-board.html");frame.src=u.href;
  }
  $("reset-preview").addEventListener("click",reset);
