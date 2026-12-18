@@ -321,7 +321,7 @@ export function renderStaffPickup(previewHistory=null){
    READY:"已完成待取",PICKED_UP:"已取餐",REJECTED:"店家已取消訂單",CANCELLED:"已取消"};
  const action=(o,label,status,disabled=false,style="outline")=>btn(label,"pickup-status",style,
    'data-id="'+esc(o.id)+'" data-status="'+status+'" data-expected="'+esc(o.status)+'"'+
-   (disabled?' disabled title="目前狀態或尚未到建議製作時間"':''));
+   (disabled||previewHistory?.allowsStatus?.(o,status)===false?' disabled title="目前狀態或尚未到建議製作時間"':''));
  // These choices remain available for every order, including rejected and finished orders.
  const choices=o=>[[o.status==="READY"?"確認已取餐":"接單",o.status==="READY"?"PICKED_UP":"ACCEPTED"],["已完成待取","READY"],["取消訂單","REJECTED"]];
  const card=o=>'<div class="inset" style="margin:0 0 12px;padding:14px"><div class="listline"><strong>'+

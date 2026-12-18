@@ -23,7 +23,7 @@ export function newBooking({number,name="示範顧客",phone="0912345678",date=d
  return {id:crypto.randomUUID(),number,name,phone,day:date,date,time,party,own,status:"CONFIRMED",created_at:new Date().toISOString(),service_unit_id:unit?.unit_id||null,service_session_id:unit?.id||null,session_id:unit?.id||null,unit:unitList.find(u=>u.id===unit?.unit_id)?.name||"",session:unit?.name||"",selected_items};
 }
 export function newOrder({number,items,own=true,created_at=new Date().toISOString(),pickup_at=day()+" 11:30",scheduled=false,phone="0912345678",note=""}){
- return {id:crypto.randomUUID(),number,items,own,created_at,pickup_at,pickup_time:pickup_at.slice(-5),prepare_at:pickup_at,can_prepare:true,scheduled,customer_phone:phone,note,status:"NEW",total:items.reduce((n,x)=>n+x.price*x.qty,0)};
+ return {id:crypto.randomUUID(),number,items,own,created_at,pickup_at,pickup_time:pickup_at.slice(-5),scheduled,customer_phone:phone,note,status:"NEW",total:items.reduce((n,x)=>n+x.price*x.qty,0)};
 }
 export function setupCalendar(bookings,slug){
  const p=calendarPeriod(calendarState.calendarMode,calendarState.calendarAnchor);

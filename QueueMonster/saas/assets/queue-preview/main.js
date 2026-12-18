@@ -19,6 +19,7 @@ import {staffLayoutState} from "../../app/state/staffLayoutState.js";
 
 import * as F from "./scene-data.js";
 import {trialQueueAhead} from "./queue-position.js";
+import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
 import {syncBookingSubmitButtons,syncBookingPartyInput} from "../../app/customer-booking.js";
 import {bookingEditPartyFits} from "../../app/booking-edit.js";
 import {calendarPeriod} from "../../app/booking-calendar.js";
@@ -35,8 +36,11 @@ const slug="local-preview-"+scene,tenant={slug,name:F.names[scene],modules:{call
 const staffTabs=scene==="repair"?["queue"]:scene==="breakfast"?["orders"]:scene==="salon"?["bookings","calendar"]:["bookings","queue","calendar"];
 const customerTabs=scene==="repair"?["home","queue","mine","progress"]:scene==="breakfast"?["home","order","mine","detail"]:scene==="salon"?["home","reserve","mine","detail"]:["home","reserve","queue","mine","detail","progress"];
 let editResult=null,pendingEdit="",editError="";
-let bookings=[],orders=[],detailId="",detailKind="",staffSession="",bookingSeq=3,orderSeq=3,graceTimer=null,pickupFilter="all";
-const pickupVisible=()=>orders.filter(o=>o.status!=="NEW"||Date.now()-Date.parse(o.created_at)>=15000);
+let bookings=[],orders=[],staffOrders=[],detailId="",detailKind="",staffSession="",bookingSeq=3,orderSeq=3,pickupTimer=null,pickupFilter="all";
+const pickupVisible=(now=Date.now())=>orders.filter(o=>o.status!=="NEW"||now-Date.parse(o.created_at)>=15000);
+const pickupPreparation=(o,now)=>trialPreparation(o,F.pickupSettings.prep_minutes,now);
+const followsPreparation=(o,status)=>trialPickupStatusAllowed(status,o.can_prepare);
+const staffPickupOrders=(now=Date.now())=>pickupVisible(now).map(o=>({...o,...pickupPreparation(o,now)}));
 let tickets=[],mineId="demo-14",session="MORNING",history=[],alerts={},customerTab="progress",staffTab="queue",nextId=15;
 const today=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"});
 const inScope=(t,sid)=>scene!=="clinic"||t.service_session_id===sid;
@@ -78,26 +82,30 @@ function reset(){
  }
  customerTab=scene==="repair"?"progress":scene==="breakfast"?"order":scene==="clinic"?"detail":"reserve";staffTab=staffTabs[0];render("已重設試用資料。");
 }
-function sendBoard(){
+function sendBoard(visible=scene==="breakfast"?staffPickupOrders():[]){
  if(scene==="salon")return;
- if(scene==="breakfast"){const visible=pickupVisible();send(board.contentWindow,{type:"qm-pickup-preview",shop:tenant.name,ready:visible.filter(o=>o.status==="READY"),preparing:visible.filter(o=>["ACCEPTED","PREPARING"].includes(o.status)),pending:visible.filter(o=>o.status==="NEW").length});return}
+ if(scene==="breakfast"){send(board.contentWindow,{type:"qm-pickup-preview",shop:tenant.name,ready:visible.filter(o=>o.status==="READY"),preparing:visible.filter(o=>o.can_prepare&&["ACCEPTED","PREPARING"].includes(o.status)),pending:visible.filter(o=>o.status==="NEW").length});return}
  const msg={type:"qm-queue-preview",shop:tenant.name,current:current()?.number||"",upcoming:waiting().slice(0,5).map(t=>t.number)};
  if(scene==="clinic")msg.sessions=F.unitList.map(u=>{const sid=u.id+"-"+today();return {id:sid,unit:u.name,name:"門診",current:current(sid)?.number||"",next:waiting(sid).slice(0,5).map(t=>t.number),waiting:waiting(sid).length}});
  send(board.contentWindow,msg);
 }
 function setCustomerTab(tab){customerTab=tab;render()}
-function snapshot(){return {tickets,bookings,orders,detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts,customerTab,staffTab,editResult,canUndo:history.length>0,resetEpoch}}
+function snapshot(staffOrders=scene==="breakfast"?staffPickupOrders():[]){return {tickets,bookings,orders,staffOrders,detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts,customerTab,staffTab,editResult,canUndo:history.length>0,resetEpoch}}
 let remoteCanUndo=false,resetEpoch=0;
 function render(message=""){
  if(!pane){
-   const state=snapshot();
+   const now=Date.now();
+   const available=scene==="breakfast"?staffPickupOrders(now):[];
+   const state=snapshot(available);
    send(staffFrame.contentWindow,{type:"qm-preview-state",state});
    send(customerFrame.contentWindow,{type:"qm-preview-state",state});
-   sendBoard();
-   feedback.textContent=(message?message+"｜":"")+(scene==="breakfast"?"待接單 "+pickupVisible().filter(o=>o.status==="NEW").length+" 筆":scene==="salon"?"待報到 "+bookings.filter(b=>b.status==="CONFIRMED"&&!b.deleted_at).length+" 筆":"目前叫號："+(current()?.number||"尚未叫號")+"｜候位 "+waiting().length+" 組");
-   if(graceTimer)clearTimeout(graceTimer);
-   const next=Math.min(...orders.filter(o=>o.status==="NEW").map(o=>Date.parse(o.created_at)+15000).filter(x=>x>Date.now()));
-   if(Number.isFinite(next))graceTimer=setTimeout(()=>render("新訂單已交給店家"),Math.max(1,next-Date.now()+10));
+   sendBoard(available);
+   feedback.textContent=(message?message+"｜":"")+(scene==="breakfast"?"待接單 "+available.filter(o=>o.status==="NEW").length+" 筆":scene==="salon"?"待報到 "+bookings.filter(b=>b.status==="CONFIRMED"&&!b.deleted_at).length+" 筆":"目前叫號："+(current()?.number||"尚未叫號")+"｜候位 "+waiting().length+" 組");
+   if(pickupTimer)clearTimeout(pickupTimer);
+   const nextGrace=Math.min(...orders.filter(o=>o.status==="NEW").map(o=>Date.parse(o.created_at)+15000).filter(x=>x>now));
+   const nextPrep=Math.min(...orders.filter(o=>o.scheduled&&["NEW","ACCEPTED"].includes(o.status)).map(o=>pickupPreparation(o,now).at).filter(x=>x>now));
+   const next=Math.min(nextGrace,nextPrep);
+   if(Number.isFinite(next))pickupTimer=setTimeout(()=>render(Date.now()>=nextGrace?"新訂單已交給店家":""),Math.min(2147483647,Math.max(1,next-now+10)));
    return;
  }
  const open=tickets.filter(t=>!t.deleted_at&&!["COMPLETED","CANCELLED"].includes(t.status));
@@ -111,7 +119,7 @@ function render(message=""){
  if(scene==="clinic"){serviceUnitsState.unitConfig={multi:true,picker:true,linked:true,units:F.unitList,sessions:F.unitSessions(bookings,routeState.day)};serviceUnitsState.unitStaffSession=staffSession}
  if(scene==="salon")F.setupSlots(bookings);
  const catalog={settings:F.pickupSettings,items:F.food,slots:F.pickupSlots,orders:myOrders};
- if(scene==="breakfast"){F.pickupState.customer=catalog;F.pickupState.customerHistory={orders:myOrders,total:myOrders.length};F.pickupState.staff={settings:F.pickupSettings,orders:pickupVisible(),can_update:true}}
+ if(scene==="breakfast"){F.pickupState.customer=catalog;F.pickupState.customerHistory={orders:myOrders,total:myOrders.length};F.pickupState.staff={settings:F.pickupSettings,orders:staffOrders,can_update:true}}
  routeState.detailId=detailId;routeState.detailKind=detailKind;
  if(staffTab==="calendar")F.setupCalendar(bookings,slug);
  crossStoreState.crossLastSuccessAt=new Date().toISOString();crossStoreState.crossLastSuccessShop=slug;
@@ -121,8 +129,8 @@ function render(message=""){
  document.body.dataset.portal=pane;document.body.dataset.customerTab=pane==="customer"?customerTab:"";
  const scroll=window.scrollY;
  if(pane==="staff"){
-   const pickupHistory=pickupVisible().filter(o=>pickupFilter==="all"||(pickupFilter==="closed")===["PICKED_UP","CANCELLED","REJECTED"].includes(o.status));
-   root.innerHTML=renderStaffWorkspace(scene==="breakfast"?{data:{orders:pickupHistory,total:pickupHistory.length,page_size:25},filter:pickupFilter,page:1,status:"ready"}:null);
+   const pickupHistory=staffOrders.filter(o=>pickupFilter==="all"||(pickupFilter==="closed")===["PICKED_UP","CANCELLED","REJECTED"].includes(o.status));
+   root.innerHTML=renderStaffWorkspace(scene==="breakfast"?{data:{orders:pickupHistory,total:pickupHistory.length,page_size:25},filter:pickupFilter,page:1,status:"ready",allowsStatus:followsPreparation}:null);
    enhanceStaffUI();
    // Keep the real menu visible, but clearly mark out-of-scope features.
    for(const b of root.querySelectorAll('[data-nav="staff"]')){
@@ -170,7 +178,7 @@ function changeStatus(ticket,status){
  ticket.status=status;if(status==="WAITING"&&["HOLD","PASSED"].includes(previous)){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
 }
 // Parent is the sole owner of ticket data; children send user intents only.
-const staffActions=new Set(["staff-tab","staff-session","booking-status","booking-delete","pickup-status","unit-call","unit-recall","call","call-selected","recall","undo-staff","set-queue-session","save-number-prefix","reset-serial","status","delete"]);
+const staffActions=new Set(["staff-tab","staff-session","booking-status","booking-delete","pickup-status","pickup-refresh","unit-call","unit-recall","call","call-selected","recall","undo-staff","set-queue-session","save-number-prefix","reset-serial","status","delete"]);
 const customerActions=new Set(["create-booking","edit-salon-booking","cancel-booking","open-detail","detail-back","unit-take","pickup-order","pickup-cancel","hold-my-number","resume-my-number","cancel-my-number","queue-refresh","cross-refresh","cross-back","open-cross-ticket","take","save-queue-near-alert","customer-tab"]);
 const localStaff=new Set(["staff-show-more","noop-queue-session","apply-booking-filter","clear-booking-filter","calendar-mode","calendar-today","calendar-jump","calendar-day","calendar-prev","calendar-next","calendar-refresh","pickup-refresh","pickup-history-filter","pickup-history-retry","pickup-kitchen-toggle"]);
 const localCustomer=new Set(["book","book-final","book-back","unit-book-review","unit-book-final","unit-book-back","unit-choose","refresh-service-slots","cancel-my-book","open-cross-booking","open-cross-order","open-linked-ticket","pickup-method","pickup-qty","pickup-review","pickup-review-back","pickup-submit","pickup-refresh","pickup-repeat","detail-refresh","detail-history","customer-detail-back","detail-back","unit-home-select"]);
@@ -212,11 +220,23 @@ function command(source,el){
  if(action==="open-detail"){const row=(el.kind==="order"?orders:bookings).find(x=>x.id===el.id&&x.own&&!x.deleted_at);if(row){detailKind=el.kind;detailId=row.id;customerTab="detail";render()}return}
  if(action==="detail-back"){setCustomerTab("mine");return}
  if(action==="unit-take"){const u=F.unitSessions(bookings).find(x=>x.id===el.session&&x.date===today());if(!u||!Number.isInteger(el.party)||el.party<1||el.party>20||ownTickets().some(t=>t.service_session_id===u.id&&["WAITING","HOLD","CALLED"].includes(t.status)))return;save();const t=makeTicket(nextId++,"clinic-new-"+nextId,true,el.party);Object.assign(t,{number:"C"+(u.unit_id==="unit2"?2:1)+"-"+nextId,service_session_id:u.id,unit:F.unitList.find(x=>x.id===u.unit_id)?.name,session:u.name});tickets.push(t);mineId=t.id;customerTab="progress";render("已取得候診號碼");return}
- if(action==="pickup-status"||action==="pickup-cancel"){const o=orders.find(x=>x.id===el.id);if(!o)return;if(action==="pickup-cancel"){if(!o.own||o.status!=="NEW"||Date.now()-Date.parse(o.created_at)>=15000)return;save();o.status="CANCELLED"}else{if(!pickupVisible().includes(o)||!["NEW","ACCEPTED","PREPARING","READY","PICKED_UP","REJECTED","CANCELLED"].includes(el.value))return;save();o.status=el.value}render("取餐進度已同步");return}
+ if(action==="pickup-refresh"){render();return}
+ if(action==="pickup-status"||action==="pickup-cancel"){
+  const o=orders.find(x=>x.id===el.id);if(!o)return;
+  if(action==="pickup-cancel"){
+   if(!o.own||o.status!=="NEW"||Date.now()-Date.parse(o.created_at)>=15000)return;
+   save();o.status="CANCELLED";
+  }else{
+   if(!pickupVisible().includes(o)||!["NEW","ACCEPTED","PREPARING","READY","PICKED_UP","REJECTED","CANCELLED"].includes(el.value))return;
+   if(!followsPreparation(pickupPreparation(o),el.value)){render("尚未到建議製作時間");return}
+   save();o.status=el.value;
+  }
+  render("取餐進度已同步");return
+ }
  if(action==="pickup-order"){
   if(scene!=="breakfast"||!F.isValidTaiwanPhone(el.phone)||!Array.isArray(el.items)||el.method==="scheduled"&&(el.day<today()||!F.pickupSlots.some(x=>x.time===el.slot)||Date.parse(el.day+"T"+el.slot+":00+08:00")<=Date.now())){render("請確認取餐日期與時間");return;}
   const items=el.items.map(x=>{const item=F.food.find(i=>i.id===x.id);return item&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=20?{...item,qty:x.qty}:null}).filter(Boolean);
-  if(!items.length)return;save();const o=F.newOrder({number:"B"+String(orderSeq++).padStart(3,"0"),items,phone:el.phone,note:String(el.note||"").slice(0,200),scheduled:el.method==="scheduled",pickup_at:el.method==="scheduled"?el.day+" "+el.slot:today()+" "+new Date(Date.now()+600000).toLocaleTimeString("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit"})});orders.push(o);detailKind="order";detailId=o.id;customerTab="detail";render("已送出訂單 "+o.number+"，15 秒後店家收到");return
+  if(!items.length)return;save();const o=F.newOrder({number:"B"+String(orderSeq++).padStart(3,"0"),items,phone:el.phone,note:String(el.note||"").slice(0,200),scheduled:el.method==="scheduled",pickup_at:el.method==="scheduled"?el.day+" "+el.slot:trialPickupMinute(Date.now()+F.pickupSettings.prep_minutes*60000)});orders.push(o);detailKind="order";detailId=o.id;customerTab="detail";render("已送出訂單 "+o.number+"，15 秒後店家收到");return
  }
  if(action==="status"){if(["WAITING","HOLD","CALLED","PASSED","COMPLETED","CANCELLED"].includes(el.value))changeStatus(ticket,el.value);return}
  if(action==="delete"){if(ticket){save();ticket.deleted_at=el.checked?new Date().toISOString():null;render("已更新號碼牌顯示狀態。")}return}
@@ -248,7 +268,7 @@ if(pane){
   const st=event.data.state;if(!st||!Array.isArray(st.tickets))return;
   const priorTab=customerTab;
   if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL"}
-  ({tickets,bookings,orders,detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;
+  ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;
   if(pane==="customer"&&scene==="salon"){
    const B=F.bookingState;
    if(customerTab!=="detail"||detailKind!=="reservation"||detailId!==B.editingBookingId||
@@ -304,7 +324,7 @@ if(pane){
   if(act==="pickup-status"){intent({act,id:el.dataset.id,value:el.dataset.status});return}
   if(act==="pickup-history-filter"){pickupFilter=el.dataset.filter;render();return}
   if(act==="pickup-kitchen-toggle"){P.kitchenMode=!P.kitchenMode;render();return}
-  if(["pickup-refresh","pickup-history-retry"].includes(act)){render();return}
+  if(["pickup-refresh","pickup-history-retry"].includes(act)){if(pane==="staff")intent({act:"pickup-refresh"});else render();return}
   if(act==="apply-booking-filter"||act==="clear-booking-filter"){staffHistoryState.staffBookingSearch=act==="clear-booking-filter"?"":$("staff-booking-search")?.value||"";staffHistoryState.staffBookingDateFilter=act==="clear-booking-filter"?"all":$("staff-booking-date")?.value||"all";staffHistoryState.staffBookingStatusFilter=act==="clear-booking-filter"?"all":$("staff-booking-status")?.value||"all";render();return}
   if(act.startsWith("calendar-")&&localStaff.has(act)){const C=F.calendarState;if(act==="calendar-mode")C.calendarMode=el.dataset.mode;else if(act==="calendar-today")C.calendarAnchor=today();else if(act==="calendar-jump")C.calendarAnchor=$("calendar-jump-date").value||today();else if(act==="calendar-day"){C.calendarAnchor=el.dataset.date;C.calendarMode="day"}else if(act==="calendar-prev"||act==="calendar-next"){const dir=act==="calendar-prev"?-1:1;const d=new Date(C.calendarAnchor+"T12:00:00Z");if(C.calendarMode==="month")d.setUTCMonth(d.getUTCMonth()+dir);else d.setUTCDate(d.getUTCDate()+dir*(C.calendarMode==="week"?7:1));C.calendarAnchor=d.toISOString().slice(0,10)}render();return}
   if(act==="staff-show-more"&&pane==="staff"){const key=el.dataset.listKey;staffViewState.staffVisibleLimits.set(key,(staffViewState.staffVisibleLimits.get(key)||12)+12);render();return}
