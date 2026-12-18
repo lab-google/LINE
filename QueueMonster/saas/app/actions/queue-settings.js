@@ -5,7 +5,7 @@ import {merchantBrandState} from "../state/merchantBrandState.js";
 import {staffState} from "../state/staffState.js";
 import {serviceUnitsState} from "../state/serviceUnitsState.js";
 
-import {queueSessionName} from "./../shared-ui.js";
+import {queueSessionName,showActionFeedback} from "./../shared-ui.js";
 import {act,rpc,val} from "./../data-loading.js";
 import {render} from "./../staff-layout.js";
 import {acknowledgeStaffCustomerFlagDraft,currentStaffCustomerBookRows,rememberStaffCustomerFlagDraft} from "../staff/customer-book.js";
@@ -16,8 +16,13 @@ if(a==="noop-queue-session"){return true;}
    const session=b.dataset.sessionCode;
    if(!["MORNING","AFTERNOON","EVENING","REST"].includes(session))return true;
    const shop=routeState.slug,actor=authState.session?.user?.id;
-   const current=()=>shop&&actor&&b.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&authState.session?.user?.id===actor;
-   if(!current()||!confirm("切換至「"+queueSessionName(session)+"」？只影響新取號，不會重設既有號碼。"))return true;
+   const current=()=>shop&&actor&&b.isConnected&&routeState.view==="staff"&&routeState.slug===shop&&
+     authState.session?.user?.id===actor&&staffState.staff?.tenant?.slug===shop;
+   if(!current()){
+     showActionFeedback("目前門市資料尚未載入，請重新整理後再切換場次。","error");
+     return true;
+   }
+   if(!confirm("切換至「"+queueSessionName(session)+"」？只影響新取號，不會重設既有號碼。"))return true;
    await act(async()=>{
      if(!current())throw Error("門市或登入已切換，未送出場次變更。");
      const receipt=await rpc("so_set_queue_session",{p_slug:shop,p_session:session});
