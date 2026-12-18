@@ -38,7 +38,7 @@ export function rememberCreatedGroupDraft(id,cart){
 }
 export function clearPickupGroupDraft(state){
  scope="";sequence++;ready=false;baseline=null;createdDraft=null;
- state.groupId="";state.groupData=null;state.cart={};state.configuringItemId="";state.confirming=false;
+ state.groupId="";state.groupData=null;state.cart={};state.note="";state.configuringItemId="";state.confirming=false;
 }
 export async function loadPickupGroupDraft(state){
  const id=groupIdFromPage(),key=keyFor(id);
