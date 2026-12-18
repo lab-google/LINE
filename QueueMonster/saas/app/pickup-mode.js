@@ -91,7 +91,7 @@ export async function loadPickupData(){
       customerPickupActor=authState.session?.user?.id;customerHistoryScope=null;customerHistoryRead++;
       invalidatePickupCatalog();
       pickupState.customer=null;pickupState.customerSlug=routeState.slug;pickupState.groupId="";pickupState.groupData=null;couponState.code="";couponState.preview=null;
-      pickupState.cart={};pickupState.slot="";pickupState.method="scheduled";pickupState.confirming=false;pickupState.phoneType="mobile";pickupState.phone="";pickupState.phoneArea="02";pickupState.phoneLocal="";pickupState.customerHistory=null;pickupState.customerHistoryPage=1
+      pickupState.cart={};pickupState.note="";pickupState.configuringItemId="";pickupState.slot="";pickupState.method="scheduled";pickupState.confirming=false;pickupState.phoneType="mobile";pickupState.phone="";pickupState.phoneArea="02";pickupState.phoneLocal="";pickupState.customerHistory=null;pickupState.customerHistoryPage=1
     }
     const historyRead=readCustomerPickupHistory();
     if(!visiblePickupCatalog(pickupState).data||routeState.customerTab==="order")await readPickupCatalog(pickupState,rpc);
