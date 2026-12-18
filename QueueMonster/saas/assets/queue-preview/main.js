@@ -18,6 +18,7 @@ import {staffViewState} from "../../app/state/staffViewState.js";
 import {staffLayoutState} from "../../app/state/staffLayoutState.js";
 
 import * as F from "./scene-data.js";
+import {trialQueueAhead} from "./queue-position.js";
 import {syncBookingSubmitButtons,syncBookingPartyInput} from "../../app/customer-booking.js";
 import {bookingEditPartyFits} from "../../app/booking-edit.js";
 import {calendarPeriod} from "../../app/booking-calendar.js";
@@ -43,7 +44,7 @@ const current=(sid=staffSession)=>tickets.find(t=>!t.deleted_at&&t.status==="CAL
 const waiting=(sid=staffSession)=>tickets.filter(t=>!t.deleted_at&&t.status==="WAITING"&&inScope(t,sid));
 const find=id=>tickets.find(t=>t.id===id);
 const ownTickets=()=>tickets.filter(t=>t.own&&!t.deleted_at);
-const mine=t=>t?{...t,date:t.day,slug,shop_name:tenant.name,current:current(t.service_session_id)?.number||"",ahead:t.status==="WAITING"?waiting(t.service_session_id).findIndex(x=>x.id===t.id):null}:null;
+const mine=t=>t?{...t,date:t.day,slug,shop_name:tenant.name,current:current(t.service_session_id)?.number||"",ahead:trialQueueAhead(t,tickets,x=>inScope(x,t.service_session_id))}:null;
 const makeTicket=(n,id,own=false,party=1)=>({id,number:tenant.queue_prefix+String(n).padStart(3,"0"),status:"WAITING",name:own?"示範顧客":"顧客 "+n,day:today(),date:today(),party,source:"WALK_IN",created_at:new Date().toISOString(),own});
 initializeRouteState();
 initializeSharedUi();
