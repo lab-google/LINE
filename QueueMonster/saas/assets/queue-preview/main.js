@@ -23,6 +23,8 @@ import {readStaffBookingFilters} from "../../app/staff-history.js";
 import {existingUnitTicket} from "../../app/active-unit-ticket.js";
 import {trialQueueAhead} from "./queue-position.js";
 import {trialSelectedCallProblem} from "./repair-selected-call.js";
+import {scheduleQueueHoldRefresh} from "../../app/staff/queue-eligibility.js";
+import {repairTrialHoldUntil,repairTrialQueueForCall} from "./repair-queue-hold.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
@@ -161,6 +163,7 @@ function render(message=""){
    const pickupHistory=staffOrders.filter(o=>pickupFilter==="all"||(pickupFilter==="closed")===["PICKED_UP","CANCELLED","REJECTED"].includes(o.status));
    root.innerHTML=renderStaffWorkspace(scene==="breakfast"?{data:{orders:pickupHistory,total:pickupHistory.length,page_size:25},filter:pickupFilter,page:1,status:"ready",allowsStatus:followsPreparation}:null);
    enhanceStaffUI();
+   if(scene==="repair"&&staffTab==="queue")scheduleQueueHoldRefresh(render);
    if(scene==="salon"&&staffTab==="bookings"&&bookingRestoreError){
     const id=CSS.escape(bookingRestoreError.id);
     const card=root.querySelector('[data-delete-kind="reservation"][data-id="'+id+'"]')?.closest(".staff-record");
@@ -236,6 +239,10 @@ function render(message=""){
     }
     if(pickupSubmitRequest){const submit=panel?.querySelector('[data-act="pickup-submit"]');if(submit)submit.disabled=true}
    }
+   if(scene==="repair"&&visible?.status==="HOLD"&&visible.hold_until){
+    const end=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(visible.hold_until));
+    root.querySelector(".queue-board-note")?.append(" 試用保留至 "+end+"（台灣時間）；到期不會直接叫號，店家下一次一般叫號時會排回隊尾。");
+   }
    syncPickupCancellationClock();
    if(!mineId){for(const b of root.querySelectorAll('[data-act="cross-current-store"]'))b.disabled=true}
  }else root.replaceChildren();
@@ -256,15 +263,20 @@ function render(message=""){
  window.scrollTo(0,scroll);
  if(pane){const n=Math.ceil(root.getBoundingClientRect().height+parseFloat(getComputedStyle(root).marginTop||0)+parseFloat(getComputedStyle(root).marginBottom||0)+32);send(parent,{type:"qm-preview-pane-height",height:n})}
 }
+function applyCall(ticket){
+ const prior=current(ticket.service_session_id);if(prior)prior.status="PASSED";
+ ticket.status="CALLED";render("已叫號 "+ticket.number+"，三端同步更新。");
+}
 function call(ticket){
  if(!ticket||ticket.deleted_at||ticket.status!=="WAITING")return;
- save();const prior=current(ticket.service_session_id);if(prior)prior.status="PASSED";ticket.status="CALLED";render("已叫號 "+ticket.number+"，三端同步更新。");
+ save();applyCall(ticket);
 }
 function changeStatus(ticket,status){
  if(!ticket||ticket.deleted_at||ticket.status===status||scene==="clinic"&&!trialClinicQueueStatusAllowed(ticket,status,bookings))return;
  const blocker=repairConflict(ticket,status);
  if(blocker){render(repairConflictMessage(ticket,blocker));return;}
  const previous=ticket.status;save();if(ticket.withdrawn_by_booking)ticket.withdrawn_by_booking=false;if(status==="CALLED"){const prior=current(ticket.service_session_id);if(prior&&prior!==ticket)prior.status="PASSED"}
+ if(scene==="repair"&&(status==="HOLD"||previous==="HOLD"))ticket.hold_until=status==="HOLD"?repairTrialHoldUntil():null;
  ticket.status=status;if(status==="WAITING"&&(["HOLD","PASSED"].includes(previous)||scene==="repair"&&["CANCELLED","COMPLETED"].includes(previous))){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
 }
 function syncClinicBookingQueue(booking){
@@ -385,7 +397,13 @@ function command(source,el){
   render("已更新號碼牌顯示狀態。");return
  }
  if(action==="customer-tab"){if(customerTabs.includes(el.tab))setCustomerTab(el.tab);return}
- if(action==="call")call(waiting()[0]); else if(action==="call-selected"){
+ if(action==="call"){
+  if(scene==="repair"){
+   const nextQueue=repairTrialQueueForCall(tickets);
+   const next=nextQueue.find(t=>!t.deleted_at&&t.status==="WAITING");
+   if(next){save();tickets=nextQueue;applyCall(next)}
+  }else call(waiting()[0]);
+ }else if(action==="call-selected"){
   if(!supportsSelectedCall())return;
   const problem=trialSelectedCallProblem(ticket,current(),el.reason);
   if(problem){render(problem);return}
