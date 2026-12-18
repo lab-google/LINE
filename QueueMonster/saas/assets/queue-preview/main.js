@@ -27,7 +27,7 @@ import {trialScheduledPickupSlots} from "./pickup-availability.js";
 import {salonCountsTowardCapacity,salonSlotRemaining} from "./salon-capacity.js";
 import {syncBookingSubmitButtons,syncBookingPartyInput} from "../../app/customer-booking.js";
 import {bookingEditPartyFits} from "../../app/booking-edit.js";
-import {calendarPeriod} from "../../app/booking-calendar.js";
+import {calendarShiftAnchor} from "../../app/booking-calendar.js";
 import {syncPickupCancellationClock} from "../../app/pickup-cancel-window.js";
 const $=id=>document.getElementById(id);
 const root=$("root"),board=$("board-preview"),feedback=$("preview-feedback"),shell=$("preview-shell");
@@ -455,7 +455,7 @@ if(pane){
   if(act==="pickup-kitchen-toggle"){P.kitchenMode=!P.kitchenMode;render();return}
   if(["pickup-refresh","pickup-history-retry"].includes(act)){if(pane==="staff")intent({act:"pickup-refresh"});else render();return}
   if(act==="apply-booking-filter"||act==="clear-booking-filter"){staffHistoryState.staffBookingSearch=act==="clear-booking-filter"?"":$("staff-booking-search")?.value||"";staffHistoryState.staffBookingDateFilter=act==="clear-booking-filter"?"all":$("staff-booking-date")?.value||"all";staffHistoryState.staffBookingStatusFilter=act==="clear-booking-filter"?"all":$("staff-booking-status")?.value||"all";render();return}
-  if(act.startsWith("calendar-")&&localStaff.has(act)){const C=F.calendarState;if(act==="calendar-mode")C.calendarMode=el.dataset.mode;else if(act==="calendar-today")C.calendarAnchor=today();else if(act==="calendar-jump")C.calendarAnchor=$("calendar-jump-date").value||today();else if(act==="calendar-day"){C.calendarAnchor=el.dataset.date;C.calendarMode="day"}else if(act==="calendar-prev"||act==="calendar-next"){const dir=act==="calendar-prev"?-1:1;const d=new Date(C.calendarAnchor+"T12:00:00Z");if(C.calendarMode==="month")d.setUTCMonth(d.getUTCMonth()+dir);else d.setUTCDate(d.getUTCDate()+dir*(C.calendarMode==="week"?7:1));C.calendarAnchor=d.toISOString().slice(0,10)}render();return}
+  if(act.startsWith("calendar-")&&localStaff.has(act)){const C=F.calendarState;if(act==="calendar-mode")C.calendarMode=el.dataset.mode;else if(act==="calendar-today")C.calendarAnchor=today();else if(act==="calendar-jump")C.calendarAnchor=$("calendar-jump-date").value||today();else if(act==="calendar-day"){C.calendarAnchor=el.dataset.date;C.calendarMode="day"}else if(act==="calendar-prev"||act==="calendar-next"){C.calendarAnchor=calendarShiftAnchor(C.calendarMode,C.calendarAnchor,act==="calendar-prev"?-1:1)}render();return}
   if(act==="staff-show-more"&&pane==="staff"){const key=el.dataset.listKey;staffViewState.staffVisibleLimits.set(key,(staffViewState.staffVisibleLimits.get(key)||12)+12);render();return}
   if(act==="reset-serial"&&!confirm("重置試用流水號？既有號碼不變。"))return;
   intent({act,id:el.dataset.id,sessionCode:el.dataset.sessionCode,ticket:el.dataset.ticket,party:Number($("customer-queue-party")?.value||queueState.queuePartySize),threshold:Number($("queue-near-alert-threshold")?.value||0),prefix:$("prefix-queue")?.value||""});
