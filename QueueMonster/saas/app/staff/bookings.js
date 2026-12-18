@@ -6,6 +6,7 @@ import {staffHistoryState} from "../state/staffHistoryState.js";
 
 import {box,btn,esc,field,formatTaipeiCreated,selectedItemsHtml,staffDeletePicker,staffStatusPicker,stat,tag,taipei} from "../shared-ui.js";
 import {historyBookingResultHtml,staffBookingPanelMatches} from "../staff-history.js";
+import {staffBookingDraftPending,staffBookingFilterDraft} from "../staff-booking-draft.js";
 import {numberSettingsPanel} from "../number-settings.js";
 
 import {staffListPage} from "../staff-list.js";
@@ -13,6 +14,7 @@ import {canUndoStaffChange} from "./undo-status.js";
 
 export function renderStaffBookings({openBookings,doneBookings,deletedBookings,isManager,pendingBookings,t,html}){
  const historyDraft=historyFilterDraft(),historyDirty=historyNeedsSearch(historyDraft);
+ const filterDraft=staffBookingFilterDraft();
   const visibleOpen=openBookings.filter(staffBookingPanelMatches);
   const visibleDone=doneBookings.filter(staffBookingPanelMatches);
   const visibleDeleted=deletedBookings.filter(staffBookingPanelMatches);
@@ -33,14 +35,15 @@ export function renderStaffBookings({openBookings,doneBookings,deletedBookings,i
       (serviceUnitsState.unitConfig.units||[]).map(u=>'<option value="'+esc(u.id)+'" '+(bookingState.bookingUnitFilter===u.id?'selected':'')+'>'+esc(u.name)+'</option>').join("")+
       '</select>'):"")+
    box("搜尋與篩選預約",'<p class="small">篩選目前已載入的資料：未結案及最近 '+staffHistoryState.staffHistoryDays+' 天已處理紀錄。其餘請使用「完整預約歷史」。CSV 包含目前服務單位和已套用條件下的全部結果，不限這一頁。</p>'+
-    '<div class="grid3"><div>'+field("搜尋預約編號、姓名或服務","staff-booking-search",staffHistoryState.staffBookingSearch,"search",'placeholder="輸入關鍵字"')+'</div>'+
+    '<div class="grid3"><div>'+field("搜尋預約編號、姓名或服務","staff-booking-search",filterDraft.search,"search",'placeholder="輸入關鍵字" maxlength="100"')+'</div>'+
     '<div><label for="staff-booking-date">預約日期</label><select id="staff-booking-date" class="field">'+
-     [["all","全部日期"],["today","今天"],["tomorrow","明天"],["next7","未來 7 天"]].map(([id,label])=>'<option value="'+id+'" '+(staffHistoryState.staffBookingDateFilter===id?"selected":"")+'>'+label+'</option>').join("")+'</select></div>'+
+     [["all","全部日期"],["today","今天"],["tomorrow","明天"],["next7","未來 7 天"]].map(([id,label])=>'<option value="'+id+'" '+(filterDraft.date===id?"selected":"")+'>'+label+'</option>').join("")+'</select></div>'+
     '<div><label for="staff-booking-status">預約狀態</label><select id="staff-booking-status" class="field">'+
-     [["all","全部狀態"],["CONFIRMED","已預約"],["CHECKED_IN","已報到"],["COMPLETED","已完成"],["NO_SHOW","未到"],["CANCELLED","已取消"]].map(([id,label])=>'<option value="'+id+'" '+(staffHistoryState.staffBookingStatusFilter===id?"selected":"")+'>'+label+'</option>').join("")+'</select></div></div>'+
+     [["all","全部狀態"],["CONFIRMED","已預約"],["CHECKED_IN","已報到"],["COMPLETED","已完成"],["NO_SHOW","未到"],["CANCELLED","已取消"]].map(([id,label])=>'<option value="'+id+'" '+(filterDraft.status===id?"selected":"")+'>'+label+'</option>').join("")+'</select></div></div>'+
     '<div class="staff-actionbar">'+btn("套用篩選","apply-booking-filter","primary")+
     btn("清除篩選","clear-booking-filter","outline")+
-    (isManager?btn("匯出篩選結果 CSV","export-bookings","secondary"):"")+'</div>')+
+    (isManager?btn("匯出篩選結果 CSV","export-bookings","secondary"):"")+'</div>'+
+    '<p id="staff-booking-filter-draft" class="muted" role="status"'+(staffBookingDraftPending(filterDraft)?"":" hidden")+'>有尚未套用的條件；下方仍顯示上次套用的結果。</p>')+
    '<div class="grid4" style="margin-bottom:16px">'+stat("待處理預約",openBookings.length)+stat("待報到",pendingBookings.length)+
     stat("已報到未結案",openBookings.filter(x=>x.status==="CHECKED_IN").length)+stat("已處理預約",doneBookings.length)+'</div>'+
    box("預約管理方式",'<p class="muted">未結案預約跨日保留；可更正狀態。</p>'+

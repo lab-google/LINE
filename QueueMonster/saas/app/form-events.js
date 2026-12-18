@@ -1,5 +1,6 @@
 import {staffUndoOperatorScope} from "./staff/undo-status.js";
 import {serviceRuleResourceOptions} from "./staff/menu.js";
+import {trackStaffBookingDraft} from "./staff-booking-draft.js";
 import {trackHistoryFilterInput} from "./history-booking-filters.js";
 import {authState} from "./state/authState.js";
 import {bookingState} from "./state/bookingState.js";
@@ -35,6 +36,7 @@ export function initializeFormEvents(){
 document.addEventListener("input",ev=>{
  const el=ev.target;
  trackHistoryFilterInput(el);
+ trackStaffBookingDraft(el);
  if(["customer-flag-tags","customer-flag-notes","customer-flag-blacklisted","customer-flag-block"].includes(el?.id))rememberStaffCustomerFlagDraft();
  if(el?.id==="customer-party")syncBookingPartyInput(el.value);
  if(el?.id==="customer-book-name"||el?.id==="customer-book-phone"){
@@ -47,6 +49,7 @@ document.addEventListener("input",ev=>{
 document.addEventListener("change",async ev=>{
  const el=ev.target;
  trackHistoryFilterInput(el);
+ trackStaffBookingDraft(el);
  if(el.dataset.menuChoice){
    const flow=el.dataset.menuChoice;
    const list=flow==="booking"?bookingState.bookingChosenItems:flow==="queue"?queueState.queueChosenItems:bookingState.editChosenItems;

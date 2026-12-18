@@ -75,11 +75,11 @@ if(a==="pickup-calendar-prev"||a==="pickup-calendar-next"){
    const filters=readStaffBookingFilters(val);
    staffHistoryState.staffBookingSearch=filters.search;
    staffHistoryState.staffBookingDateFilter=filters.date;
-   staffHistoryState.staffBookingStatusFilter=filters.status;
+   staffHistoryState.staffBookingStatusFilter=filters.status;staffHistoryState.bookingFilterDraft=null;
    render();return true;
  }
  if(a==="clear-booking-filter"){
-   staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";
+   staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";staffHistoryState.bookingFilterDraft=null;
    render();return true;
  }
  if(a==="export-bookings"){

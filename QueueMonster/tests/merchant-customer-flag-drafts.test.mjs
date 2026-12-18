@@ -7,7 +7,7 @@ async function fixture(){
  const state={staff:{tenant:{slug:"qa"},role:"OWNER"},staffTab:"customers",customerFlagSelected:"a"};
  const route={slug:"qa",view:"staff",$:id=>els[id]},args={staffState:state,routeState:route,authState:{session:{user:{id:"owner"}}},authReady:()=>true,
    render:()=>{},esc:String,btn:(name,action)=>name+action,field:(l,id,y)=>y,
-   trackHistoryFilterInput:()=>{},document:{addEventListener:(k,fn)=>listeners[k]=fn},
+   trackHistoryFilterInput:()=>{},trackStaffBookingDraft:()=>{},document:{addEventListener:(k,fn)=>listeners[k]=fn},
    act:async fn=>{try{feedback.push(await fn())}catch(e){feedback.push(e.message)}},
    rpc:async (n,args)=>{writes.push(args);if(reply instanceof Error)throw reply;return await reply;},val:id=>els[id]?.value?.trim()||""};
  const app=new Function(...Object.keys(args),code+"\nreturn {initializeFormEvents,refreshStaffCustomerBook,renderStaffCustomerBook,handleQueueSettings,invalidateStaffCustomerBookRead};")(...Object.values(args));
