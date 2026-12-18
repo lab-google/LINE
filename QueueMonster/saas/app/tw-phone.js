@@ -9,9 +9,10 @@ export function pickupPhoneInputValue(value,type){
   const parsed=normalizeTaiwanPhone(text);
   if(/^09[0-9]{8}$/.test(parsed))return parsed;
   // Keep an incomplete or invalid international number invalid rather than truncating it into a different phone.
-  return text.trim().slice(0,32);
+  return text.trim();
  }
- return text.replace(/[^0-9]/g,"").slice(0,type==="mobile"?10:8);
+ // Remove only presentation separators. Keep extra digits or extension text invalid.
+ return text.trim().replace(/[\s()-]/g,"");
 }
 
 export function normalizeTaiwanPhone(input){

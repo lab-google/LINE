@@ -59,3 +59,13 @@ test("pickup editor accepts formatted and full-width phones without weakening va
  for(const x of ["+886 9123456789","+886 23456789","+1 912345678"])
   assert.match(pickupPhoneInputValue(x,"mobile"),/^\+/);
 });
+
+test("invalid pasted contact is never transformed into a different valid number",async()=>{
+ const {isValidTaiwanPhoneParts}=await import("../saas/app/tw-phone.js");
+ for(const input of ["09123456789","0912345678 分機2","0912345678x","0912-345-6789"]){
+  assert.equal(isValidTaiwanPhoneParts("mobile",pickupPhoneInputValue(input,"mobile")),false,input);
+ }
+ for(const input of ["234567899","2345-6789#","2345-6789 分機2"]){
+  assert.equal(isValidTaiwanPhoneParts("landline","", "02",pickupPhoneInputValue(input,"landline")),false,input);
+ }
+});
