@@ -35,7 +35,7 @@ const send=(target,data)=>target?.postMessage(data,location.origin);
 const slug="local-preview-"+scene,tenant={slug,name:F.names[scene],modules:{calling:["repair","clinic"].includes(scene),queue:["repair","clinic"].includes(scene),reservation:["salon","clinic"].includes(scene)},menu_queue_mode:"DISABLED",menu_booking_mode:scene==="salon"?"OPTIONAL":"DISABLED",queue_prefix:"R",queue_last_number:14};
 const staffTabs=scene==="repair"?["queue"]:scene==="breakfast"?["orders"]:scene==="salon"?["bookings","calendar"]:["bookings","queue","calendar"];
 const customerTabs=scene==="repair"?["home","queue","mine","progress"]:scene==="breakfast"?["home","order","mine","detail"]:scene==="salon"?["home","reserve","mine","detail"]:["home","reserve","queue","mine","detail","progress"];
-let editResult=null,pendingEdit="",editError="";
+let editResult=null,pendingEdit="",editError="",pickupRepeatNotice="";
 let bookings=[],orders=[],staffOrders=[],detailId="",detailKind="",staffSession="",bookingSeq=3,orderSeq=3,pickupTimer=null,pickupFilter="all";
 const pickupVisible=(now=Date.now())=>orders.filter(o=>o.status!=="NEW"||now-Date.parse(o.created_at)>=15000);
 const pickupPreparation=(o,now)=>trialPreparation(o,F.pickupSettings.prep_minutes,now);
@@ -151,6 +151,11 @@ function render(message=""){
      slots:F.salonSlots(bookings,F.bookingState.editDate,editId),error:editError,pending:!!pendingEdit
    }:null;
    root.innerHTML=customerRender({data:progress,at:new Date().toISOString()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false}:null,previewEdit);
+   if(scene==="breakfast"&&customerTab==="order"&&pickupRepeatNotice){
+    const notice=document.createElement("p");notice.className="notice";notice.setAttribute("role","status");
+    notice.textContent=pickupRepeatNotice;
+    root.querySelector("[data-pickup-review-controls]")?.prepend(notice);
+   }
    syncPickupCancellationClock();
    if(!mineId){for(const b of root.querySelectorAll('[data-act="cross-current-store"]'))b.disabled=true}
  }else root.replaceChildren();
@@ -267,7 +272,7 @@ if(pane){
   if(event.origin!==location.origin||event.source!==parent||event.data?.type!=="qm-preview-state")return;
   const st=event.data.state;if(!st||!Array.isArray(st.tickets))return;
   const priorTab=customerTab;
-  if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL"}
+  if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;pickupRepeatNotice="";staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL"}
   ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;
   if(pane==="customer"&&scene==="salon"){
    const B=F.bookingState;
@@ -316,11 +321,23 @@ if(pane){
   if(act==="open-linked-ticket"){intent({act:"open-cross-ticket",ticket:el.dataset.ticket});return}
   if(act==="detail-history"||act==="customer-detail-back"||act==="detail-back"){intent({act:"detail-back"});return}
   if(act==="pickup-method"){P.method=el.dataset.value;P.confirming=false;render();return}
-  if(act==="pickup-qty"){if(Number(el.dataset.delta)>0)F.pickupAdd(P.cart,el.dataset.id);else F.pickupRemove(P.cart,el.dataset.id);P.confirming=false;render();return}
+  if(act==="pickup-qty"){pickupRepeatNotice="";if(Number(el.dataset.delta)>0)F.pickupAdd(P.cart,el.dataset.id);else F.pickupRemove(P.cart,el.dataset.id);P.confirming=false;render();return}
   if(act==="pickup-review"){if(!F.isValidTaiwanPhone(F.pickupContactPhone(P))||!F.pickupSelectedSlotOpen(P)||P.method==="scheduled"&&Date.parse(P.day+"T"+P.slot+":00+08:00")<=Date.now()){alert("請確認聯絡電話與取餐時段");return}P.confirming=true;render();return}
   if(act==="pickup-review-back"){P.confirming=false;render();return}
-  if(act==="pickup-submit"){if(!F.isValidTaiwanPhone(F.pickupContactPhone(P))||!F.pickupSelectedSlotOpen(P)||P.method==="scheduled"&&Date.parse(P.day+"T"+P.slot+":00+08:00")<=Date.now()){alert("請確認聯絡電話及未來取餐時段");return}intent({act:"pickup-order",items:F.pickupEntries(P.cart),phone:F.pickupContactPhone(P),note:P.note,method:P.method,day:P.day,slot:P.slot});P.cart={};P.confirming=false;return}
-  if(act==="pickup-repeat"){const o=orders.find(x=>x.id===el.dataset.id&&x.own);if(o){for(const x of o.items)F.pickupAdd(P.cart,x.id,[],x.qty);intent({act:"customer-tab",tab:"order"})}return}
+  if(act==="pickup-submit"){if(!F.isValidTaiwanPhone(F.pickupContactPhone(P))||!F.pickupSelectedSlotOpen(P)||P.method==="scheduled"&&Date.parse(P.day+"T"+P.slot+":00+08:00")<=Date.now()){alert("請確認聯絡電話及未來取餐時段");return}intent({act:"pickup-order",items:F.pickupEntries(P.cart),phone:F.pickupContactPhone(P),note:P.note,method:P.method,day:P.day,slot:P.slot});P.cart={};P.confirming=false;pickupRepeatNotice="";return}
+  if(act==="pickup-repeat"){
+   const order=scene==="breakfast"&&customerTab==="order"&&orders.find(x=>x.id===el.dataset.id&&x.own);
+   if(!order)return;
+   const {cart,skipped}=F.pickupRestoreOrder(order.items,F.food);
+   const keys=Object.keys(cart),priorKeys=Object.keys(P.cart);
+   if(!keys.length){pickupRepeatNotice="原訂單沒有仍可訂購的餐點；目前的草稿已保留。";render();return}
+   const same=keys.length===priorKeys.length&&keys.every(key=>cart[key].qty===P.cart[key]?.qty);
+   if(((!same&&priorKeys.length)||P.note)&&!confirm("要用原單可訂的餐點取代目前的購物車和備註嗎？不會送出訂單。"))return;
+   P.cart=cart;P.note="";P.confirming=false;
+   pickupRepeatNotice="已帶入 "+order.number+" 的餐點；請確認內容後再送出。"+
+    (skipped?" 有 "+skipped+" 項因停售、缺貨或規格變動無法完整帶入。":"");
+   render();return
+  }
   if(act==="pickup-status"){intent({act,id:el.dataset.id,value:el.dataset.status});return}
   if(act==="pickup-history-filter"){pickupFilter=el.dataset.filter;render();return}
   if(act==="pickup-kitchen-toggle"){P.kitchenMode=!P.kitchenMode;render();return}
