@@ -25,7 +25,7 @@ import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pic
 import {trialPickupHandoff} from "./pickup-handoff.js";
 import {trialScheduledPickupSlots} from "./pickup-availability.js";
 import {salonCountsTowardCapacity,salonSlotRemaining} from "./salon-capacity.js";
-import {syncBookingSubmitButtons,syncBookingPartyInput} from "../../app/customer-booking.js";
+import {normalizeBookingPhone,syncBookingSubmitButtons,syncBookingPartyInput} from "../../app/customer-booking.js";
 import {bookingEditPartyFits} from "../../app/booking-edit.js";
 import {calendarShiftAnchor} from "../../app/booking-calendar.js";
 import {syncPickupCancellationClock} from "../../app/pickup-cancel-window.js";
@@ -291,12 +291,13 @@ function command(source,el){
   render("預約狀態已同步");return
  }
  if(action==="create-booking"){
-  if(!["salon","clinic"].includes(scene)||!el.name?.trim()||!/^09\d{8}$/.test(el.phone)||!Number.isInteger(el.party)||el.party<1||el.party>20||el.day<today())return;
+  const phone=normalizeBookingPhone(el.phone);
+  if(!["salon","clinic"].includes(scene)||!el.name?.trim()||!/^09\d{8}$/.test(phone)||!Number.isInteger(el.party)||el.party<1||el.party>20||el.day<today())return;
   const unit=scene==="clinic"?F.unitSessions(bookings,el.day).find(x=>x.id===el.session&&x.date===el.day):null;
   const time=unit?.start||el.time;
   if(scene==="clinic"&&!unit||!time||Date.parse(el.day+"T"+time+":00+08:00")<=Date.now())return;
   if(unit?unit.booked+el.party>unit.capacity:!bookingEditPartyFits(F.salonSlots(bookings,el.day).find(slot=>slot.time===time),el.party))return;
-  save();const b=F.newBooking({number:"P"+String(bookingSeq++).padStart(3,"0"),name:el.name.slice(0,80),phone:el.phone,date:el.day,time,party:el.party,unit,selected_items:F.salonItems.filter(x=>(el.items||[]).includes(x.id))});bookings.push(b);detailKind="reservation";detailId=b.id;customerTab="detail";render("已建立預約 "+b.number);return
+  save();const b=F.newBooking({number:"P"+String(bookingSeq++).padStart(3,"0"),name:el.name.slice(0,80),phone,date:el.day,time,party:el.party,unit,selected_items:F.salonItems.filter(x=>(el.items||[]).includes(x.id))});bookings.push(b);detailKind="reservation";detailId=b.id;customerTab="detail";render("已建立預約 "+b.number);return
  }
  if(action==="edit-salon-booking"){
   const b=bookings.find(x=>x.id===el.id&&x.own&&!x.deleted_at);
