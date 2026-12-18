@@ -9,6 +9,7 @@ import {selectedUnitSession,unitBookingFingerprint,unitBookingReady} from "../..
 import {calendarPeriod} from "../../app/booking-calendar.js";
 import {pickupEntries,pickupAdd,pickupRemove,pickupRestoreOrder} from "../../app/pickup-upgrades.js";
 import {pickupSelectedSlotOpen,pickupContactPhone} from "../../app/pickup-checkout-review.js";
+import {salonSlotRemaining} from "./salon-capacity.js";
 import {isValidTaiwanPhone} from "../../app/tw-phone.js";
 export {bookingState,calendarState,pickupState,serviceSlotsKey,bookingConfirmationFingerprint,validBookingContact,currentBookingSlots,selectedUnitSession,unitBookingFingerprint,unitBookingReady,pickupEntries,pickupAdd,pickupRemove,pickupRestoreOrder,pickupSelectedSlotOpen,pickupContactPhone,isValidTaiwanPhone};
 export const day=(offset=0)=>new Date(Date.now()+offset*86400000).toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"});
@@ -36,8 +37,7 @@ export function salonSlots(bookings,date,excludeId=null){
  const timestamp=Date.parse(date+"T12:00:00Z");
  if(!Number.isFinite(timestamp)||new Date(timestamp).toISOString().slice(0,10)!==date||date<day()||date>day(30))return [];
  return salonTimes.filter(time=>Date.parse(date+"T"+time+":00+08:00")>Date.now()).map(time=>({
-   time,available:Math.max(0,3-bookings.filter(b=>b.id!==excludeId&&b.day===date&&b.time===time&&
-     !b.deleted_at&&!["CANCELLED","NO_SHOW"].includes(b.status)).reduce((count,b)=>count+b.party,0))
+   time,available:salonSlotRemaining(bookings,date,time,excludeId)
  }));
 }
 export function setupSlots(bookings){
