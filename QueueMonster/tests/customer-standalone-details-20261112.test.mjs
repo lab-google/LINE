@@ -1,3 +1,4 @@
+import {pickupSpecsLabel} from "../saas/app/pickup-upgrades.js";
 import {pickupCancellation} from "../saas/app/pickup-cancel-window.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -31,8 +32,8 @@ function harness(){
  const source=read("saas/app/customer-detail.js")
   .replace(/^import .*;\s*$/gm,"")
   .replace(/\bexport function\b/g,"function");
- const exports=new Function("bookingState","lineState","customerState","crossStoreState","routeState","sharedUiState","currentCustomerPickupHistory","currentCustomerPickupCatalogOrders","pickupStatusLabel","pickupCancellation","editBookingForm","box","btn","esc","formatTaipeiCreated","jsStatus","selectedItemsHtml","history","location",source+"\nreturn {renderCustomerDetail,selectCustomerDetail,returnToCustomerHistory};")(
-  bookingState,lineState,customerState,crossStoreState,routeState,{},()=>pickupState.customerHistory,()=>pickupState.customer?.orders||[],status,pickupCancellation,()=>"",box,btn,esc,()=>"",jsStatus,()=>"",history,location);
+ const exports=new Function("bookingState","lineState","customerState","crossStoreState","routeState","sharedUiState","currentCustomerPickupHistory","currentCustomerPickupCatalogOrders","pickupStatusLabel","pickupSpecsLabel","pickupCancellation","editBookingForm","box","btn","esc","formatTaipeiCreated","jsStatus","selectedItemsHtml","history","location",source+"\nreturn {renderCustomerDetail,selectCustomerDetail,returnToCustomerHistory};")(
+  bookingState,lineState,customerState,crossStoreState,routeState,{},()=>pickupState.customerHistory,()=>pickupState.customer?.orders||[],status,pickupSpecsLabel,pickupCancellation,()=>"",box,btn,esc,()=>"",jsStatus,()=>"",history,location);
  return {...exports,routeState,customerState,crossStoreState,pickupState,lineState,history,location,URLs};
 }
 
@@ -144,4 +145,20 @@ test("terminal pickup detail tells a customer not to travel and identifies a mer
   assert.ok(html.includes(note),status);
   assert.doesNotMatch(html,/請依目前訂單進度安排取餐|data-act="pickup-cancel"/,status);
  }
+});
+
+test("pickup receipt keeps the exact item options and note after pickup without using the active draft",()=>{
+ const h=harness();h.routeState.detailKind="order";
+ const order={id:uuid,number:"P0012",status:"PICKED_UP",note:"不要加辣 & <原包裝>",
+   items:[{name:"招牌蛋餅",qty:1,options:[{choice_name:"加起司"}]},{name:"招牌蛋餅",qty:2,options:[{name:"不要蔥"}]},{name:"奶茶",qty:1}]};
+ h.pickupState.customerHistory={orders:[order,{...order,id:other,note:"另一筆訂單的備註"}]};
+ const html=h.renderCustomerDetail();
+ assert.match(html,/已完成取餐/);
+ assert.match(html,/招牌蛋餅（加起司） × 1/);
+ assert.match(html,/招牌蛋餅（不要蔥） × 2/);
+ assert.match(html,/奶茶 × 1/);
+ assert.match(html,/給店家的備註/);
+ assert.match(html,/不要加辣 &amp; &lt;原包裝>/);
+ assert.doesNotMatch(html,/另一筆訂單的備註/);
+ for(const note of [null,"","   "]){order.note=note;assert.doesNotMatch(h.renderCustomerDetail(),/給店家的備註/);}
 });

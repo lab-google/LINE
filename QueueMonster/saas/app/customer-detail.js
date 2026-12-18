@@ -7,6 +7,7 @@ import {crossStoreState} from "./state/crossStoreState.js";
 import {routeState} from "./state/routeState.js";
 import {sharedUiState} from "./state/sharedUiState.js";
 import {pickupStatusLabel,currentCustomerPickupHistory,currentCustomerPickupCatalogOrders} from "./pickup-mode.js";
+import {pickupSpecsLabel} from "./pickup-upgrades.js";
 import {pickupCancellation} from "./pickup-cancel-window.js";
 import {editBookingForm} from "./booking-edit.js";
 import {box,btn,esc,formatTaipeiCreated,jsStatus,selectedItemsHtml} from "./shared-ui.js";
@@ -114,8 +115,9 @@ export function renderCustomerDetail(){
    ["CANCELLED","CANCELED"].includes(order.status)?"這張訂單已取消，不需要前往取餐。":
    order.status==="PICKED_UP"?"這張訂單已取餐完成。":
    order.status==="READY"?"餐點已完成，請前往店家取餐。":"請依目前訂單進度安排取餐。";
+ const note=typeof order.note==="string"?order.note.trim():"";
  const items=(Array.isArray(order.items)?order.items:[]).map(x=>
-   '<div class="customer-detail-item"><span>'+esc(x.name||"餐點")+' × '+esc(x.qty||1)+'</span></div>').join("");
+   '<div class="customer-detail-item"><span>'+esc((x.name||"餐點")+pickupSpecsLabel(x))+' × '+esc(x.qty||1)+'</span></div>').join("");
  return '<section class="card customer-detail-screen" data-customer-detail="order" data-pickup-grace-record>'+back()+
    heading(title,shop,"訂單編號 "+(order.number||"—"),canCancel?
      "顧客可於下單後 15 秒內取消，倒數結束才會交給店家。":
@@ -125,6 +127,7 @@ export function renderCustomerDetail(){
      meta("目前狀態",pickupStatusLabel(order.status))+
      meta("訂單金額","NT$ "+Number(order.total||0).toLocaleString("zh-TW"))+'</div>'+
    (items?'<div class="customer-detail-items"><h3>訂購餐點</h3>'+items+'</div>':"")+
+   (note?'<div class="customer-detail-items"><h3>給店家的備註</h3><div class="customer-detail-item" style="overflow-wrap:anywhere">'+esc(note)+'</div></div>':"")+
    (canCancel?'<div class="customer-order-cancel" data-pickup-grace-until="'+deadline+'">'+
      '<p class="notice">可取消訂單剩餘時間：<strong><span class="pickup-grace-seconds">'+remaining+'</span> 秒</strong></p>'+
      btn("取消訂單","pickup-cancel","outline",'data-id="'+esc(id)+'"')+'</div>':
