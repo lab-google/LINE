@@ -23,3 +23,21 @@ test('capacity dropped below reservations does not report seats',()=>assert.deep
 test('same id on another day does not credit original party',()=>assert.deepEqual(slots([row({date:'2200-02-02'})],'2200-02-02'),[3]));
 test('original occupancy must include the original party',()=>assert.throws(()=>slots([row({booked:1})]),/名額資料不完整/));
 test('confirmed zero occupancy independent slot remains fully available',()=>assert.deepEqual(slots([row({id:'other',booked:0})]),[8]));
+
+test('regular rescheduling rejects malformed or duplicate slot rows before allowing confirmation',()=>{
+ const start=source.indexOf('     if(!Array.isArray(viewData?.slots))');
+ const body=source.slice(start,source.indexOf('   }\n   editSlotReceipt=',start));
+ const receive=new Function('viewData','lookup','record','bookingState',body);
+ const r={day:originalDay,time:'13:00',party:2};
+ for(const slots of [[{time:'13:00',available:0},{time:'13:00',available:2}],
+    [{time:'25:30',available:2}],[{time:'13:00',available:'2'}],[null],[{time:'13:00',available:-1}]]){
+  const state={editSlots:null};
+  assert.throws(()=>receive({slots},originalDay,r,state),/時段名額資料不完整/);
+  assert.equal(state.editSlots,null);
+ }
+ const state={};
+ receive({slots:[{time:'13:00',available:0},{time:'13:30',available:0}]},originalDay,r,state);
+ assert.deepEqual(state.editSlots.map(x=>x.available),[2,0]);
+ receive({slots:[]},originalDay,r,state);
+ assert.deepEqual(state.editSlots,[]);
+});

@@ -80,6 +80,12 @@ export async function fetchBookingEditSlots(){
        }));
    }else{
      if(!Array.isArray(viewData?.slots))throw Error("時段清單不完整");
+     const seen=new Set(),clock=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
+     for(const s of viewData.slots){
+       if(typeof s?.time!=="string"||!clock.test(s.time)||!Number.isSafeInteger(s.available)||s.available<0||seen.has(s.time))
+         throw Error("時段名額資料不完整");
+       seen.add(s.time);
+     }
      // General availability includes the customer's currently booked seats.
      bookingState.editSlots=viewData.slots.map(s=>({...s,available:
        Number.isSafeInteger(s.available)&&lookup===record.day&&s.time===record.time&&Number.isSafeInteger(record.party)
