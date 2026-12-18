@@ -8,6 +8,11 @@ const parse=input=>[...new Set((input?.value||"").split(/[,，;；\s]+/).filter(
  const [y,m,d]=x.split("-").map(Number),date=new Date(Date.UTC(y,m-1,d));
  return date.getUTCFullYear()===y&&date.getUTCMonth()===m-1&&date.getUTCDate()===d;
 }))].sort();
+function taipeiDateParts(now=new Date()){
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+ const value=key=>Number(parts.find(p=>p.type===key).value);
+ return [value('year'),value('month'),value('day')];
+}
 const pad=n=>String(n).padStart(2,"0");
 const iso=(y,m,d)=>y+"-"+pad(m)+"-"+pad(d);
 function close(w,restore=false){
@@ -23,7 +28,7 @@ function renderCalendar(w){
  panel.querySelector(".qm-closed-month").textContent=y+" 年 "+m+" 月";
  const offset=new Date(Date.UTC(y,m-1,1)).getUTCDay();
  const max=new Date(Date.UTC(y,m,0)).getUTCDate();
- const today=new Date(),todayKey=iso(today.getFullYear(),today.getMonth()+1,today.getDate());
+ const todayKey=iso(...taipeiDateParts());
  let html="";
  for(let i=0;i<offset;i++)html+='<span aria-hidden="true"></span>';
  for(let day=1;day<=max;day++){
@@ -37,8 +42,9 @@ function renderCalendar(w){
 function open(w){
  document.querySelectorAll(".qm-closed-picker").forEach(other=>{if(other!==w)close(other);});
  const input=w.querySelector("#"+ID),panel=w.querySelector(".qm-closed-calendar");
- const first=parse(input)[0],date=first?new Date(first+"T12:00:00"):new Date();
- panel.dataset.year=String(date.getFullYear());panel.dataset.month=String(date.getMonth()+1);
+ const first=parse(input)[0];
+ const [year,month]=first?first.split("-").map(Number):taipeiDateParts();
+ panel.dataset.year=String(year);panel.dataset.month=String(month);
  panel.hidden=false;w.querySelector("[data-closed-open]").setAttribute("aria-expanded","true");renderCalendar(w);
  const grid=panel.querySelector(".qm-closed-grid");
  (grid.querySelector("[aria-pressed=true]")||grid.querySelector("[data-closed-day]"))?.focus();
