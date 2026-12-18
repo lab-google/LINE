@@ -23,7 +23,7 @@ import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
 import {trialPickupHandoff} from "./pickup-handoff.js";
-import {trialScheduledPickupSlots} from "./pickup-availability.js";
+import {trialPickupRestoreBlocked,trialPickupSlotUsage,trialScheduledPickupSlots} from "./pickup-availability.js";
 import {salonCountsTowardCapacity,salonSlotRemaining} from "./salon-capacity.js";
 import {normalizeBookingPhone,syncBookingSubmitButtons,syncBookingPartyInput} from "../../app/customer-booking.js";
 import {bookingEditPartyFits} from "../../app/booking-edit.js";
@@ -46,9 +46,12 @@ let pickupTimingNotice="",pickupSubmitRequest="",pickupSubmitResult=null;
 let bookings=[],orders=[],staffOrders=[],detailId="",detailKind="",staffSession="",bookingSeq=3,orderSeq=3,pickupTimer=null,pickupFilter="all";
 const pickupVisible=(now=Date.now())=>orders.filter(o=>trialPickupHandoff(o,now).released);
 const pickupPreparation=(o,now)=>trialPreparation(o,F.pickupSettings.prep_minutes,now);
-const followsPreparation=(o,status)=>trialPickupStatusAllowed(status,o.can_prepare);
+let receivedPickupUsage={};
+const pickupUsage=()=>pane?receivedPickupUsage:trialPickupSlotUsage(orders);
+const followsPreparation=(o,status)=>trialPickupStatusAllowed(status,o.can_prepare)&&
+ !trialPickupRestoreBlocked(F.pickupSlots,pickupUsage(),o,status);
 const staffPickupOrders=(now=Date.now())=>pickupVisible(now).map(o=>({...o,...pickupPreparation(o,now)}));
-const pickupSlotsFor=(day)=>trialScheduledPickupSlots(F.pickupSlots,day);
+const pickupSlotsFor=(day)=>trialScheduledPickupSlots(F.pickupSlots,day,Date.now(),pickupUsage());
 const pickupSlotUsable=state=>state.method==="immediate"||state.method==="scheduled"&&pickupSlotsFor(state.day).some(slot=>slot.time===state.slot);
 const pickupSlotExpired="所選時段已停止接單，請另選時間。購物車與備註已保留。";
 let tickets=[],mineId="demo-14",session="MORNING",history=[],alerts={},customerTab="progress",staffTab="queue",nextId=15;
@@ -103,7 +106,7 @@ function sendBoard(visible=scene==="breakfast"?staffPickupOrders():[]){
 }
 function setCustomerTab(tab){customerTab=tab;render()}
 function snapshot(pane,visible=pane==="staff"&&scene==="breakfast"?staffPickupOrders():[]){
- return {tickets,bookings,orders:pane==="customer"?orders.filter(o=>o.own):[],staffOrders:visible,detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts,customerTab,staffTab,editResult,bookingRestoreError,pickupSubmitResult,canUndo:history.length>0,resetEpoch}
+ return {tickets,bookings,orders:pane==="customer"?orders.filter(o=>o.own):[],staffOrders:visible,detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts,customerTab,staffTab,editResult,bookingRestoreError,pickupSubmitResult,pickupSlotUsage:scene==="breakfast"?pickupUsage():null,canUndo:history.length>0,resetEpoch}
 }
 let remoteCanUndo=false,resetEpoch=0;
 function render(message=""){
@@ -320,7 +323,8 @@ function command(source,el){
    save();o.status="CANCELLED";o.withdrawn_before_handoff=true;
   }else{
    if(!trialPickupHandoff(o).released||!["NEW","ACCEPTED","PREPARING","READY","PICKED_UP","REJECTED","CANCELLED"].includes(el.value))return;
-   if(!followsPreparation(pickupPreparation(o),el.value)){render("尚未到建議製作時間");return}
+   if(trialPickupRestoreBlocked(F.pickupSlots,pickupUsage(),o,el.value)){render("原取餐時段已額滿，未恢復 "+o.number+"。");return}
+   if(!trialPickupStatusAllowed(el.value,pickupPreparation(o).can_prepare)){render("尚未到建議製作時間");return}
    save();o.status=el.value;
   }
   render("取餐進度已同步");return
@@ -373,7 +377,7 @@ if(pane){
   const st=event.data.state;if(!st||!Array.isArray(st.tickets))return;
   const priorTab=customerTab;
   if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;pickupRepeatNotice="";pickupTimingNotice="";pickupSubmitRequest="";staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL"}
-  ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab,bookingRestoreError}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;
+  ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab,bookingRestoreError}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;receivedPickupUsage=st.pickupSlotUsage||{};
   if(pane==="customer"&&pickupSubmitRequest&&st.pickupSubmitResult?.request===pickupSubmitRequest){
    const P=F.pickupState;
    pickupSubmitRequest="";P.confirming=false;pickupTimingNotice=st.pickupSubmitResult.error;
