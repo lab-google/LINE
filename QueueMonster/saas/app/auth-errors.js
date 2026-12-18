@@ -1,4 +1,6 @@
 export function formatAuthError(error,operation="general",weakPasswordMessage="密碼強度不足，請使用至少 8 個字元的密碼。"){
+ const status=error?.status??error?.httpStatus;
+ if(status===429||status==="429")return "操作太頻繁，請稍後再試。";
  const raw=typeof error==="string"?error:typeof error?.message==="string"?error.message:typeof error?.error==="string"?error.error:"";
  const code=typeof error?.code==="string"?error.code:typeof error?.error_code==="string"?error.error_code:"";
  const detail=(code+" "+raw).toLowerCase();
