@@ -19,6 +19,7 @@ import {staffLayoutState} from "../../app/state/staffLayoutState.js";
 
 import * as F from "./scene-data.js";
 import {trialQueueAhead} from "./queue-position.js";
+import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
 import {trialScheduledPickupSlots} from "./pickup-availability.js";
 import {salonCountsTowardCapacity,salonSlotRemaining} from "./salon-capacity.js";
@@ -147,6 +148,18 @@ function render(message=""){
      alert.textContent=bookingRestoreError.message;card.append(alert);
     }
    }
+   if(scene==="clinic"&&staffTab==="queue"){
+    const lockedCards=new Set();
+    for(const input of root.querySelectorAll('input[data-status-kind="ticket"]')){
+     if(trialClinicQueueStatusAllowed(find(input.dataset.id),input.value,bookings))continue;
+     input.disabled=true;
+     lockedCards.add(input.closest(".staff-record"));
+    }
+    for(const card of lockedCards)if(card){
+     const note=document.createElement("p");note.className="staff-help";
+     note.textContent="原預約未報到；如需恢復候位，請先在預約頁修正報到狀態。";card.append(note);
+    }
+   }
    // Keep the real menu visible, but clearly mark out-of-scope features.
    for(const b of root.querySelectorAll('[data-nav="staff"]')){
     if(!staffTabs.includes(b.dataset.tab)){b.disabled=true;b.dataset.previewUnavailable="true";b.title="此功能不在本產業試用範圍";}
@@ -197,9 +210,28 @@ function call(ticket){
  save();const prior=current(ticket.service_session_id);if(prior)prior.status="PASSED";ticket.status="CALLED";render("已叫號 "+ticket.number+"，三端同步更新。");
 }
 function changeStatus(ticket,status){
- if(!ticket||ticket.deleted_at||ticket.status===status)return;
- const previous=ticket.status;save();if(status==="CALLED"){const prior=current(ticket.service_session_id);if(prior&&prior!==ticket)prior.status="PASSED"}
+ if(!ticket||ticket.deleted_at||ticket.status===status||scene==="clinic"&&!trialClinicQueueStatusAllowed(ticket,status,bookings))return;
+ const previous=ticket.status;save();if(ticket.withdrawn_by_booking)ticket.withdrawn_by_booking=false;if(status==="CALLED"){const prior=current(ticket.service_session_id);if(prior&&prior!==ticket)prior.status="PASSED"}
  ticket.status=status;if(status==="WAITING"&&["HOLD","PASSED"].includes(previous)){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
+}
+function syncClinicBookingQueue(booking){
+ const transition=trialClinicQueueTransition(booking,tickets);
+ if(transition.kind==="none")return;
+ if(transition.kind==="issue"){
+  const t=makeTicket(nextId++,"linked-"+booking.id,booking.own,booking.party);
+  Object.assign(t,{number:"C"+(booking.service_unit_id==="unit2"?2:1)+"-"+nextId,
+   reservation_id:booking.id,source:"RESERVATION",service_session_id:booking.service_session_id,unit:booking.unit,session:booking.session});
+  tickets.push(t);
+  if(t.own){mineId=t.id;customerTab="progress"}
+  return;
+ }
+ const t=transition.ticket;
+ Object.assign(t,{status:transition.status,withdrawn_by_booking:transition.withdrawn});
+ if(transition.kind==="restore"){
+  tickets=tickets.filter(row=>row!==t);
+  tickets.push(t);
+  if(t.own){mineId=t.id;customerTab="progress"}
+ }
 }
 // Parent is the sole owner of ticket data; children send user intents only.
 const staffActions=new Set(["staff-tab","staff-session","booking-status","booking-delete","pickup-status","pickup-refresh","unit-call","unit-recall","call","call-selected","recall","undo-staff","set-queue-session","save-number-prefix","reset-serial","status","delete"]);
@@ -230,9 +262,9 @@ function command(source,el){
   if(action==="booking-delete"){save();b.deleted_at=el.checked?new Date().toISOString():null}
   else{if(!["CONFIRMED","CHECKED_IN","COMPLETED","NO_SHOW","CANCELLED"].includes(v)||b.day>today()&&!["CONFIRMED","CANCELLED"].includes(v))return;
    save();b.status=v;
-   if(scene==="clinic"&&v==="CHECKED_IN"&&!tickets.some(t=>t.reservation_id===b.id)){
-    const t=makeTicket(nextId++,"linked-"+b.id,b.own,b.party);Object.assign(t,{number:"C"+(b.service_unit_id==="unit2"?2:1)+"-"+nextId,reservation_id:b.id,source:"RESERVATION",service_session_id:b.service_session_id,unit:b.unit,session:b.session});tickets.push(t);if(b.own){mineId=t.id;customerTab="progress"}}
-  }render("預約狀態已同步");return
+  }
+  if(scene==="clinic")syncClinicBookingQueue(b);
+  render("預約狀態已同步");return
  }
  if(action==="create-booking"){
   if(!["salon","clinic"].includes(scene)||!el.name?.trim()||!/^09\d{8}$/.test(el.phone)||!Number.isInteger(el.party)||el.party<1||el.party>20||el.day<today())return;
