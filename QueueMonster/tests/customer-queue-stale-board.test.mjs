@@ -41,3 +41,26 @@ test("offline redraws immediately and only a new scoped response restores action
  await new Promise(resolve=>setImmediate(resolve));
  assert.match(a.queueProgressBoard(),/門市已確認您到場/);
 });
+
+test("missed ticket guides cancellation first and only a current verified cancellation links to the same store number form",async()=>{
+ const nav={onLine:true},route={view:"customer",slug:"qa",customerTab:"progress"};
+ const shop={tenant:{slug:"qa",modules:{queue:true}},queue_session:{code:"MORNING"}};
+ let status="PASSED",latestSession;
+ const a=new Function("authState","customerState","lineState","queueState","routeState","rpc","render","btn","esc","formatTaipeiCreated","jsStatus","document","navigator",src+"\nreturn {refreshQueueProgress,queueProgressBoard};")(
+  {session:{user:{id:"qa"}}},{customer:shop},{lineLinkStatus:"linked",lineConfig:{}},{progressTicketId:"a",queueNearAlertSettings:{}},
+  route,async()=>({current:"Q-020",queue_session:latestSession,mine:{id:"a",number:"Q-019",status}}),()=>{},
+  (label,act,_style,attrs)=>'<button data-act="'+act+'" '+attrs+'>'+label+'</button>',String,String,String,
+  {documentElement:{dataset:{storeLiveMode:"realtime"}}},nav);
+ await a.refreshQueueProgress();
+ const missed=a.queueProgressBoard();assert.match(missed,/請先取消這張號碼/);assert.match(missed,/cancel-my-number/);assert.doesNotMatch(missed,/data-tab="queue"/);
+ status="CANCELLED";await a.refreshQueueProgress();
+ const reentry=a.queueProgressBoard();assert.match(reentry,/data-nav="customer" data-tab="queue">前往重新取號/);
+ assert.doesNotMatch(reentry,/cancel-my-number/);
+ shop.tenant.slug="different";assert.doesNotMatch(a.queueProgressBoard(),/前往重新取號/);
+ shop.tenant.slug="qa";shop.tenant.modules.queue=false;assert.doesNotMatch(a.queueProgressBoard(),/前往重新取號/);
+ shop.tenant.modules.queue=true;shop.queue_session.code="REST";assert.doesNotMatch(a.queueProgressBoard(),/前往重新取號/);
+ shop.queue_session.code="MORNING";latestSession={code:"REST"};await a.refreshQueueProgress();
+ assert.doesNotMatch(a.queueProgressBoard(),/前往重新取號/);
+ latestSession={code:"MORNING"};await a.refreshQueueProgress();assert.match(a.queueProgressBoard(),/前往重新取號/);
+ nav.onLine=false;assert.doesNotMatch(a.queueProgressBoard(),/前往重新取號/);
+});

@@ -150,6 +150,9 @@ export function queueProgressBoard(previewSnapshot=null){
  const ownNumber=own?.number||"—";
  const ownStatus=own?.status||"";
  const ownParty=own?.party||1;
+ const shop=customerState.customer?.tenant;
+ const canRequeue=!notLive&&ownStatus==="CANCELLED"&&!!own?.id&&shop?.slug===routeState.slug&&
+   shop?.modules?.queue===true&&(fresh?.queue_session?.code??customerState.customer?.queue_session?.code)!=="REST";
  const syncMode=document.documentElement.dataset.storeLiveMode;
  let note=syncMode==="realtime"?"叫號變動會即時更新；也可手動重新整理核對。":syncMode==="api"?"叫號進度約每 5 秒更新一次；也可手動重新整理核對。":"正在建立進度同步，必要時請手動重新整理。";
  if(notLive)note="目前無法確認最新叫號，請重新整理或向現場人員確認；請勿依最後一次的狀態行動。";
@@ -160,7 +163,7 @@ export function queueProgressBoard(previewSnapshot=null){
   else if(ownStatus==="SERVING")note="您的號碼目前服務中。";
  else if(ownStatus==="COMPLETED")note="您的服務已完成。";
  else if(ownStatus==="CANCELLED")note="這張號碼已取消，不再參與候位。";
- else if(ownStatus==="PASSED")note="您的號碼已過號，如需協助請洽門市。";
+ else if(ownStatus==="PASSED")note="您的號碼已過號。若要重新排同一場候位，請先取消這張號碼；若想保留原號碼，請詢問門市。";
   else if(ownStatus==="HOLD")note="您的候位已暫時保留，不會在保留期間被叫號；恢復後會依門市規則重新排序。";
  return '<div class="queue-board" aria-live="polite">'+
    '<div class="queue-board-lead">現在叫到</div>'+
@@ -186,6 +189,7 @@ export function queueProgressBoard(previewSnapshot=null){
        btn("透過 LINE 取得取號確認","queue-line-reply","primary",'data-id="'+esc(own.id)+'"'):"")+
       btn("重新整理進度","queue-refresh","outline")+
       btn("返回歷史紀錄","cross-back","secondary")+
+      (canRequeue?'<button type="button" class="btn primary" data-nav="customer" data-tab="queue">前往重新取號</button>':"")+
       (!notLive&&ownStatus==="WAITING"&&own?.id?btn("保留候位","hold-my-number","secondary",'data-id="'+esc(own.id)+'"'):"")+
       (!notLive&&ownStatus==="HOLD"&&own?.id?btn("恢復候位","resume-my-number","primary",'data-id="'+esc(own.id)+'"'):"")+
       (!notLive&&["WAITING","HOLD","PASSED"].includes(ownStatus)&&own?.id?btn("取消排隊","cancel-my-number","outline",'data-id="'+esc(own.id)+'"'):"")+
