@@ -16,6 +16,7 @@ import {createPickupOrderRequestTracker} from "./booking-request-tracker.js";
 import {pickupStatusLabel} from "./customer-service-status.js";
 export {pickupStatusLabel};
 import {pickupChime} from "./pickup-alerts.js";
+import {pickupWorkSequence} from "./pickup-work-sequence.js";
 import {loadPickupOrderHistory,pickupOrderHistory} from "./staff/pickup-order-history.js";
 import {updateStaffPickupOrder} from "./staff/pickup-order-status.js";
 import {pickupCancellation,pickupCancelButtonIsCurrent,syncPickupCancellationClock} from "./pickup-cancel-window.js";
@@ -315,7 +316,9 @@ export function renderStaffPickup(previewHistory=null){
  if(!d)return box("取餐訂單",'<p class="alert" role="alert">目前無法讀取取餐訂單。</p>'+
    btn("重新讀取取餐訂單","pickup-refresh","outline"));
  // 停用訂餐僅阻止新增訂單，不隱藏既有訂單或歷史紀錄。
+ const kitchenMode=pickupState.kitchenMode||new URLSearchParams(location.search).get("kitchen")==="1";
  const orders=d.orders||[],active=orders.filter(o=>!["PICKED_UP","REJECTED","CANCELLED"].includes(o.status));
+ const worklist=pickupWorkSequence(active,kitchenMode);
  const canUpdate=d.can_update!==false;
  const staffStatusText={NEW:"待接單",ACCEPTED:"已接單",PREPARING:"製作中",
    READY:"已完成待取",PICKED_UP:"已取餐",REJECTED:"店家已取消訂單",CANCELLED:"已取消"};
@@ -346,12 +349,12 @@ export function renderStaffPickup(previewHistory=null){
    btn(pickupState.kitchenMode?"返回一般訂單":"廚房大字模式","pickup-kitchen-toggle","outline")+
    btn("重新整理訂單","pickup-refresh","outline")+
    (pickupState.newOrderCount>0?'<strong role="status">新增 '+pickupState.newOrderCount+' 筆訂單</strong>':'')+'</div>';
- if(pickupState.kitchenMode||new URLSearchParams(location.search).get("kitchen")==="1"){
+ if(kitchenMode){
    pickupState.kitchenMode=true;
    return box("廚房出餐大字看板",toolbar+
      '<p class="small">依預計開始製作及取餐時間排序，訂單狀態由原本的店家權限控制。請按「開啟接單提示音」授權瀏覽器播放，資料使用即時事件更新，不額外每秒輪詢。</p>'+
      '<div class="staff-actionbar">'+btn("切換全螢幕","pickup-kitchen-fullscreen","outline")+'</div>'+
-     '<div class="qm-kitchen-grid">'+(active.length?active.map(o=>
+     '<div class="qm-kitchen-grid">'+(worklist.length?worklist.map(o=>
        '<section class="qm-kitchen-card" aria-label="訂單 '+esc(o.number)+'">'+
        '<div class="listline"><strong class="qm-kitchen-number">'+esc(o.number)+'</strong><strong>'+esc(staffStatusText[o.status]||o.status)+'</strong></div>'+
        '<p class="qm-kitchen-time">取餐 '+esc(o.pickup_at)+'</p>'+
@@ -367,7 +370,7 @@ export function renderStaffPickup(previewHistory=null){
  return box("取餐訂單管理",toolbar+
   '<p class="small">依約定取餐時間排序。可切換接單、已完成待取或取消訂單；誤操作可以更正，所有變更均保留稽核紀錄。</p>'+
   '<p><strong>待處理 '+active.length+' 筆</strong></p>'+
-  (active.length?active.map(card).join(""):'<p class="muted">目前沒有待處理訂單。</p>')+
+  (worklist.length?worklist.map(card).join(""):'<p class="muted">目前沒有待處理訂單。</p>')+
   '<details class="pickup-history-panel" open><summary>歷史訂單'+(history?'（'+history.total+' 筆'+(canUpdate?'，可更正狀態':'')+'）':"")+'</summary>'+
   '<div class="staff-actionbar" style="margin-top:12px">'+choose("all","全部")+choose("active","進行中")+choose("closed","已結束")+'</div>'+
   (historyStatus==="error"?'<p class="alert" role="alert">暫時無法讀取歷史訂單。</p>'+

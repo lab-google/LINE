@@ -26,6 +26,7 @@ import {trialSelectedCallProblem} from "./repair-selected-call.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
+import {pickupWorkSequence} from "../../app/pickup-work-sequence.js";
 import {trialPickupHandoff} from "./pickup-handoff.js";
 import {trialPickupRestoreBlocked,trialPickupSlotUsage,trialScheduledPickupSlots} from "./pickup-availability.js";
 import {salonCountsTowardCapacity,salonSlotRemaining} from "./salon-capacity.js";
@@ -104,7 +105,12 @@ function reset(){
 }
 function sendBoard(visible=scene==="breakfast"?staffPickupOrders():[]){
  if(scene==="salon")return;
- if(scene==="breakfast"){send(board.contentWindow,{type:"qm-pickup-preview",shop:tenant.name,ready:visible.filter(o=>o.status==="READY"),preparing:visible.filter(o=>o.can_prepare&&["ACCEPTED","PREPARING"].includes(o.status)),pending:visible.filter(o=>o.status==="NEW").length});return}
+ if(scene==="breakfast"){
+  const ordered=pickupWorkSequence(visible);
+  send(board.contentWindow,{type:"qm-pickup-preview",shop:tenant.name,
+    ready:ordered.filter(o=>o.status==="READY"),preparing:ordered.filter(o=>o.can_prepare&&["ACCEPTED","PREPARING"].includes(o.status)),
+    pending:visible.filter(o=>o.status==="NEW").length});return
+ }
  const msg={type:"qm-queue-preview",shop:tenant.name,current:current()?.number||"",upcoming:waiting().slice(0,5).map(t=>t.number)};
  if(scene==="clinic")msg.sessions=F.unitList.map(u=>{const sid=u.id+"-"+today();return {id:sid,unit:u.name,name:"門診",current:current(sid)?.number||"",next:waiting(sid).slice(0,5).map(t=>t.number),waiting:waiting(sid).length}});
  send(board.contentWindow,msg);
