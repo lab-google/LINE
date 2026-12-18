@@ -13,6 +13,8 @@ export const pickupStatusLabel=value=>pickupStates[code(value)]?.[0]||value;
 export const customerServiceLabel=(kind,value)=>kind==="order"?pickupStatusLabel(value):(otherLabels[code(value)]||value);
 export function matchesCustomerScope(scope,kind,value){
  if(scope!=="active"&&scope!=="history")return true;
- const active=kind==="order"?pickupStates[code(value)]?.[1]===true:otherActive.has(code(value));
- return scope==="active"?active:!active;
+ const state=code(value);
+ const active=kind==="order"?pickupStates[state]?.[1]===true:otherActive.has(state);
+ const ended=kind==="order"?pickupStates[state]?.[1]===false:Object.hasOwn(otherLabels,state)&&!active;
+ return scope==="active"?active:ended;
 }
