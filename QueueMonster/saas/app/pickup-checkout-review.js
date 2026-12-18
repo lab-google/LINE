@@ -16,14 +16,26 @@ export function pickupContactPhone(state){
  return state.phoneType==="landline"?state.phoneArea+state.phoneLocal:state.phone;
 }
 
+function selectedSlotRemaining(state){
+ const slots=state.customer?.slots;
+ if(!Array.isArray(slots))return null;
+ const matches=slots.filter(slot=>slot?.time===state.slot);
+ if(matches.length!==1)return null;
+ const raw=matches[0].left;
+ if(typeof raw!=="number"&&(typeof raw!=="string"||!/^\d+$/.test(raw)))return null;
+ const count=Number(raw);
+ return Number.isSafeInteger(count)&&count>=0?count:null;
+}
+
 export function pickupSelectedSlotOpen(state){
- return state.method==="immediate"||!!state.customer?.slots?.some(slot=>slot.time===state.slot&&Number(slot.left)>0);
+ return state.method==="immediate"||selectedSlotRemaining(state)>0;
 }
 
 export function pickupCapacityProblem(state){
  if(state.method==="immediate"||!state.slot)return "";
- if(!pickupSelectedSlotOpen(state))return "這個取餐時段目前無法接新單，請另選時間。";
- const remaining=Number(state.customer.slots.find(slot=>slot.time===state.slot).left);
+ const remaining=selectedSlotRemaining(state);
+ if(remaining===null)return "目前無法確認這個取餐時段的名額，請重查或另選時間。";
+ if(remaining===0)return "這個取餐時段目前無法接新單，請另選時間。";
  const count=pickupCartCount(state.cart);
  return state.customer.settings?.capacity_basis==="ITEMS"&&count>remaining?
   "這個時段剩 "+remaining+" 份／已選 "+count+" 份；請減少份數或另選時間。":"";
