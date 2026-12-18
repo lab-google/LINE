@@ -10,6 +10,7 @@ import {calendarPeriod} from "../../app/booking-calendar.js";
 import {pickupEntries,pickupAdd,pickupRemove,pickupRestoreOrder} from "../../app/pickup-upgrades.js";
 import {pickupSelectedSlotOpen,pickupContactPhone} from "../../app/pickup-checkout-review.js";
 import {salonSlotRemaining} from "./salon-capacity.js";
+import {trialBookingCalendar} from "./calendar-receipt.js";
 import {isValidTaiwanPhone} from "../../app/tw-phone.js";
 export {bookingState,calendarState,pickupState,serviceSlotsKey,bookingConfirmationFingerprint,validBookingContact,currentBookingSlots,selectedUnitSession,unitBookingFingerprint,unitBookingReady,pickupEntries,pickupAdd,pickupRemove,pickupRestoreOrder,pickupSelectedSlotOpen,pickupContactPhone,isValidTaiwanPhone};
 export const day=(offset=0)=>new Date(Date.now()+offset*86400000).toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"});
@@ -28,9 +29,10 @@ export function newOrder({number,items,own=true,created_at=new Date().toISOStrin
 }
 export function setupCalendar(bookings,slug){
  const p=calendarPeriod(calendarState.calendarMode,calendarState.calendarAnchor);
- const rows=bookings.filter(b=>!b.deleted_at&&b.day>=p.start&&b.day<=p.end&&(calendarState.calendarStatus==="ALL"||b.status===calendarState.calendarStatus));
- const daily=p.days.map(d=>{const x=rows.filter(b=>b.day===d);return {day:d,total:x.length,booked_people:x.reduce((n,b)=>n+b.party,0),confirmed:x.filter(b=>b.status==="CONFIRMED").length,checked_in:x.filter(b=>b.status==="CHECKED_IN").length}});
- Object.assign(calendarState,{calendarDataKey:p.start+"/"+p.end+"/"+calendarState.calendarStatus,calendarTenant:slug,calendarResult:{daily,items:rows,total:rows.length,has_more:false},pickupCalendarTenant:slug,pickupCalendarPeriod:p.start+"/"+p.end,pickupCalendarResult:{orders:[],total:0,amount:0}});
+ const periodKey=p.start+"/"+p.end,status=calendarState.calendarStatus;
+ Object.assign(calendarState,{calendarDataKey:periodKey+"/"+status,calendarTenant:slug,
+  calendarResult:trialBookingCalendar(bookings,p,status),pickupCalendarTenant:slug,pickupCalendarPeriod:periodKey,
+  pickupCalendarResult:{orders:[],total:0,amount:0}});
 }
 const salonTimes=["09:00","10:00","11:00","14:00","15:00","16:00"];
 export function salonSlots(bookings,date,excludeId=null){
