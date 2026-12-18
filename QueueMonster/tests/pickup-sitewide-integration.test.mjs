@@ -532,3 +532,24 @@ test("merchant pickup status acknowledges only a matching changed receipt and ne
  assert.deepEqual([offline.writes,offline.reads,offline.failed,offline.hidden],[1,1,true,true]);
  assert.match(offline.message,/請重新讀取取餐訂單/);
 });
+
+test("repeat pickup skips malformed quantity and inventory instead of adding ghost meals",async()=>{
+ const {pickupRestoreOrder,pickupCartCount}=await import("../saas/app/pickup-upgrades.js");
+ const item={id:"meal",daily_remaining:20};
+ for(const qty of [null,"",true,0,-3,1.5,"2.5"]){
+  const result=pickupRestoreOrder([{id:item.id,qty}],[item]);
+  assert.equal(pickupCartCount(result.cart),0);
+  assert.equal(result.skipped,1);
+ }
+ for(const daily_remaining of ["",false,"unknown",1.5,-1]){
+  const result=pickupRestoreOrder([{id:item.id,qty:2}],[{...item,daily_remaining}]);
+  assert.equal(pickupCartCount(result.cart),0);
+  assert.equal(result.skipped,1);
+ }
+ const valid=pickupRestoreOrder([{id:item.id,qty:"24"}],[{...item,daily_remaining:"50"}]);
+ assert.equal(pickupCartCount(valid.cart),20);
+ assert.equal(valid.skipped,1);
+ const limited=pickupRestoreOrder([{id:item.id,qty:3}],[{...item,daily_remaining:"2"}]);
+ assert.equal(pickupCartCount(limited.cart),2);
+ assert.equal(limited.skipped,1);
+});

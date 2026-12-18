@@ -126,9 +126,11 @@ export function pickupRestoreOrder(lines,items=[]){
   const unique=new Set(selections.map(x=>x.group+":"+x.choice)).size===selections.length;
   if(!unchanged||!required||!single||!unique){skipped++;continue;}
   const already=used.get(item.id)||0;
+  if(!index(line.qty)||Number(line.qty)===0||
+     (item.daily_remaining!=null&&!index(item.daily_remaining))){skipped++;continue;}
   const available=item.daily_remaining==null?Infinity:
     Math.max(0,Number(item.daily_remaining)-already);
-  const requested=Math.max(1,Math.min(20,Number(line.qty)||1));
+  const requested=Number(line.qty);
   const accepted=Math.min(requested,available);
   if(accepted<=0){skipped++;continue;}
   const key=pickupCartKey(item.id,selections);
