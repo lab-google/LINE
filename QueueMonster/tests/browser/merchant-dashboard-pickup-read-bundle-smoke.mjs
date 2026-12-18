@@ -59,6 +59,9 @@ try{
         const orders=['NEW','ACCEPTED','PREPARING','READY','PICKED_UP'].map((status,index)=>({
           id:'synthetic-'+index,number:'QA-P-00'+(index+1),status,pickup_at:'2026-12-09 18:30',items:[{name:'測試餐點',qty:1}]
         }));
+        if(qa.phase==='duplicate')orders.push({...orders[0]});
+        if(qa.phase==='unknown-status')orders[0].status='UNRECOGNIZED';
+        if(qa.phase==='missing-item')orders[0].items=[null];
         return answer({settings:{enabled:false},orders:qa.phase==='empty'?[]:orders});
        }
        default:qa.unexpected.push(name);return {error:{message:'unexpected synthetic RPC '+name}};
@@ -86,6 +89,16 @@ try{
    await page.waitForFunction(n=>qa.calls.filter(c=>c.name==='so_pickup_staff').length===n+1,before);
    await alert.waitFor();
    assert.deepEqual(await counts(),['—','—','—'],'a malformed response cannot prove there are no orders');
+   for(const phase of ['duplicate','unknown-status','missing-item']){
+    before=await reads();
+    await page.evaluate(phase=>{qa.phase=phase;},phase);
+    await retry.click();
+    await page.waitForFunction(n=>qa.calls.filter(c=>c.name==='so_pickup_staff').length===n+1,before);
+    await alert.waitFor();
+    assert.deepEqual(await counts(),['—','—','—'],phase+' cannot be used for pickup totals');
+    assert.equal(await root.getByText(/QA-P-001/).count(),0);
+    await proof(phase);
+   }
    before=await reads();
    await page.evaluate(()=>{qa.phase='active';});
    await retry.click();
