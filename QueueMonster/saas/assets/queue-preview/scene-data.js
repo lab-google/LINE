@@ -31,7 +31,15 @@ export function setupCalendar(bookings,slug){
  const daily=p.days.map(d=>{const x=rows.filter(b=>b.day===d);return {day:d,total:x.length,booked_people:x.reduce((n,b)=>n+b.party,0),confirmed:x.filter(b=>b.status==="CONFIRMED").length,checked_in:x.filter(b=>b.status==="CHECKED_IN").length}});
  Object.assign(calendarState,{calendarDataKey:p.start+"/"+p.end+"/"+calendarState.calendarStatus,calendarTenant:slug,calendarResult:{daily,items:rows,total:rows.length,has_more:false},pickupCalendarTenant:slug,pickupCalendarPeriod:p.start+"/"+p.end,pickupCalendarResult:{orders:[],total:0,amount:0}});
 }
+const salonTimes=["09:00","10:00","11:00","14:00","15:00","16:00"];
+export function salonSlots(bookings,date,excludeId=null){
+ const timestamp=Date.parse(date+"T12:00:00Z");
+ if(!Number.isFinite(timestamp)||new Date(timestamp).toISOString().slice(0,10)!==date||date<day()||date>day(30))return [];
+ return salonTimes.filter(time=>Date.parse(date+"T"+time+":00+08:00")>Date.now()).map(time=>({
+   time,available:Math.max(0,3-bookings.filter(b=>b.id!==excludeId&&b.day===date&&b.time===time&&
+     !b.deleted_at&&!["CANCELLED","NO_SHOW"].includes(b.status)).reduce((count,b)=>count+b.party,0))
+ }));
+}
 export function setupSlots(bookings){
- const slots=["09:00","10:00","11:00","14:00","15:00","16:00"].filter(time=>Date.parse(routeState.day+"T"+time+":00+08:00")>Date.now()).map(time=>({time,available:Math.max(0,3-bookings.filter(b=>b.day===routeState.day&&b.time===time&&!b.deleted_at&&!["CANCELLED","NO_SHOW"].includes(b.status)).reduce((n,b)=>n+b.party,0))}));
- bookingState.serviceSlotPreview={key:serviceSlotsKey(),slots};
+ bookingState.serviceSlotPreview={key:serviceSlotsKey(),slots:salonSlots(bookings,routeState.day)};
 }

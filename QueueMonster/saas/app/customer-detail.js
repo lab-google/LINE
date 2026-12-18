@@ -58,7 +58,7 @@ const heading=(title,merchant,number,sub,expiresTo="")=>'<div class="customer-de
  '<h2>'+esc(title)+'</h2>'+
  (number?'<strong class="customer-detail-reference">'+esc(number)+'</strong>':"")+
  (sub?'<p'+(expiresTo?' data-pickup-grace-done="'+esc(expiresTo)+'"':"")+'>'+esc(sub)+'</p>':"")+'</div>';
-export function renderCustomerDetail(){
+export function renderCustomerDetail(previewBookingEdit=null){
  if(!TYPES.has(routeState.detailKind)||!UUID.test(String(routeState.detailId||"")))
   return box("無法開啟紀錄",'<p class="alert">這筆紀錄的連結不正確。</p>'+back());
  const shop=customerState.customer?.tenant?.name||"店家";
@@ -94,7 +94,7 @@ export function renderCustomerDetail(){
          btn("透過 LINE 取得預約確認","booking-line-reply","primary",'data-id="'+esc(id)+'"'):"")+
        btn("加入行事曆","booking-ics","outline",'data-id="'+esc(id)+'"')+
        btn("查看／列印預約憑證","booking-receipt","outline",'data-id="'+esc(id)+'"')+'</div>':"")+
-     editBookingForm(record)+'</section>';
+     editBookingForm(record,previewBookingEdit)+'</section>';
  }
  // Use the existing user-scoped ordering RPC. A raw order ID is never enough
  // to fetch somebody else's order, and no separate unauthenticated endpoint is added.

@@ -110,12 +110,13 @@ export async function beginBookingEdit(id){
  await fetchBookingEditSlots();
 }
 
-export function editBookingForm(record){
+export function editBookingForm(record,preview=null){
  if(bookingState.editingBookingId!==record.id)return "";
  const sessionMode=!!record.session_id;
- const current=confirmedEditSlot(bookingState.editDate,bookingState.editTime);
+ const slots=preview?.slots??bookingState.editSlots??[];
+ const current=preview?slots.find(slot=>slot.time===bookingState.editTime):confirmedEditSlot(bookingState.editDate,bookingState.editTime);
  const fits=bookingEditPartyFits(current,bookingState.editParty);
- const choices=(bookingState.editSlots||[]).map(x=>{
+ const choices=slots.map(x=>{
   const value=sessionMode?x.id:x.time;
   return '<option value="'+esc(value)+'" '+(bookingState.editTime===value?'selected ':'')+
    (!bookingEditPartyFits(x,bookingState.editParty)?'disabled ':'')+'>'+esc(x.label||x.time)+'（最多 '+esc(x.available)+' 位）</option>';
@@ -125,12 +126,14 @@ export function editBookingForm(record){
   '<div>'+field("預約日期","edit-book-date",bookingState.editDate,"date",'min="'+taipei()+'" max="'+(sessionMode?dateInNinetyDays():dateInThirtyDays())+'"')+'</div>'+
   '<div>'+field("預約人數","edit-book-party",bookingState.editParty,"number",'min="1" max="20"')+'</div></div>'+
   '<label for="edit-book-time">'+(sessionMode?'預約場次':'預約時間')+'</label>'+
-  (bookingState.editLoading?'<p class="muted" role="status">正在讀取可預約時段…</p>':
-   editSlotFailure===editScope()?'<p class="alert" role="alert">暫時無法查詢可預約時段。尚未更改您的預約。</p>'+btn("重新查詢時段","retry-book-edit-slots","outline"):
+  (!preview&&bookingState.editLoading?'<p class="muted" role="status">正在讀取可預約時段…</p>':
+   !preview&&editSlotFailure===editScope()?'<p class="alert" role="alert">暫時無法查詢可預約時段。尚未更改您的預約。</p>'+btn("重新查詢時段","retry-book-edit-slots","outline"):
    '<select id="edit-book-time" class="field"><option value="">請選擇時段</option>'+choices+'</select>')+
   (current&&!fits?'<p class="alert" role="status">目前人數超過此時段可容納的人數，請減少人數或選擇其他時段。</p>':"")+
-  menuSelectSection(customerState.customer?.tenant?.menu_booking_mode||"DISABLED",customerState.customer?.menu_items||[],bookingState.editChosenItems,"edit")+
-  '<p class="staff-help">修改後會再次確認名額，預約編號維持不變，並發送更新通知。</p>'+
-  '<div class="staff-actionbar">'+btn("儲存預約修改","save-book-edit","primary",!fits?'disabled':'')+
+  (preview?(preview.error?'<p class="alert" role="alert">'+esc(preview.error)+'</p>':"")+
+    '<p class="staff-help">只更改這筆試用預約的日期、時段及人數。編號與服務維持不變，不會發送通知。</p>':
+   menuSelectSection(customerState.customer?.tenant?.menu_booking_mode||"DISABLED",customerState.customer?.menu_items||[],bookingState.editChosenItems,"edit")+
+   '<p class="staff-help">修改後會再次確認名額，預約編號維持不變，並發送更新通知。</p>')+
+  '<div class="staff-actionbar">'+btn("儲存預約修改","save-book-edit","primary",!fits||preview?.pending?'disabled':'')+
   btn("返回","close-book-edit","outline")+'</div></div>';
 }
