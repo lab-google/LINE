@@ -150,6 +150,8 @@ export function queueProgressBoard(previewSnapshot=null){
  const ownNumber=own?.number||"—";
  const ownStatus=own?.status||"";
  const ownParty=own?.party||1;
+ const lane=own?.id?[fresh.unit_name,fresh.session_name]
+   .filter(name=>typeof name==="string"&&name.trim()).map(name=>name.trim()).join(" ・ "):"";
  const shop=customerState.customer?.tenant;
  const canRequeue=!notLive&&ownStatus==="CANCELLED"&&!!own?.id&&shop?.slug===routeState.slug&&
    shop?.modules?.queue===true&&(fresh?.queue_session?.code??customerState.customer?.queue_session?.code)!=="REST";
@@ -167,6 +169,7 @@ export function queueProgressBoard(previewSnapshot=null){
   else if(ownStatus==="HOLD")note="您的候位已暫時保留，不會在保留期間被叫號；恢復後會依門市規則重新排序。";
  return '<div class="queue-board" aria-live="polite">'+
    '<div class="queue-board-lead">現在叫到</div>'+
+   (lane?'<p class="small"><strong>服務窗口：'+esc(lane)+'</strong></p>':"")+
     (own?'<p class="small">我的候位人數：'+esc(ownParty)+' 人／組</p>':"")+
    '<div class="queue-board-current">'+esc(fresh?.current||"—")+'</div>'+
    '<div class="queue-board-sub">'+esc(fresh?.current?"請依現場叫號進度為準":fresh?"目前尚未開始叫號":"尚未取得目前叫號")+'</div>'+

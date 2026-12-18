@@ -130,7 +130,12 @@ function render(message=""){
    const nav=root.querySelector(".staff-mobile-nav");
    if(nav){const buttons=staffTabs.map(tab=>nav.querySelector('[data-nav="staff"][data-tab="'+tab+'"]')).filter(Boolean);nav.replaceChildren(...buttons);nav.style.setProperty("--trial-nav-count",String(buttons.length));root.querySelector(".layout")?.before(nav)}
  }else if(pane==="customer"){
-   root.innerHTML=customerRender({data:{current:visible?.current||current()?.number||"",mine:visible},at:new Date().toISOString()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false}:null);
+   const progress={
+     // A matched room with no current call is not a reason to use the desk's selected room.
+     current:visible?visible.current:current()?.number||"",
+     unit_name:visible?.unit,session_name:visible?.session,mine:visible
+   };
+   root.innerHTML=customerRender({data:progress,at:new Date().toISOString()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false}:null);
    syncPickupCancellationClock();
    if(!mineId){for(const b of root.querySelectorAll('[data-act="cross-current-store"]'))b.disabled=true}
  }else root.replaceChildren();

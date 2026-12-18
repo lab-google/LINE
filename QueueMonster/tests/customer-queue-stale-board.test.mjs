@@ -64,3 +64,25 @@ test("missed ticket guides cancellation first and only a current verified cancel
  latestSession={code:"MORNING"};await a.refreshQueueProgress();assert.match(a.queueProgressBoard(),/前往重新取號/);
  nav.onLine=false;assert.doesNotMatch(a.queueProgressBoard(),/前往重新取號/);
 });
+
+test("private progress announces the matched ticket's service unit and session, without borrowing another lane",async()=>{
+ let receipt={current:"C2-014",unit_name:"第二診間",session_name:"下午門診 & 複診",mine:{id:"own",number:"C2-015",status:"CALLED"}};
+ const a=new Function("authState","customerState","lineState","queueState","routeState","rpc","render","btn","esc","formatTaipeiCreated","jsStatus","document","navigator",src+"\nreturn {refreshQueueProgress,queueProgressBoard};")(
+  {session:{user:{id:"qa"}}},{},{lineLinkStatus:"linked",lineConfig:{}},{progressTicketId:"own",queueNearAlertSettings:{}},
+  {view:"customer",slug:"qa",customerTab:"progress"},async()=>receipt,()=>{},(_label,action)=>action,
+  value=>String(value).replaceAll("&","&amp;").replaceAll("<","&lt;"),String,String,
+  {documentElement:{dataset:{storeLiveMode:"realtime"}}},{onLine:true});
+ await a.refreshQueueProgress();
+ assert.match(a.queueProgressBoard(),/服務窗口：第二診間 ・ 下午門診 &amp; 複診/);
+ assert.match(a.queueProgressBoard(),/C2-015/);
+ receipt={...receipt,unit_name:"另一診間",session_name:"另一場次",mine:{...receipt.mine,id:"wrong"}};
+ await a.refreshQueueProgress();
+ assert.doesNotMatch(a.queueProgressBoard(),/另一診間|另一場次/);
+ assert.match(a.queueProgressBoard(),/無法確認最新叫號/);
+ receipt={current:"R013",mine:{id:"own",number:"R013",status:"CALLED"}};
+ await a.refreshQueueProgress();
+ assert.doesNotMatch(a.queueProgressBoard(),/服務窗口|第二診間/);
+ receipt={current:"R014",unit_name:"不相干診間",session_name:"不相干場次",mine:null};
+ await a.refreshQueueProgress();
+ assert.doesNotMatch(a.queueProgressBoard(),/服務窗口|不相干/);
+});
