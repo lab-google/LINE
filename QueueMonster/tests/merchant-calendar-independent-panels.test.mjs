@@ -11,7 +11,8 @@ function fixture(){
  return {calls,authState,state:calendarState,html:()=>api.renderStaffCalendar({html:""}),route:args.routeState,load:api.loadBookingCalendar,press:a=>api.handleStaffCalendar(null,null,a,"")};
 }
 const pickup={total:1,amount:60,orders:[{pickup_at:"13:00",number:"P-81",total:60}]};
-const booking={daily:[],items:[{number:"R-81",day:"2026-12-16",time:"13:00"}],total:1};
+const daily={day:"2026-12-16",total:1,confirmed:1,checked_in:0,completed:0,cancelled:0,no_show:0,booked_people:2};
+const booking={daily:[daily],items:[{number:"R-81",day:"2026-12-16",time:"13:00"}],total:1};
 const tick=()=>new Promise(setImmediate);
 test("pickup can render before bookings; retry bookings does not clear or refetch pickup",async()=>{
  const h=fixture(),initial=h.load();h.calls[1].resolve(pickup);await tick();const first=h.html();
@@ -58,4 +59,37 @@ test("an incomplete successful receipt fails only its own calendar, never displa
  assert.equal(h.state.calendarResult,null);assert.match(h.html(),/無法核對日曆資料/);assert.match(h.html(),/P-81/);
  const next=h.load(1);h.calls[2].resolve(booking);h.calls[3].resolve({total:1,amount:60,orders:[]});await next;
  assert.equal(h.state.pickupCalendarResult,null);assert.match(h.html(),/無法核對日曆資料/);assert.match(h.html(),/R-81/);
+});
+
+test("inconsistent daily totals do not show false operational counts or hide the pickup panel",async()=>{
+ for(const dailyRows of [[],[daily,daily],[{...daily,day:"2026-12-17"}],
+   [{...daily,total:2,confirmed:2}],[{...daily,cancelled:1}],[{...daily,booked_people:null}],
+   [{...daily,no_show:"0"}],[{...daily,booked_people:0}]]){
+  const h=fixture(),pending=h.load();
+  h.calls[0].resolve({...booking,daily:dailyRows});h.calls[1].resolve(pickup);await pending;
+  assert.equal(h.state.calendarResult,null);assert.match(h.html(),/無法核對預約日曆的每日統計/);
+  assert.doesNotMatch(h.html(),/區間預約筆數/);assert.match(h.html(),/P-81/);
+ }
+});
+test("duplicate days, inconsistent page dates and wrong status filters are not merged into the calendar",async()=>{
+ const h=fixture();h.state.calendarMode="week";
+ const read=async(receipt,filter="ALL")=>{
+  h.state.calendarStatus=filter;const start=h.calls.length,p=h.load(1,"booking");
+  h.calls[start].resolve(receipt);await p;return h.state.calendarResult;
+ };
+ const dec17={...daily,day:"2026-12-17",confirmed:0,completed:1,booked_people:0};
+ const second={...booking.items[0],day:"2026-12-17",number:"R-82"};
+ const full={total:2,daily:[daily,dec17],items:[booking.items[0],second]};
+ assert.ok(await read(full));
+ assert.equal(await read({...full,daily:[daily,daily]}),null);
+ assert.equal(await read({...full,items:[booking.items[0],booking.items[0]]}),null);
+ assert.equal(await read(full,"COMPLETED"),null);
+ assert.ok(await read({total:1,daily:[dec17],items:[second]},"COMPLETED"));
+ assert.ok(await read({total:0,daily:[],items:[]}));
+});
+test("the second page of 101 bookings keeps all 101 in its period summary",async()=>{
+ const h=fixture(),pending=h.load(2,"booking");
+ h.calls[0].resolve({total:101,daily:[{...daily,total:101,confirmed:101,booked_people:148}],items:booking.items});await pending;
+ assert.equal(h.state.calendarPage,2);assert.equal(h.state.calendarResult.total,101);
+ assert.match(h.html(),/區間預約筆數101/);
 });

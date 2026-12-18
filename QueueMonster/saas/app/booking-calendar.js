@@ -122,6 +122,32 @@ export function bookingCalendarPanel(){
   control+overview+grid+details);
 }
 
+// SQL returns daily groups and the page from the same filtered reservations.
+// Validate the whole-period groups; never infer their totals from a single page.
+function bookingDailyTotalsMatch(data,period,status){
+ const fields=["confirmed","checked_in","completed","cancelled","no_show"];
+ const allowedDays=new Set(period.days),byDay=new Map();
+ const natural=n=>Number.isSafeInteger(n)&&n>=0;
+ let total=0;
+ for(const row of data.daily){
+  if(!allowedDays.has(row.day)||byDay.has(row.day)||!natural(row.total)||row.total===0||
+     !natural(row.booked_people)||fields.some(k=>!natural(row[k])))return false;
+  if(fields.reduce((n,k)=>n+row[k],0)!==row.total||
+     (status!=="ALL"&&row[status.toLowerCase()]!==row.total))return false;
+  const waiting=row.confirmed+row.checked_in;
+  if(row.booked_people<waiting||(waiting===0&&row.booked_people!==0))return false;
+  byDay.set(row.day,row.total);
+  total+=row.total;
+ }
+ if(total!==data.total)return false;
+ for(const entry of data.items){
+  const remaining=byDay.get(entry.day);
+  if(!remaining)return false;
+  byDay.set(entry.day,remaining-1);
+ }
+ return true;
+}
+
 export async function loadBookingCalendar(page=calendarState.calendarPage,lane="both"){
  const merchant=routeState.slug,user=authState.session?.user?.id,wantBooking=lane!=="pickup",wantPickup=lane!=="booking";
  const bookingRequest=wantBooking?++calendarState.calendarRequestToken:null;
@@ -176,6 +202,7 @@ export async function loadBookingCalendar(page=calendarState.calendarPage,lane="
     p_slug:merchant,p_start:period.start,p_end:period.end,p_status:status,p_page:at,p_page_size:100
    }),page,current,["daily","items"]);
    if(!found||!current())return;
+   if(!bookingDailyTotalsMatch(found.data,period,status))throw Error("無法核對預約日曆的每日統計，請重新查詢。");
    calendarState.calendarResult=found.data;calendarState.calendarPage=found.at;calendarState.calendarTenant=merchant;calendarState.calendarDataKey=key;
   }catch(error){if(current())calendarState.calendarError=error?.message||"無法讀取預約日曆";}
   finally{if(current()){calendarState.calendarLoading=false;render();}}
