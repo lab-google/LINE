@@ -22,6 +22,7 @@ import {trackStaffBookingDraft} from "../../app/staff-booking-draft.js";
 import {readStaffBookingFilters} from "../../app/staff-history.js";
 import {existingUnitTicket} from "../../app/active-unit-ticket.js";
 import {trialQueueAhead} from "./queue-position.js";
+import {trialSelectedCallProblem} from "./repair-selected-call.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
@@ -42,6 +43,7 @@ const staffFrame=$("staff-root"),customerFrame=$("customer-root");
 const send=(target,data)=>target?.postMessage(data,location.origin);
 const slug="local-preview-"+scene,tenant={slug,name:F.names[scene],modules:{calling:["repair","clinic"].includes(scene),queue:["repair","clinic"].includes(scene),reservation:["salon","clinic"].includes(scene)},menu_queue_mode:"DISABLED",menu_booking_mode:scene==="salon"?"OPTIONAL":"DISABLED",queue_prefix:"R",queue_last_number:14};
 const staffTabs=scene==="repair"?["queue"]:scene==="breakfast"?["orders"]:scene==="salon"?["bookings","calendar"]:["bookings","queue","calendar"];
+const supportsSelectedCall=()=>tenant.modules.calling&&staffTab==="queue"&&!serviceUnitsState.unitEnabled();
 const customerTabs=scene==="repair"?["home","queue","mine","progress"]:scene==="breakfast"?["home","order","mine","detail"]:scene==="salon"?["home","reserve","mine","detail"]:["home","reserve","queue","mine","detail","progress"];
 let editResult=null,pendingEdit="",editError="",pickupRepeatNotice="";
 let bookingRestoreError=null;
@@ -186,6 +188,16 @@ function render(message=""){
       const note=document.createElement("p");note.className="staff-help";
       note.textContent=repairConflictMessage(ticket,blocker);card.append(note);
      }
+    }
+   }
+   if(supportsSelectedCall()){
+    const pending=current(),buttons=[...root.querySelectorAll('[data-act="call-selected"]')];
+    if(pending&&buttons.length){
+     const note=document.createElement("p");note.id="preview-selected-call-blocked";note.className="staff-help";
+     note.textContent=trialSelectedCallProblem(find(buttons[0].dataset.id),pending,"");
+     const panel=buttons[0].closest(".card"),heading=panel?.querySelector(":scope > h2");
+     if(heading)heading.after(note);else panel?.prepend(note);
+     for(const button of buttons){button.disabled=true;button.setAttribute("aria-describedby",note.id)}
     }
    }
    // Keep the real menu visible, but clearly mark out-of-scope features.
@@ -353,7 +365,12 @@ function command(source,el){
   render("已更新號碼牌顯示狀態。");return
  }
  if(action==="customer-tab"){if(customerTabs.includes(el.tab))setCustomerTab(el.tab);return}
- if(action==="call")call(waiting()[0]); else if(action==="call-selected")call(ticket);
+ if(action==="call")call(waiting()[0]); else if(action==="call-selected"){
+  if(!supportsSelectedCall())return;
+  const problem=trialSelectedCallProblem(ticket,current(),el.reason);
+  if(problem){render(problem);return}
+  call(ticket);
+ }
  else if(action==="recall")render("已模擬再次叫號 "+(current()?.number||"")+"，不會傳送 LINE。");
  else if(action==="undo-staff"){const prev=history.pop();if(prev){({tickets,bookings,orders,session,mineId,nextId,bookingSeq,orderSeq,detailId,detailKind}=prev);Object.assign(tenant,prev.tenant);render("已還原上一步。")}}
  else if(action==="set-queue-session"){if(!["MORNING","AFTERNOON","EVENING","REST"].includes(el.sessionCode))return;save();session=el.sessionCode;render("已切換取號場次。")}
@@ -470,6 +487,19 @@ if(pane){
   }
   if(act.startsWith("calendar-")&&localStaff.has(act)){const C=F.calendarState;if(act==="calendar-mode")C.calendarMode=el.dataset.mode;else if(act==="calendar-today")C.calendarAnchor=today();else if(act==="calendar-jump")C.calendarAnchor=$("calendar-jump-date").value||today();else if(act==="calendar-day"){C.calendarAnchor=el.dataset.date;C.calendarMode="day"}else if(act==="calendar-prev"||act==="calendar-next"){C.calendarAnchor=calendarShiftAnchor(C.calendarMode,C.calendarAnchor,act==="calendar-prev"?-1:1)}render();return}
   if(act==="staff-show-more"&&pane==="staff"){const key=el.dataset.listKey;staffViewState.staffVisibleLimits.set(key,(staffViewState.staffVisibleLimits.get(key)||12)+12);render();return}
+  if(act==="call-selected"&&pane==="staff"&&supportsSelectedCall()){
+   const ticket=find(el.dataset.id);
+   if(!ticket||ticket.status!=="WAITING"||ticket.deleted_at||current())return;
+   const reason=window.prompt("指定叫號 "+ticket.number+"：請填寫原因（2～200 字，本試用不會通知 LINE）。","");
+   if(reason===null)return;
+   el.parentElement.querySelector("[data-preview-call-error]")?.remove();
+   const problem=trialSelectedCallProblem(ticket,current(),reason);
+   if(problem){
+    const alert=document.createElement("p");alert.dataset.previewCallError="";alert.className="alert";alert.setAttribute("role","alert");
+    alert.textContent=problem;el.after(alert);return
+   }
+   intent({act,id:ticket.id,reason});return
+  }
   if(act==="reset-serial"&&!confirm("重置試用流水號？既有號碼不變。"))return;
   intent({act,id:el.dataset.id,sessionCode:el.dataset.sessionCode,ticket:el.dataset.ticket,party:Number($("customer-queue-party")?.value||queueState.queuePartySize),threshold:Number($("queue-near-alert-threshold")?.value||0),prefix:$("prefix-queue")?.value||""});
  });
