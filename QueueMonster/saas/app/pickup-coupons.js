@@ -104,6 +104,13 @@ function couponAmounts(discountText,minimumText,maxText){
      !Number.isFinite(minimum)||minimum<0||minimum>100000||!Number.isSafeInteger(max)||max<1||max>100000)return null;
  return {discount,minimum,max};
 }
+function couponExpiry(date,now=new Date()){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
+ const midnight=new Date(date+"T00:00:00Z");
+ if(!Number.isFinite(midnight.valueOf())||midnight.toISOString().slice(0,10)!==date)return null;
+ const ends=new Date(date+"T23:59:59+08:00");
+ return ends>now?ends:null;
+}
 export async function handleCouponAction(action,button,total){
  if(!action.startsWith("pickup-coupon-"))return false;
  if(action==="pickup-coupon-admin-retry"){
@@ -140,9 +147,9 @@ export async function handleCouponAction(action,button,total){
    const code=value("pickup-coupon-admin-code").toUpperCase();
    const amounts=couponAmounts(value("pickup-coupon-discount"),value("pickup-coupon-minimum"),value("pickup-coupon-max"));
    const date=value("pickup-coupon-expiry");
-   const ends=date?new Date(date+"T23:59:59+08:00"):null;
+   const ends=couponExpiry(date);
    if(!/^[A-Z0-9-]{4,24}$/.test(code)||!amounts||
-     !ends||!Number.isFinite(ends.valueOf())||ends<=new Date()){
+     !ends){
        window.alert("請確認優惠碼格式、折抵金額、最低消費、次數與到期日");return true;
    }
    const {discount,minimum,max}=amounts;
