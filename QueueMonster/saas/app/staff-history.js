@@ -106,7 +106,8 @@ export async function exportHistoricalBookings(){
   if(records.length!==total)throw Error("匯出筆數不一致，已取消下載；請重新查詢後重試。");
   const {page,page_size:pageSize,items}=receipt.result;
   const visibleOffset=(page-1)*pageSize;
-  if(items.some((item,i)=>records[visibleOffset+i]?.id!==item.id))
+  const visibleRows=records.slice(visibleOffset,visibleOffset+items.length);
+  if(items.some((item,i)=>visibleRows[i]?.id!==item.id)||historyCsvContent(visibleRows)!==historyCsvContent(items))
    throw Error("目前頁面的預約已變動；請重新查詢後匯出。");
   const csv=historyCsvContent(records);
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
