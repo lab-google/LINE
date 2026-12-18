@@ -18,6 +18,7 @@ import {staffViewState} from "../../app/state/staffViewState.js";
 import {staffLayoutState} from "../../app/state/staffLayoutState.js";
 
 import * as F from "./scene-data.js";
+import {existingUnitTicket} from "../../app/active-unit-ticket.js";
 import {trialQueueAhead} from "./queue-position.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
@@ -314,7 +315,7 @@ function command(source,el){
  }
  if(action==="open-detail"){const row=(el.kind==="order"?orders:bookings).find(x=>x.id===el.id&&x.own&&!x.deleted_at);if(row){detailKind=el.kind;detailId=row.id;customerTab="detail";render()}return}
  if(action==="detail-back"){setCustomerTab("mine");return}
- if(action==="unit-take"){const u=F.unitSessions(bookings).find(x=>x.id===el.session&&x.date===today());if(!u||!Number.isInteger(el.party)||el.party<1||el.party>20||ownTickets().some(t=>t.service_session_id===u.id&&["WAITING","HOLD","CALLED"].includes(t.status)))return;save();const t=makeTicket(nextId++,"clinic-new-"+nextId,true,el.party);Object.assign(t,{number:"C"+(u.unit_id==="unit2"?2:1)+"-"+nextId,service_session_id:u.id,unit:F.unitList.find(x=>x.id===u.unit_id)?.name,session:u.name});tickets.push(t);mineId=t.id;customerTab="progress";render("已取得候診號碼");return}
+ if(action==="unit-take"){const u=F.unitSessions(bookings).find(x=>x.id===el.session&&x.date===today());if(!u||!Number.isInteger(el.party)||el.party<1||el.party>20)return;const existing=existingUnitTicket(ownTickets(),u.id);if(existing){mineId=existing.id;setCustomerTab("progress");return}save();const t=makeTicket(nextId++,"clinic-new-"+nextId,true,el.party);Object.assign(t,{number:"C"+(u.unit_id==="unit2"?2:1)+"-"+nextId,service_session_id:u.id,unit:F.unitList.find(x=>x.id===u.unit_id)?.name,session:u.name});tickets.push(t);mineId=t.id;customerTab="progress";render("已取得候診號碼");return}
  if(action==="pickup-refresh"){render();return}
  if(action==="pickup-status"||action==="pickup-cancel"){
   const o=orders.find(x=>x.id===el.id);if(!o)return;

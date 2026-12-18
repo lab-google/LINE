@@ -9,6 +9,7 @@ import {serviceUnitsState} from "./state/serviceUnitsState.js";
 import {box,btn,esc,field,menuChoiceReady,menuSelectSection,taipei} from "./shared-ui.js";
 import {bookingContactFields,normalizeBookingPhone,validBookingContact} from "./customer-booking.js";
 import {dateInNinetyDays} from "./booking-edit.js";
+import {existingUnitTicket} from "./active-unit-ticket.js";
 import {renderBookings} from "./customer-records.js";
 
 export function unitList(){
@@ -124,14 +125,17 @@ export function unitBookingPanel(){
 }
 
 export function unitQueuePanel(){
- const s=selectedUnitSession("queue");
+ const s=selectedUnitSession("queue"),existing=existingUnitTicket(customerState.customer?.my_tickets,s?.id);
  return box("選擇取號場次",
    '<p class="small">每個場次獨立叫號，取號後可從「我的取號」查看實際順序。</p>'+
    unitChooseHtml("queue")+
+   (existing?'<div class="notice" data-existing-unit-ticket><strong>這個場次已經取過號</strong>'+
+     '<p>不用再排一次，可直接查看自己的號碼。</p>'+
+     btn('查看 '+esc(existing.number)+' 的候位進度',"open-linked-ticket","primary full",'data-ticket="'+esc(existing.id)+'"')+'</div>':
    field("本次候位人數","customer-queue-party",queueState.queuePartySize||1,"number",'min="1" max="20"')+
    menuSelectSection(customerState.customer?.tenant?.menu_queue_mode||"DISABLED",customerState.customer?.menu_items||[],queueState.queueChosenItems,"queue")+
    '<div class="staff-actionbar">'+btn("立即取號","unit-take","primary full",
-      'data-session="'+esc(s?.id||"")+'" '+(unitQueueReady(s?.id)?'':'disabled'))+'</div>');
+      'data-session="'+esc(s?.id||"")+'" '+(unitQueueReady(s?.id)?'':'disabled'))+'</div>'));
 }
 
 

@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 const read=p=>readFileSync(new URL("../saas/app/"+p,import.meta.url),"utf8").replace(/^import .*;$/gm,"").replace(/^export /gm,"");
-const code=read("service-units.js")+"\n"+read("actions/service-unit-actions.js");
+const code=read("active-unit-ticket.js")+"\n"+read("service-units.js")+"\n"+read("actions/service-unit-actions.js");
 const ticket="87654321-aaaa-bbbb-cccc-876543218765";
 function fixture(choice,result={id:ticket,number:"B-19"}){
 
@@ -15,7 +15,7 @@ function fixture(choice,result={id:ticket,number:"B-19"}){
   act:async j=>{try{messages.push(await j())}catch(e){messages.push(e.message)}},handleScheduleAction:async()=>false,
   rpc:async (_,p)=>{calls.push(p);return typeof result==="function"?result():result},location:{href:"https://example.invalid/"},history:{pushState(...x){urls.push(x[2]);}},sendTicketReply:async id=>{notices.push(id);return ""},customerNoticeSuffix:()=>"",val:()=>party};
  const impl=new Function(...Object.keys(args),code+"\nreturn {unitQueuePanel,handleServiceUnitActions};")(...Object.values(args));
- return {render:impl.unitQueuePanel,click:id=>impl.handleServiceUnitActions(null,{dataset:{session:id},isConnected:true},"unit-take",""),sessions,state,calls,messages,route,auth:args.authState,queue:args.queueState,notices,urls,setParty:x=>{party=x}};
+ return {customer:args.customerState,render:impl.unitQueuePanel,click:id=>impl.handleServiceUnitActions(null,{dataset:{session:id},isConnected:true},"unit-take",""),sessions,state,calls,messages,route,auth:args.authState,queue:args.queueState,notices,urls,setParty:x=>{party=x}};
 }
 test("A becomes unavailable after explicit selection; B is not silently substituted",async()=>{
  const f=fixture("a");f.sessions[0].active=false;
@@ -53,4 +53,11 @@ test("a late valid clinic receipt cannot redirect a new merchant, actor, session
 test("a valid in-scope clinic receipt navigates to that ticket for the original merchant",async()=>{
  const f=fixture("a");await f.click("a");assert.equal(f.route.customerTab,"progress");assert.equal(f.queue.progressTicketId,ticket);
  assert.deepEqual(f.notices,[ticket]);assert.deepEqual(f.urls,["/?view=customer&merchant=demo&tab=progress&ticket="+ticket]);
+});
+
+test("a known active ticket replaces only the selected room's intake form with its own progress",()=>{
+ const f=fixture("a");f.customer.customer={my_tickets:[{id:ticket,number:"C1-16",session_id:"a",status:"WAITING"}]};
+ assert.match(f.render(),/查看 C1-16 的候位進度/);
+ assert.doesNotMatch(f.render(),/data-act="unit-take"/);
+ f.state.unitSessionChoice="b";assert.match(f.render(),/data-act="unit-take"/);
 });
