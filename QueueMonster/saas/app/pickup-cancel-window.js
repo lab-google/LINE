@@ -5,8 +5,14 @@ let clockTimer=null;
 export function pickupGraceSeconds(deadline,now=Date.now()){
  return Number.isFinite(deadline)?Math.max(0,Math.ceil((deadline-now)/1000)):0;
 }
+function pickupCreatedInstant(value){
+ const match=typeof value==="string"&&/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+ if(!match)return NaN;
+ const midnight=new Date(match[1]+"T00:00:00Z");
+ return Number.isFinite(midnight.getTime())&&midnight.toISOString().slice(0,10)===match[1]?Date.parse(value):NaN;
+}
 export function pickupCancellation(order,now=Date.now()){
- const deadline=order?.status==="NEW"?Date.parse(order.created_at||"")+CANCEL_WINDOW_MS:NaN;
+ const deadline=order?.status==="NEW"?pickupCreatedInstant(order.created_at)+CANCEL_WINDOW_MS:NaN;
  return {deadline,remaining:pickupGraceSeconds(deadline,now)};
 }
 export function pickupCancelButtonIsCurrent(button){
