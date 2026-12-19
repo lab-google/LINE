@@ -110,7 +110,8 @@ export function crossRecords(){
   const right=type==="order"?'<span class="customer-history-state">'+esc(status)+'</span>':status;
   return '<button type="button" class="customer-history-entry" data-act="'+action+
     '" data-merchant="'+esc(x.slug)+'" '+idAttr+'="'+esc(x.id)+'"'+
-    ' aria-label="開啟 '+esc(x.shop_name)+' 的'+esc(label)+'詳情">'+
+    ' aria-label="開啟 '+esc(x.shop_name)+' 的'+esc(label)+'詳情'+
+    (type==="ticket"&&x.preview_queue_round?'，試用編號批次：'+esc(x.preview_queue_round):'')+'">'+
     '<span class="customer-history-entry-top"><strong>'+esc(x.shop_name||"店家")+'</strong>'+right+'</span>'+
     '<span class="customer-history-entry-number">'+esc(label)+'</span>'+
     '<span class="customer-history-entry-meta">'+meta+'</span>'+
@@ -133,7 +134,8 @@ export function crossRecords(){
      "open-cross-booking","data-id"));
  const ticketHtml=historyList(tickets,"目前沒有取號紀錄。","取號",(x)=>
    item(x,"ticket","我的號碼 "+(x.number||"—"),
-     '取號：'+esc(formatTaipeiCreated(x.created_at))+' ・ '+esc(x.party||1)+' 人／組',
+     '取號：'+esc(formatTaipeiCreated(x.created_at))+' ・ '+esc(x.party||1)+' 人／組'+
+       (x.preview_queue_round?" ・ 試用編號批次："+esc(x.preview_queue_round):""),
      "open-cross-ticket","data-ticket"));
  const orderHtml=historyList(orders,"目前沒有訂餐紀錄。","訂單",(x)=>
    item(x,"order","訂單 "+(x.number||"—"),

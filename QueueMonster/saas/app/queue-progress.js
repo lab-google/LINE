@@ -175,6 +175,7 @@ export function queueProgressBoard(previewSnapshot=null){
    '<div class="queue-board-sub">'+esc(fresh?.current?"請依現場叫號進度為準":fresh?"目前尚未開始叫號":"尚未取得目前叫號")+'</div>'+
    '<div class="queue-board-grid">'+
      '<div class="queue-board-stat"><span>我的號碼</span><strong>'+esc(ownNumber)+'</strong>'+
+       (own?.preview_queue_round?'<small>試用編號批次：'+esc(own.preview_queue_round)+'</small>':"")+
        (ownStatus?'<small>'+esc(jsStatus(ownStatus))+'</small>':"")+'</div>'+
      '<div class="queue-board-stat"><span>前面還有</span><strong>'+
        (own?.ahead===null||own?.ahead===undefined?"—":esc(own.ahead)+" 組")+

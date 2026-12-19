@@ -44,6 +44,7 @@ export function renderStaffQueue({isManager,t,html,now=Date.now()}){
    (unitMode?' ・ '+esc(x.unit||"一般場次")+' ・ '+esc(x.session||""):"")+
    ' ・ '+esc(x.party||1)+' 人／組 ・ '+esc(x.source==="RESERVATION"?"預約報到":"現場取號")+
    (x.reservation_id?" ・ 已連動預約":"")+'</div>'+
+   (x.preview_queue_round?'<div class="small">試用編號批次：'+esc(x.preview_queue_round)+'</div>':"")+
    '<div class="small">取號時間：'+esc(formatTaipeiCreated(x.created_at))+'</div>'+
    selectedItemsHtml(x.selected_items)+
    (callingEnabled&&callAvailability.due.has(x.id)?'<div class="small">保留已到期，下次叫號時依店家規則回到隊列。</div>':"")+'</div>'+tag(x.status)+'</div>'+
