@@ -9,6 +9,7 @@ import {sharedUiState} from "./state/sharedUiState.js";
 import {pickupStatusLabel,currentCustomerPickupHistory,currentCustomerPickupCatalogOrders} from "./pickup-mode.js";
 import {pickupSpecsLabel} from "./pickup-upgrades.js";
 import {pickupCancellation} from "./pickup-cancel-window.js";
+import {bookingDestination} from "./booking-destination.js";
 import {editBookingForm} from "./booking-edit.js";
 import {box,btn,esc,formatTaipeiCreated,jsStatus,selectedItemsHtml} from "./shared-ui.js";
 
@@ -69,6 +70,7 @@ export function renderCustomerDetail(previewBookingEdit=null){
    // The authenticated so_public_state RPC controls which personal records exist.
    if(!record)return box("查無預約紀錄",'<p class="alert">目前帳號找不到這筆店家的預約，請確認使用原本的 LINE 帳號。</p>'+back());
    const confirmed=record.status==="CONFIRMED";
+   const destination=bookingDestination(record);
    const message=confirmed?"預約成功":record.status==="CHECKED_IN"?"已完成報到":
      record.status==="COMPLETED"?"預約已完成":record.status==="CANCELLED"?"預約已取消":
      record.status==="NO_SHOW"?"本次預約未到": "預約狀態："+jsStatus(record.status);
@@ -83,7 +85,9 @@ export function renderCustomerDetail(previewBookingEdit=null){
        btn("取消預約","cancel-my-book","outline",'data-id="'+esc(id)+'"')+'</div>':
      '<p class="small">目前狀態不開放線上修改或取消；如有需要請聯絡店家。</p>';
    return '<section class="card customer-detail-screen" data-customer-detail="reservation">'+back()+
-     heading(message,shop,"預約編號 "+(record.number||"—"),confirmed?"預約已成立，請依預約日期與時間前往店家。":"以下為這筆預約的目前狀態。")+
+     heading(message,shop,"預約編號 "+(record.number||"—"),confirmed?
+       (destination?"預約已成立，請依預約日期與時間前往「"+destination+"」報到。":"預約已成立，請依預約日期與時間前往店家。"):
+       (destination?"本次預約的服務窗口／場次："+destination+"。":"以下為這筆預約的目前狀態。"))+
      '<div class="customer-detail-fields">'+
        meta("預約日期",record.day)+meta("預約時間",record.time)+
        meta("預約人數",String(record.party||1)+" 位")+meta("預約姓名",record.name)+

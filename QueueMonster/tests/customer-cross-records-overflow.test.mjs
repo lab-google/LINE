@@ -1,10 +1,11 @@
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {bookingHistoryDestination} from "../saas/app/booking-destination.js";
 const source=readFileSync(new URL("../saas/app/cross-store.js",import.meta.url),"utf8").replace(/^import .*;$/gm,"").replace(/^export /gm,"");
 const fixture=(type,count)=>Array.from({length:count},(_,i)=>({id:type+"-"+(i+1),number:type.toUpperCase()+"-"+(i+1),slug:"demo-"+((i%2)+1),shop_name:"合成店家"}));
 function render(count){
- const tools={crossStoreState:{customerActivity:{reservations:fixture("booking",count),tickets:fixture("ticket",count),orders:fixture("order",count)}},box:(label,body)=>label+body,esc:String,pickupStatusLabel:String,tag:String,formatTaipeiCreated:String,btn:String};
+ const tools={bookingHistoryDestination,customerState:{customer:null},routeState:{slug:"demo-1"},crossStoreState:{customerActivity:{reservations:fixture("booking",count),tickets:fixture("ticket",count),orders:fixture("order",count)}},box:(label,body)=>label+body,esc:String,pickupStatusLabel:String,tag:String,formatTaipeiCreated:String,btn:String};
  return new Function(...Object.keys(tools),source+"\nreturn crossRecords();")(...Object.values(tools));
 }
 test("entry #81 can still be opened in each history group, with original merchant and ID",()=>{

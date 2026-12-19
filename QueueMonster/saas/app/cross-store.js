@@ -1,4 +1,5 @@
 import {authState} from "./state/authState.js";
+import {customerState} from "./state/customerState.js";
 import {crossStoreState} from "./state/crossStoreState.js";
 import {lineState} from "./state/lineState.js";
 import {queueState} from "./state/queueState.js";
@@ -8,6 +9,7 @@ import {sharedUiState} from "./state/sharedUiState.js";
 
 import {rpc} from "./data-loading.js";
 import {render} from "./staff-layout.js";
+import {bookingHistoryDestination} from "./booking-destination.js";
 import {pickupStatusLabel} from "./pickup-mode.js";
 import {box,btn,esc,formatTaipeiCreated,selectedItemsHtml,tag} from "./shared-ui.js";
 
@@ -105,13 +107,14 @@ export function crossRecords(){
    '<p class="alert" role="alert">'+esc(crossStoreState.customerActivityError)+'</p>':"";
  if(errMessage&&!crossStoreState.crossLastSuccessAt)
    return errMessage+'<div class="staff-actionbar">'+btn("重新整理歷史紀錄","cross-refresh","outline")+'</div>';
- const item=(x,type,label,meta,action,idAttr)=>{
+ const item=(x,type,label,meta,action,idAttr,destination="")=>{
   const status=type==="order"?pickupStatusLabel(x.status):tag(x.status);
   const right=type==="order"?'<span class="customer-history-state">'+esc(status)+'</span>':status;
   return '<button type="button" class="customer-history-entry" data-act="'+action+
     '" data-merchant="'+esc(x.slug)+'" '+idAttr+'="'+esc(x.id)+'"'+
     ' aria-label="開啟 '+esc(x.shop_name)+' 的'+esc(label)+'詳情'+
-    (type==="ticket"&&x.preview_queue_round?'，試用編號批次：'+esc(x.preview_queue_round):'')+'">'+
+    (type==="ticket"&&x.preview_queue_round?'，試用編號批次：'+esc(x.preview_queue_round):'')+
+    (destination?'，服務窗口／場次：'+esc(destination):'')+'">'+
     '<span class="customer-history-entry-top"><strong>'+esc(x.shop_name||"店家")+'</strong>'+right+'</span>'+
     '<span class="customer-history-entry-number">'+esc(label)+'</span>'+
     '<span class="customer-history-entry-meta">'+meta+'</span>'+
@@ -128,10 +131,15 @@ export function crossRecords(){
   return first+(rest.length?'<details class="customer-history-more" style="grid-column:1/-1"><summary>顯示其餘 '+rest.length+' 筆'+noun+'</summary>'+
     '<div class="customer-history-grid">'+rest.map(renderEntry).join("")+'</div></details>':"");
  };
- const bookingHtml=historyList(bookings,"目前沒有預約紀錄。","預約",(x)=>
-   item(x,"reservation","預約 "+(x.number||"—"),
-     '預約時間：'+esc(x.day)+' '+esc(x.time)+' ・ '+esc(x.party||1)+' 位',
-     "open-cross-booking","data-id"));
+ const loadedTenant=customerState.customer?.tenant?.slug;
+ const myBookings=new Map((customerState.customer?.my_reservations||[]).map(record=>[record.id,record]));
+ const bookingHtml=historyList(bookings,"目前沒有預約紀錄。","預約",(x)=>{
+   const destination=bookingHistoryDestination(x,routeState.slug,loadedTenant,myBookings);
+   return item(x,"reservation","預約 "+(x.number||"—"),
+     '預約時間：'+esc(x.day)+' '+esc(x.time)+' ・ '+esc(x.party||1)+' 位'+
+       (destination?'<br><span>服務窗口／場次：'+esc(destination)+'</span>':''),
+     "open-cross-booking","data-id",destination);
+ });
  const ticketHtml=historyList(tickets,"目前沒有取號紀錄。","取號",(x)=>
    item(x,"ticket","我的號碼 "+(x.number||"—"),
      '取號：'+esc(formatTaipeiCreated(x.created_at))+' ・ '+esc(x.party||1)+' 人／組'+
