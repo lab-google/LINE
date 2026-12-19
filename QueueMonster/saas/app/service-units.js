@@ -40,6 +40,7 @@ export function availableUnits(mode=routeState.customerTab){
 
 
 export function selectedUnitSession(mode=routeState.customerTab){
+ if(mode==="reserve"&&serviceUnitsState.trialReserveExplicitChoice===true)return null;
  const units=availableUnits(mode),useWindows=serviceUnitsState.unitConfig?.picker===true&&units.length>1;
  const actual=units.find(u=>u.id===serviceUnitsState.unitChoice)||units[0];
  const ss=useWindows?sessionsOf(actual?.id,mode):sessionsOf(null,mode);
@@ -77,10 +78,11 @@ export function unitNameForSession(sid){
 
 export function unitChooseHtml(mode=routeState.customerTab){
  const units=availableUnits(mode);
- const useWindows=serviceUnitsState.unitConfig?.picker===true && units.length>1;
+ const rechoose=mode==="reserve"&&serviceUnitsState.trialReserveExplicitChoice===true;
+ const useWindows=serviceUnitsState.unitConfig?.picker===true&&(units.length>1||rechoose&&units.length>0);
  const groups=[...new Set(units.map(u=>u.group||"其他"))];
- const actual=units.find(x=>x.id===serviceUnitsState.unitChoice)||units[0];
- const sessions=useWindows?sessionsOf(actual?.id,mode):sessionsOf(null,mode);
+ const actual=rechoose?null:units.find(x=>x.id===serviceUnitsState.unitChoice)||units[0];
+ const sessions=rechoose?[]:useWindows?sessionsOf(actual?.id,mode):sessionsOf(null,mode);
  const selected=selectedUnitSession(mode);
  return (useWindows?'<div class="unit-form-header"><h3>選擇服務窗口</h3><span>'+units.length+' 個選項</span></div>'+
   (serviceUnitsState.unitConfig?.grouped&&groups.length?'<div class="unit-category-chips">'+["全部",...groups].map(g=>
@@ -99,7 +101,7 @@ export function unitChooseHtml(mode=routeState.customerTab){
      esc(!useWindows&&units.length>1?unitNameForSession(s.id)+" · ":"")+esc(s.name)+' '+esc(s.start)+'–'+esc(s.end)+
      (mode==="reserve"?' · 剩 '+esc(Math.max(0,s.capacity-Number(s.booked||0)))+' 位':"")+
      '</option>').join("")+'</select>':
-   '<p class="notice">'+(mode==="queue"?"目前沒有開放取號的場次，請稍後再查看。":"目前沒有可預約的場次或名額，請選擇其他日期。")+'</p>');
+   rechoose&&units.length?"":'<p class="notice">'+(mode==="queue"?"目前沒有開放取號的場次，請稍後再查看。":"目前沒有可預約的場次或名額，請選擇其他日期。")+'</p>');
 }
 
 export function unitBookingPanel(){

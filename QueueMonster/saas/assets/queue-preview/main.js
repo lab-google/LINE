@@ -28,6 +28,7 @@ import {scheduleQueueHoldRefresh} from "../../app/staff/queue-eligibility.js";
 import {repairTrialHoldUntil,repairTrialQueueForCall,repairTrialHeldCallProblem} from "./repair-queue-hold.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
+import {unitSessionAvailable} from "../../app/service-units.js";
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
 import {createTrialContactEditor,trialContactBooking,trialContactFields,trialContactChanged} from "./booking-contact.js";
 import {pickupWorkSequence} from "../../app/pickup-work-sequence.js";
@@ -58,7 +59,7 @@ const customerTabs=scene==="repair"?["home","queue","mine","progress"]:scene==="
 let editResult=null,pendingEdit="",editError="",pickupRepeatNotice="";
 let bookingRestoreError=null,contactEditor=null,contactSubmitResult=null;
 let bookingSubmitResult=null,bookingSubmission=null,bookingTimingNotice="",clinicReview=null;
-let clinicSeedDay=F.day();
+let clinicSeedDay=F.day(),clinicRechooseWindow="";
 const currentTrialContact=id=>trialContactBooking(bookings,{customerTab,detailId,detailKind},id);
 let pickupTimingNotice="",pickupSubmitRequest="",pickupSubmitResult=null;
 let bookings=[],orders=[],staffOrders=[],detailId="",detailKind="",staffSession="",bookingSeq=3,orderSeq=3,pickupTimer=null,pickupFilter="all";
@@ -109,6 +110,21 @@ function clinicReviewError(session){
  return reason+(room?"（"+room+"）":"")+"。沒有建立預約，原填資料已保留，請改選日期或場次。";
 }
 function clearClinicReview(){clinicReview=null;serviceUnitsState.unitConfirmKey="";}
+function updateTrialClinicWindowChoice(){
+ const setup=serviceUnitsState.unitConfig;
+ // Keep a customer-selected/reviewed unit scoped even when only a different
+ // unit has room. A returning opening is an option, never an old confirmation.
+ const reviewed=clinicReview?.fingerprint===serviceUnitsState.unitConfirmKey?clinicReview?.session:null;
+ const chosen=reviewed?.unit_id||serviceUnitsState.unitChoice;
+ const selected=reviewed?.id||serviceUnitsState.unitSessionChoice;
+ const hasOriginal=chosen&&setup.sessions.some(s=>s.unit_id===chosen&&(!selected||s.id===selected)&&unitSessionAvailable(s,"reserve"));
+ const party=F.bookingState.bookingParty;
+ if(chosen&&!hasOriginal&&Number.isInteger(party)&&party>=1&&party<=20&&!bookingSubmission&&!bookingTimingNotice){
+  clinicRechooseWindow=clinicRechooseWindow||chosen;
+  clearClinicReview();
+ }
+ serviceUnitsState.trialReserveExplicitChoice=!!clinicRechooseWindow;
+}
 const editableTrialBooking=id=>{
  if(!["salon","clinic"].includes(scene)||customerTab!=="detail"||detailKind!=="reservation"||detailId!==id)return null;
  const row=bookings.find(b=>b.id===id&&b.own&&!b.deleted_at&&b.status==="CONFIRMED");
@@ -221,7 +237,12 @@ function render(message=""){
  const myBookings=bookings.filter(b=>b.own&&!b.deleted_at).map(b=>({...b,slug,shop_name:tenant.name})),myOrders=orders.filter(o=>o.own).map(o=>({...o,slug,shop_name:tenant.name}));
  customerState.customer={tenant,my_tickets:own,my_reservations:myBookings,menu_items:scene==="salon"?F.salonItems:[],current:current()?.number||"",waiting:waiting().length,queue_session:{code:session}};
  crossStoreState.customerActivity={tickets:own,reservations:myBookings,orders:myOrders};
- if(scene==="clinic"){serviceUnitsState.unitConfig={multi:true,picker:true,linked:true,units:F.unitList,sessions:trialClinicSessions(bookings,routeState.day)};serviceUnitsState.unitStaffSession=staffSession}
+ if(scene==="clinic"){
+  serviceUnitsState.unitConfig={multi:true,picker:true,linked:true,units:F.unitList,sessions:trialClinicSessions(bookings,routeState.day)};
+  serviceUnitsState.unitStaffSession=staffSession;
+  if(pane==="customer"&&customerTab==="reserve")updateTrialClinicWindowChoice();
+  else serviceUnitsState.trialReserveExplicitChoice=false;
+ }
  if(scene==="salon")F.setupSlots(bookings);
  const catalog={settings:F.pickupSettings,items:F.food,slots:pickupSlotsFor(F.pickupState.day),orders:myOrders};
  if(scene==="breakfast"){F.pickupState.customer=catalog;F.pickupState.customerHistory={orders:myOrders,total:myOrders.length};F.pickupState.staff={settings:F.pickupSettings,orders:staffOrders,can_update:true}}
@@ -348,6 +369,13 @@ function render(message=""){
     }
    }
    if(scene==="clinic"&&customerTab==="reserve"){
+    if(clinicRechooseWindow){
+     const original=F.unitList.find(unit=>unit.id===clinicRechooseWindow)?.name||"原選診間";
+     const note=document.createElement("p");note.className="notice";note.dataset.trialClinicWindowChoice="";
+     note.setAttribute("role","status");
+     note.textContent=original+"的可約場次或名額已變更；請重新選擇診間，再確認預約。尚未建立新預約，填過的資料仍在。";
+     root.querySelector("#customer-day")?.after(note);
+    }
     const ready=open.filter(t=>t.own&&t.source==="RESERVATION"&&t.reservation_id);
     const heading=root.querySelector("#customer-day")?.closest(".card")?.querySelector("h2");
     if(heading&&ready.length){
@@ -653,7 +681,7 @@ if(pane){
   const st=event.data.state;if(!st||!Array.isArray(st.tickets))return;
   const priorTab=customerTab;
   personalRepairRecall=Number.isSafeInteger(st.repairRecallCount)&&st.repairRecallCount>0?st.repairRecallCount:0;
-  if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;if(pane==="staff"&&scene==="breakfast"){closeTrialPickupSound();seenTrialDeliveries=null;pickupAudioError="";}contactEditor?.close();trialBookingHistory?.reset();pickupRepeatNotice="";pickupTimingNotice="";pickupSubmitRequest="";bookingSubmission=null;bookingTimingNotice="";clearClinicReview();staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";staffHistoryState.bookingFilterDraft=null;F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL"}
+  if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;if(pane==="staff"&&scene==="breakfast"){closeTrialPickupSound();seenTrialDeliveries=null;pickupAudioError="";}contactEditor?.close();trialBookingHistory?.reset();pickupRepeatNotice="";pickupTimingNotice="";pickupSubmitRequest="";bookingSubmission=null;bookingTimingNotice="";clinicRechooseWindow="";clearClinicReview();staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";staffHistoryState.bookingFilterDraft=null;F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL"}
   clinicSeedDay=st.clinicSeedDay||clinicSeedDay;
   ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab,bookingRestoreError}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;undoBlockedByCustomer=st.undoBlockedByCustomer;undoRevision=st.undoRevision;receivedPickupUsage=st.pickupSlotUsage||{};
   if(pane==="staff"&&scene==="breakfast")updateTrialDeliveryAlert();
@@ -772,7 +800,11 @@ if(pane){
    intent({act:"create-booking",request:bookingSubmission.request,name:B.bookingContactName.trim(),phone:B.bookingContactPhone,party:B.bookingParty,day:routeState.day,time:B.chosenSlot,session:u?.id,items:B.bookingChosenItems});
    return;
   }
-  if(act==="unit-choose"||act==="unit-home-select"){serviceUnitsState.unitChoice=el.dataset.id;serviceUnitsState.unitSessionChoice="";serviceUnitsState.unitConfirmKey="";if(act==="unit-home-select")intent({act:"customer-tab",tab:"reserve"});else render();return}
+  if(act==="unit-choose"||act==="unit-home-select"){
+   serviceUnitsState.unitChoice=el.dataset.id;serviceUnitsState.unitSessionChoice="";
+   clinicRechooseWindow="";bookingTimingNotice="";clearClinicReview();
+   if(act==="unit-home-select")intent({act:"customer-tab",tab:"reserve"});else render();return;
+  }
   if(act==="unit-take"){intent({act,session:F.selectedUnitSession("queue")?.id,party:queueState.queuePartySize});return}
   if(act==="refresh-service-slots"||act==="detail-refresh"){render();return}
   if(pane==="customer"&&act==="edit-book"){
@@ -907,7 +939,10 @@ if(pane){
   if(el.id==="staff-unit-session"){intent({act:"staff-session",value:el.value});return}
   if(el.id==="staff-booking-unit-filter"){B.bookingUnitFilter=el.value;render();return}
   if(el.id==="calendar-status"){F.calendarState.calendarStatus=el.value;render();return}
-  if(el.id==="customer-day"){routeState.day=el.value;bookingTimingNotice="";B.chosenSlot="";B.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";serviceUnitsState.unitSessionChoice="";render();return}
+  if(el.id==="customer-day"){
+   routeState.day=el.value;bookingTimingNotice="";clinicRechooseWindow="";B.chosenSlot="";B.bookingConfirmationKey="";
+   clearClinicReview();serviceUnitsState.unitSessionChoice="";render();return;
+  }
   if(["edit-book-date","edit-book-time","edit-book-party"].includes(el.id)&&editableTrialBooking(B.editingBookingId)){
    if(el.id==="edit-book-date"){B.editDate=el.value;B.editTime=""}
    else if(el.id==="edit-book-time")B.editTime=el.value;
