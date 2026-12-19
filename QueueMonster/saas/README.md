@@ -653,3 +653,11 @@ C12／M01 登入、註冊、重設密碼或 LINE 驗證收到 HTTP 429，只提�
 公開 MAIN `2238825`：維修試用顧客取得 R015，在專屬進度看得到號碼；離開後回「現場取號」，卡片仍顯示本人的號碼及等候狀態，但等候時只有取消按鈕、叫到時沒有續看入口，必須繞進「我的紀錄」重新找。參考 Waitwhile 的[單次造訪狀態頁](https://help.waitwhile.com/en/articles/9949637-the-customer-status-page-real-time-updates-for-your-customers)與[店家、顧客入口區分](https://help.waitwhile.com/en/articles/9969965-guide-to-sharing-your-waitlist-and-appointment-pages-in-waitwhile)，借用「直接回本人同一張」而不新增公用連結、店家入口、簡訊、LINE 或預估等待。
 
 一般門市的「我的現場號碼」以已載入的本票 ID 重用既有「查看候位進度」入口，不發新號、不改狀態、不借用目前正在叫的其他號碼；原有取消條件與分診窗口介面不變。390×844／1366×768 從頭做完：R014 已結案後領 R015（3 人），離開再回可在等候及叫號各直接開同號；櫃台叫號、顧客下一步及看板吻合，完成後現場卡恢復新取號，兩張完成票均只在歷史回查。重跑：`node QueueMonster/tests/browser/merchant-preview-repair-reopen-progress.mjs <建置目錄或live>`；僅用匿名試用與公開靜態 GET，不摸真實資料。
+
+### 美髮：聯絡資料沒有變更，不顯示已儲存或清掉櫃台的還原（C04／M07）
+
+公開 MAIN `e3ec22d`：店家剛替 11:00 P003 報到，客人開啟另一張本人 14:00 P004，把原手機改成相同號碼的 +886 寫法後儲存。畫面誤稱「已更新 P004」，櫃台 P003 的「還原上一步」也消失。來源只驗證格式，沒有比較正規化後的姓名與手機便記一次顧客寫入，觸發試用原有的還原保護。
+
+新版本人在同一筆尚可編輯的預約送相同資料時，回覆「沒有儲存變更」、保留表單和櫃台還原，不改該筆資料或時間戳。真正更新仍只寫同筆本人資料，讓櫃台不要用舊快照蓋掉真正的顧客修改。本輪延續 Waitwhile 的[單筆操作與狀態](https://help.waitwhile.com/en/articles/9949637-the-customer-status-page-real-time-updates-for-your-customers)：清楚顯示本次有沒有做成一項變更，不採通知、估時或外部服務。
+
+390×844／1366×768 同路驗收：同值時實際還原 P003 報到，再確認無效號碼不寫；有效新資料只更新 P004，P003 的原聯絡資料和 P004 的原時段仍保留；兩筆櫃台結案，顧客回查已結案 P004，不再可修改。無正式資料、LINE 或真實預約操作；圖片只截回覆與櫃台還原，不含姓名手機。重跑：`node QueueMonster/tests/browser/merchant-preview-salon-unchanged-contact.mjs <建置目錄或live>`。

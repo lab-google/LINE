@@ -27,7 +27,7 @@ import {repairTrialHoldUntil,repairTrialQueueForCall,repairTrialHeldCallProblem}
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
-import {createTrialContactEditor,trialContactBooking,trialContactFields} from "./booking-contact.js";
+import {createTrialContactEditor,trialContactBooking,trialContactFields,trialContactChanged} from "./booking-contact.js";
 import {pickupWorkSequence} from "../../app/pickup-work-sequence.js";
 import {trialPickupStaffDecision} from "./pickup-staff-decision.js";
 import {createTrialBookingHistory,trialHistoryActions} from "./booking-history.js";
@@ -464,8 +464,11 @@ function command(source,el){
   if(typeof el.request!=="string"||!el.request)return;
   const booking=currentTrialContact(el.id),fields=trialContactFields(el.name,el.phone,normalizeBookingPhone);
   const error=!booking?"預約目前已無法修改。":!fields?"請填寫有效的預約姓名與有效的台灣手機。":"";
-  contactSubmitResult={request:el.request,id:el.id,error};
+  const unchanged=!error&&!trialContactChanged(booking,fields);
+  contactSubmitResult={request:el.request,id:el.id,error,unchanged};
+  // Same normalized values are not a customer mutation and must not discard the staff undo.
   if(error){render();return}
+  if(unchanged){render("預約 "+booking.number+" 的聯絡資料未變更。");return}
   recordTrialChange("customer");Object.assign(booking,fields,{updated_at:new Date().toISOString()});
   render("已更新預約 "+booking.number+" 的聯絡資料");return
  }
