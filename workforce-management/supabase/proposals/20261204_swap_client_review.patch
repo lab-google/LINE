@@ -1,0 +1,277 @@
+diff --git a/workforce-management/app.js b/workforce-management/app.js
+index 4fa822d..cb66c4b 100644
+--- a/workforce-management/app.js
++++ b/workforce-management/app.js
+@@ -1090,9 +1090,160 @@ schedule=function(){
+     '<p class="muted">申請人選自己的已發布班別，再指定同企業另一位員工的班別。對方同意後仍須主管核准；核准前兩個班別都不會改變。</p>'+
+     '<button class="btn" data-extra="newSwap">提出換班申請</button>'));
+ };
++// REVIEW CANDIDATE: depends on both protected swap projections being installed together.
++let wfScopedSwapInvitations=null;
++function wfSwapScope(){
++ const own=app.mode==='real'&&app.token&&app.user?.id?
++  app.data?.members?.find(m=>m.tenant_id===app.tenantId&&m.user_id===app.user.id&&m.status==='active'):null;
++ return own?{key:wfWorkspaceScope(),tenant:app.tenantId,own:own.id,snapshot:app.data}:null;
++}
++function wfSameSwapScope(scope){
++ const current=wfSwapScope();
++ return !!scope&&!!current&&scope.key===current.key&&scope.tenant===current.tenant&&scope.own===current.own&&scope.snapshot===current.snapshot;
++}
++async function wfSwapProjectionPages(name,parameters,field,pageSize,scope,check=()=>true){
++ const found=[];
++ let last=null;
++ do{
++  if(!wfSameSwapScope(scope)||!check())throw Error('換班查詢範圍已變更');
++  const data=await call('/rest/v1/rpc/'+name,'POST',{...parameters,p_after:last},app.token);
++  if(!wfSameSwapScope(scope)||!check())throw Error('換班查詢範圍已變更');
++  if(!Array.isArray(data)||data.length>pageSize)throw Error('無法確認換班資料');
++  if(!data.length)return found;
++  for(const row of data){
++   const id=row[field];
++   if(!/^[a-f0-9-]{36}$/i.test(id||'')||(last&&id.toLowerCase()<=last.toLowerCase()))throw Error('無法確認換班資料');
++   found.push(row);last=id;
++  }
++  if(found.length>500)throw Error('換班資料過多，請向人資確認');
++ }while(true);
++}
++function wfSwapRecipientMarkup(state){
++ if(!state||state.phase==='pending')return '<p class="muted">查詢寄給我的換班…</p>';
++ if(state.phase!=='ready')return '<p class="muted">無法確認寄給我的換班，請重新整理。</p>';
++ const rows=state.rows;
++ return table(['提出人','原班別','結果','我的確認'],rows.map(r=>tr([
++  esc(r.requester_name),esc(taiStamp(r.source_starts_at)+' ～ '+taiStamp(r.source_ends_at)),status(r.status),
++  r.status==='pending'&&!r.target_accepted_at?
++  '<button class="btn small primary" data-extra="swapConsent" data-id="'+esc(r.request_id)+'">同意</button> '+
++  '<button class="btn small danger" data-extra="swapDecline" data-id="'+esc(r.request_id)+'">拒絕</button>':
++  r.target_accepted_at?'已同意 · '+esc(taiStamp(r.target_accepted_at)):'—'
++ ])));
++}
++function wfSwapRecipientPanel(){
++ const current=wfScopedSwapInvitations;
++ const cached=wfSameSwapScope(current?.scope)?current:null;
++ $('appContent').insertAdjacentHTML('beforeend',
++  panel('寄給我的換班與審核紀錄','<div id="wfSwapRecipientView" aria-live="polite">'+wfSwapRecipientMarkup(cached)+'</div>'));
++ if(cached)return;
++ const scope=wfSwapScope();
++ if(!scope){$('wfSwapRecipientView').innerHTML=wfSwapRecipientMarkup({phase:'unknown'});return;}
++ const attempt={scope,phase:'pending',rows:[]};wfScopedSwapInvitations=attempt;
++ void (async()=>{
++  try{
++   const rows=await wfSwapProjectionPages('wm_my_swap_invitations',{p_tenant:scope.tenant,p_limit:50},'request_id',50,scope);
++   if(rows.some(r=>typeof r.requester_name!=='string'||
++      !['pending','approved','rejected','withdrawn','cancelled'].includes(r.status)||
++      !Number.isFinite(Date.parse(r.requested_at))||!Number.isFinite(Date.parse(r.source_starts_at))||
++      !Number.isFinite(Date.parse(r.source_ends_at))||(r.target_accepted_at!=null&&!Number.isFinite(Date.parse(r.target_accepted_at)))))
++    throw Error('無法確認換班資料');
++   attempt.rows=rows.sort((a,b)=>Date.parse(b.requested_at)-Date.parse(a.requested_at));attempt.phase='ready';
++  }catch{attempt.phase='unknown';}
++  if(wfScopedSwapInvitations===attempt&&wfSameSwapScope(scope)&&app.tab==='requests'){
++   const root=$('wfSwapRecipientView');if(root)root.innerHTML=wfSwapRecipientMarkup(attempt);
++  }
++ })();
++}
++function wfCanActOnScopedSwap(id){
++ const state=wfScopedSwapInvitations;
++ if(!wfSameSwapScope(state?.scope)||state.phase!=='ready')return false;
++ return state.rows.some(r=>r.request_id===id&&r.status==='pending'&&!r.target_accepted_at);
++}
++function wfOpenScopedSwapPicker(){
++ const scope=wfSwapScope();
++ if(!scope)throw Error('請以有效的企業員工身分登入');
++ openModal('提出換班申請',
++  '<form id="wfScopedSwapForm"><div class="form-grid">'+
++  '<div class="field"><label>我的班次日期</label><input type="date" name="source_day" value="'+esc(app.date)+'" required></div>'+
++  '<div class="field"><button class="btn" type="button" data-pick-own>查詢我的班次</button></div>'+
++  '<div class="field wide"><label>我原本的班次</label><select name="own_shift" required disabled></select></div>'+
++  '<div class="field"><label>對方確切的員工編號</label><input name="target_code" maxlength="80" required></div>'+
++  '<div class="field"><label>對方班次日期</label><input type="date" name="target_day" value="'+esc(app.date)+'" required></div>'+
++  '<div class="field wide"><button class="btn" type="button" data-pick-other disabled>查詢指定班次</button></div>'+
++  '<div class="field wide"><label>選擇對方的班次</label><select name="other_shift" required disabled></select></div>'+
++  '<div class="field wide"><label>原因</label><textarea name="reason" maxlength="500"></textarea></div></div>'+
++  '<p data-pick-status role="status">先查詢自己的已發布班次，再以員工編號及日期確認對方。</p>'+
++  '<div class="modal-actions"><button type="button" class="btn" data-action="closeModal">取消</button>'+
++  '<button class="btn primary" type="submit" disabled>送出換班申請</button></div></form>');
++ const form=$('wfScopedSwapForm'),own=form.elements.own_shift,other=form.elements.other_shift;
++ const findOwn=form.querySelector('[data-pick-own]'),findOther=form.querySelector('[data-pick-other]');
++ const submit=form.querySelector('[type=submit]'),notice=form.querySelector('[data-pick-status]');
++ const day=()=>form.elements.source_day.value;
++ const criteria=()=>[own.value,form.elements.target_code.value.trim(),form.elements.target_day.value];
++ let sources=new Map(),targets=null,sequence=0,sending=false;
++ const live=()=>form.isConnected&&wfSameSwapScope(scope);
++ const readableDate=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')&&Number.isFinite(Date.parse(s));
++ const fill=(root,rows,id)=>root.replaceChildren(new Option('請選擇',''),
++  ...rows.map(s=>new Option(taiStamp(s.starts_at)+' ～ '+taiStamp(s.ends_at),s[id])));
++ const clearTarget=()=>{sequence++;targets=null;other.replaceChildren();other.disabled=true;submit.disabled=true;};
++ form.addEventListener('input',e=>{
++  if(e.target.name==='source_day'){
++   sources=new Map();own.replaceChildren();own.disabled=true;findOther.disabled=true;clearTarget();
++  }else if(['own_shift','target_code','target_day'].includes(e.target.name)){
++   clearTarget();findOther.disabled=!sources.has(own.value);
++  }else if(e.target.name==='other_shift'){
++   submit.disabled=!(targets?.ids.has(other.value));
++  }
++ });
++ findOwn.onclick=async()=>{
++  const selectedDay=day();if(!live()||!readableDate(selectedDay))return;
++  clearTarget();const serial=sequence;
++  sources=new Map();own.replaceChildren();own.disabled=true;findOther.disabled=true;findOwn.disabled=true;
++  try{
++   const days=new URLSearchParams({select:'id,tenant_id,member_id,status,starts_at,ends_at',
++    tenant_id:'eq.'+scope.tenant,member_id:'eq.'+scope.own,status:'eq.published',
++    order:'starts_at.asc,id.asc',limit:'100'});
++   days.append('starts_at','gte.'+new Date(selectedDay+'T00:00:00+08:00').toISOString());
++   days.append('starts_at','lt.'+new Date(dayAdd(selectedDay,1)+'T00:00:00+08:00').toISOString());
++   const rows=await query('wm_shifts',days.toString());
++   if(!live()||day()!==selectedDay||sequence!==serial)return;
++   if(!Array.isArray(rows)||rows.length>=100||rows.some(s=>s.tenant_id!==scope.tenant||s.member_id!==scope.own||s.status!=='published'||
++      !Number.isFinite(Date.parse(s.starts_at))||!Number.isFinite(Date.parse(s.ends_at))))throw Error('無法確認你的班次範圍');
++   sources=new Map(rows.map(s=>[s.id,s]));fill(own,rows,'id');own.disabled=!rows.length;
++   notice.textContent=rows.length?'選擇自己的班次並輸入對方的員工編號與日期。':'此日期沒有自己已發布的班次。';
++  }catch(error){if(live()&&sequence===serial)notice.textContent=error.message;}
++  finally{if(live())findOwn.disabled=false;}
++ };
++ findOther.onclick=async()=>{
++  const [source,code,targetDay]=criteria();if(!live()||!sources.has(source)||!code||!readableDate(targetDay))return;
++  clearTarget();const serial=sequence;findOther.disabled=true;
++  const current=()=>live()&&sequence===serial&&JSON.stringify(criteria())===JSON.stringify([source,code,targetDay]);
++  try{
++   const rows=await wfSwapProjectionPages('wm_swap_target_options',{p_tenant:scope.tenant,p_source:source,p_target_code:code,p_target_day:targetDay},'shift_id',20,scope,current);
++   if(!current())return;
++   if(rows.some(r=>!Number.isFinite(Date.parse(r.starts_at))||!Number.isFinite(Date.parse(r.ends_at))))throw Error('無法確認對方的時段');
++   targets={ids:new Set(rows.map(r=>r.shift_id)),criteria:JSON.stringify(criteria()),checkedAt:performance.now()};
++   fill(other,rows,'shift_id');other.disabled=!rows.length;
++   notice.textContent=rows.length?'確認雙方班次後送出；最終仍要雙方和主管確認。':'此條件找不到可供交換的指定班次。';
++  }catch(error){if(current())notice.textContent='換班候選無法確認，未送出任何申請。';}
++  finally{if(live())findOther.disabled=!sources.has(own.value);}
++ };
++ form.onsubmit=async event=>{
++  event.preventDefault();
++  if(!live()||sending||!targets?.ids.has(other.value)||targets.criteria!==JSON.stringify(criteria())||
++   !sources.has(own.value)||performance.now()-targets.checkedAt>120000){
++   notice.textContent='換班資料尚未確認或已失效，請重新查詢。';return;
++  }
++  sending=true;submit.disabled=true;
++  try{await action('swap_create',{source_shift_id:own.value,target_shift_id:other.value,reason:form.elements.reason.value});}
++  catch(error){if(live()){clearTarget();notice.textContent=error.message;}}
++  finally{sending=false;}
++ };
++}
+ const priorRequestsForSwap=requests;
+ requests=function(){
+  priorRequestsForSwap();
++ if(app.mode==='real'){wfSwapRecipientPanel();return;}
+  const all=(app.data?.requests||[]).filter(r=>r.kind==='swap'&&r.status==='pending');
+  const actionable=all.filter(r=>app.mode==='demo'||person(r.target_member_id)?.user_id===app.user?.id);
+  const rows=actionable.map(r=>tr([
+@@ -1105,6 +1256,7 @@ requests=function(){
+   panel('等待我確認的換班',table(['提出人','被交換人','原班別','操作／狀態'],rows)));
+ };
+ function showSwapDialog(){
++ if(app.mode==='real'){wfOpenScopedSwapPicker();return;}
+  let sourceShifts=(app.data?.shifts||[]).filter(s=>s.status==='published');
+  if(app.mode!=='demo'){
+   sourceShifts=sourceShifts.filter(s=>person(s.member_id)?.user_id===app.user?.id);
+@@ -1125,6 +1277,9 @@ const priorApprove=approve;
+ approve=async function(id,approved){
+  const req=(app.data?.requests||[]).find(r=>r.id===id);
+  if(req?.kind==='swap'){
++  if(app.mode==='real'&&(!wfCanReview(req.member_id)||!wfCanReview(req.target_member_id)||req.status!=='pending'))
++   throw Error('沒有這兩筆班次的審核權限');
++  if(approved&&app.mode==='real'&&!req.target_accepted_at)throw Error('被交換員工尚未同意');
+   if(!confirm(approved?'對方已同意且班表沒有衝突才會核准。確認嗎？':'確定駁回換班嗎？'))return;
+   await action('swap_review',{id,approved});
+   return;
+@@ -1147,6 +1302,7 @@ document.addEventListener('click',async e=>{
+   if(b.dataset.extra==='newSwap')showSwapDialog();
+   else if(b.dataset.extra==='swapConsent'||b.dataset.extra==='swapDecline'){
+    const accepted=b.dataset.extra==='swapConsent';
++   if(app.mode==='real'&&!wfCanActOnScopedSwap(b.dataset.id))throw Error('換班申請未確認或已處理');
+    if(confirm(accepted?'同意交換這個班別？':'拒絕換班申請？'))
+     await action('swap_accept',{id:b.dataset.id,accepted});
+   }
+diff --git a/workforce-management/tests/workforce-import-and-swap.test.mjs b/workforce-management/tests/workforce-import-and-swap.test.mjs
+index f0e6c48..6914dc6 100644
+--- a/workforce-management/tests/workforce-import-and-swap.test.mjs
++++ b/workforce-management/tests/workforce-import-and-swap.test.mjs
+@@ -163,3 +163,81 @@ test('batch double submit never sends a second patch and a late result cannot es
+  release([{id:draftId(1),tenant_id:publishTenant,status:'published'}]);
+  assert.equal(await result,null);
+ });
++
++function scopedSwapFixture({lookup,readInvitations}={}){
++ const a=app.indexOf('let wfScopedSwapInvitations='),b=app.indexOf('const priorRequestsForSwap=',a);
++ assert.ok(a>=0&&b>a,'protected swap client candidate must exist');
++ const tenant=draftId(40),source=draftId(41),member=draftId(42),other=draftId(43),user=draftId(44);
++ const slot={starts_at:'2027-01-01T10:00:00+08:00',ends_at:'2027-01-01T12:00:00+08:00'};
++ const state={mode:'real',token:'token',user:{id:user},tenantId:tenant,date:'2027-01-01',tab:'schedule',
++  data:{members:[{id:member,tenant_id:tenant,user_id:user,status:'active'}]}};
++ const queries=[],calls=[],writes=[],formListeners={},parts={};
++ const element=(value='')=>({value,disabled:false,replaceChildren(...rows){this.children=rows;this.value=rows[0]?.value||'';}});
++ const form={isConnected:true,elements:{own_shift:element(),other_shift:element(),source_day:element('2027-01-01'),
++  target_code:element(' QA-COWORKER '),target_day:element('2027-01-01'),reason:element('Tagged fictional QA request')},
++  querySelector:key=>parts[key]??=element(),addEventListener:(name,callback)=>{formListeners[name]=callback;}};
++ const roots={wfScopedSwapForm:form,appContent:{insertAdjacentHTML(){}},wfSwapRecipientView:{innerHTML:''}};
++ const entries=app.slice(a,b)+';return {wfSwapProjectionPages,wfOpenScopedSwapPicker,wfSwapScope,wfSwapRecipientPanel,wfCanActOnScopedSwap};';
++ const pkg=new Function('app','wfWorkspaceScope','call','query','openModal','$','esc','taiStamp','status','tr','table','panel','Option','dayAdd','action',entries)(
++  state,()=>state.tenantId+'|'+state.user.id,
++  async(url,method,body)=>{calls.push({url,method,body});
++   if(url.endsWith('wm_my_swap_invitations'))return readInvitations?.(body)??[];
++   if(body.p_after)return [];
++   return lookup?.()??[{shift_id:other,...slot}];
++  },
++  async(table,params)=>{queries.push([table,new URLSearchParams(params)]);return [{id:source,tenant_id:tenant,member_id:member,status:'published',...slot}];},
++  ()=>{},name=>roots[name],String,String,String,vals=>vals.join('|'),(_headers,rows)=>rows.join(''),(_t,v)=>v,
++  class{constructor(label,value){this.label=label;this.value=value;}},
++  (date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10),
++  async(action,data)=>{writes.push({action,...data});});
++ return {pkg,state,form,parts,queries,calls,writes,source,other,member,tenant,roots,
++  input:name=>formListeners.input({target:{name}}),submit:()=>form.onsubmit({preventDefault(){}})};
++}
++
++test('real swap picker reads only own shifts and exact coworker/date candidate before writing selection',async()=>{
++ const f=scopedSwapFixture();f.pkg.wfOpenScopedSwapPicker();
++ await f.submit();assert.equal(f.writes.length,0);
++ await f.parts['[data-pick-own]'].onclick();
++ const [[table,params]]=f.queries;
++ assert.equal(table,'wm_shifts');assert.equal(params.get('member_id'),'eq.'+f.member);assert.equal(params.getAll('starts_at').length,2);
++ f.form.elements.own_shift.value=f.source;f.input('own_shift');
++ await f.parts['[data-pick-other]'].onclick();
++ assert.equal(f.calls.length,2);
++ assert.deepEqual(f.calls[0].body,{p_tenant:f.tenant,p_source:f.source,p_target_code:'QA-COWORKER',p_target_day:'2027-01-01',p_after:null});
++ assert.equal(f.calls[1].body.p_after,f.other);
++ f.form.elements.other_shift.value=draftId(55);await f.submit();assert.equal(f.writes.length,0);
++ f.form.elements.other_shift.value=f.other;await f.submit();
++ assert.deepEqual(f.writes,[{action:'swap_create',source_shift_id:f.source,target_shift_id:f.other,reason:'Tagged fictional QA request'}]);
++});
++
++test('scoped swap picker fails closed when endpoint or workspace is unavailable',async()=>{
++ const f=scopedSwapFixture({lookup:async()=>{throw Error('RPC not installed');}});
++ f.pkg.wfOpenScopedSwapPicker();await f.parts['[data-pick-own]'].onclick();f.form.elements.own_shift.value=f.source;f.input('own_shift');
++ await f.parts['[data-pick-other]'].onclick();f.form.elements.other_shift.value=f.other;await f.submit();
++ assert.equal(f.writes.length,0);
++ assert.match(f.parts['[data-pick-status]'].textContent,/尚未確認|未送出/);
++ let release;
++ const old=scopedSwapFixture({lookup:()=>new Promise(r=>{release=r;})});
++ old.pkg.wfOpenScopedSwapPicker();await old.parts['[data-pick-own]'].onclick();old.form.elements.own_shift.value=old.source;old.input('own_shift');
++ const pending=old.parts['[data-pick-other]'].onclick();old.state.tenantId=draftId(999);
++ release([{shift_id:old.other,starts_at:'2027-01-01T10:00+08:00',ends_at:'2027-01-01T12:00+08:00'}]);await pending;
++ old.form.elements.other_shift.value=old.other;await old.submit();assert.equal(old.writes.length,0);
++});
++
++test('designated recipient history accepts verified scoped rows and acts only on unconsented pending',async()=>{
++ const rows=[
++  {request_id:draftId(70),status:'pending',target_accepted_at:null},
++  {request_id:draftId(71),status:'pending',target_accepted_at:'2026-12-04T02:00Z'},
++  {request_id:draftId(72),status:'approved',target_accepted_at:'2026-12-04T02:00Z'}
++ ].map(r=>({...r,requester_name:'Authorized QA sender',source_starts_at:'2027-01-01T10:00+08:00',source_ends_at:'2027-01-01T12:00+08:00',requested_at:'2026-12-04T01:00Z'}));
++ const f=scopedSwapFixture({readInvitations:body=>body.p_after?[]:rows});
++ f.state.tab='requests';f.pkg.wfSwapRecipientPanel();
++ while(f.calls.length<2)await new Promise(r=>setTimeout(r,0));
++ await new Promise(r=>setTimeout(r,0));
++ assert.equal(f.pkg.wfCanActOnScopedSwap(draftId(70)),true);
++ assert.equal(f.pkg.wfCanActOnScopedSwap(draftId(71)),false);
++ assert.equal(f.pkg.wfCanActOnScopedSwap(draftId(72)),false);
++ assert.match(f.roots.wfSwapRecipientView.innerHTML,/Authorized QA sender/);
++ f.state.data={...f.state.data};
++ assert.equal(f.pkg.wfCanActOnScopedSwap(draftId(70)),false);
++});
