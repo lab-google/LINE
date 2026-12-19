@@ -10,8 +10,8 @@ export async function run(mode){
  let settle;const pending=new Promise(ok=>settle=ok);
  // Record the result produced by the actual action callback without running app reloads.
  let outcome;
- const wrapped=new Function('routeState','authState','staffState','showActionFeedback','queueSessionName','confirm','act','rpc',code+'\nreturn handleQueueSettings;')(
-  route,auth,staff,msg=>{outcome=msg},x=>x,()=>true,async fn=>{try{outcome=await fn()}catch(e){outcome=e.message}},(name,args)=>{calls.push([name,args]);return pending;});
+ const wrapped=new Function('routeState','authState','staffState','showActionFeedback','queueSessionName','queueSessionChangePrompt','confirm','act','rpc',code+'\nreturn handleQueueSettings;')(
+  route,auth,staff,msg=>{outcome=msg},x=>x,x=>"confirm "+x,()=>mode!=="declined",async fn=>{try{outcome=await fn()}catch(e){outcome=e.message}},(name,args)=>{calls.push([name,args]);return pending;});
  const done=wrapped(null,button,'set-queue-session');
  if(mode==='cached-replaced')staff.staff.tenant.slug='shop-old';
  if(mode==='switch')route.slug='shop-b';
@@ -30,4 +30,10 @@ test('cached staff from a different store is rejected before writing',async()=>{
  const {calls,outcome}=await run('stale');
  assert.deepEqual(calls,[]);
  assert.match(outcome,/目前門市資料尚未載入/);
+});
+
+test('declining a session switch does not write',async()=>{
+ const {calls,outcome}=await run('declined');
+ assert.deepEqual(calls,[]);
+ assert.equal(outcome,undefined);
 });

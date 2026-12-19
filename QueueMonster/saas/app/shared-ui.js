@@ -26,6 +26,8 @@ export function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;",
 
 export function queueSessionName(code){return ({MORNING:"早場",AFTERNOON:"午場",EVENING:"晚場",REST:"休場"})[code]||"早場"}
 
+export function queueSessionChangePrompt(code){return "切換至「"+queueSessionName(code)+"」？只影響新取號，不會重設既有號碼。"}
+
 export function jsStatus(s){return ({CONFIRMED:"已預約",CHECKED_IN:"已報到",COMPLETED:"已完成",CANCELLED:"已取消",NO_SHOW:"未到",WAITING:"等候中",CALLED:"已叫號",ARRIVED:"已到場",ADMITTED:"已進場",SERVING:"服務中",HOLD:"保留候位",PASSED:"已過號",ACTIVE:"啟用中",SUSPENDED:"已停用"})[s]||s}
 
 export function tag(s){return '<span class="tag '+(["ACTIVE","COMPLETED","CONFIRMED","CONNECTED"].includes(s)?"ok":(["SUSPENDED","PASSED","CANCELLED","HOLD"].includes(s)?"warn":""))+'">'+esc(jsStatus(s))+'</span>'}

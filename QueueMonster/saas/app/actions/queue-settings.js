@@ -5,7 +5,7 @@ import {merchantBrandState} from "../state/merchantBrandState.js";
 import {staffState} from "../state/staffState.js";
 import {serviceUnitsState} from "../state/serviceUnitsState.js";
 
-import {queueSessionName,showActionFeedback} from "./../shared-ui.js";
+import {queueSessionName,queueSessionChangePrompt,showActionFeedback} from "./../shared-ui.js";
 import {act,rpc,val} from "./../data-loading.js";
 import {render} from "./../staff-layout.js";
 import {acknowledgeStaffCustomerFlagDraft,currentStaffCustomerBookRows,rememberStaffCustomerFlagDraft} from "../staff/customer-book.js";
@@ -22,7 +22,7 @@ if(a==="noop-queue-session"){return true;}
      showActionFeedback("目前門市資料尚未載入，請重新整理後再切換場次。","error");
      return true;
    }
-   if(!confirm("切換至「"+queueSessionName(session)+"」？只影響新取號，不會重設既有號碼。"))return true;
+   if(!confirm(queueSessionChangePrompt(session)))return true;
    await act(async()=>{
      if(!current())throw Error("門市或登入已切換，未送出場次變更。");
      const receipt=await rpc("so_set_queue_session",{p_slug:shop,p_session:session});

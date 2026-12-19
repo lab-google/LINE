@@ -248,19 +248,22 @@ export function customerRender(previewSnapshot=null,previewPickup=null,previewBo
  }else if(routeState.customerTab==="queue"){
   if(!m.queue)html=box("尚未開放取號",'<p>本企業只提供線上預約。</p>');
   else if(serviceUnitsState.unitEnabled())html=unitQueuePanel();
-  else html=(customerState.customer.queue_session?.code==="REST"?'<p class="alert">門市目前休場，暫停新取號。已取得的號碼仍保留，現場人員可繼續處理。</p>':"")+
+  else{
+   const queuePaused=customerState.customer.queue_session?.code==="REST";
+   html=(queuePaused?'<p class="alert">門市目前休場，暫停新取號。已取得的號碼仍保留，現場人員可繼續處理。</p>':"")+
   '<div class="grid3" style="margin-bottom:16px">'+stat("目前叫號",customerState.customer.current||"—")+stat("等候組數",customerState.customer.waiting)+stat("我的號碼",live?.number||"—")+'</div>'+
    box("我的現場號碼",live?'<div class="ticket">'+esc(live.number)+'</div><p>'+tag(live.status)+'</p>'+
     '<p class="small">取號時間：'+esc(formatTaipeiCreated(live.created_at))+' ・ '+esc(live.party||1)+' 人／組</p>'+
     selectedItemsHtml(live.selected_items)+
     (["WAITING","HOLD","PASSED"].includes(live.status)?btn("取消取號","cancel-my-number","danger",'data-id="'+esc(live.id)+'"'):""):
-    '<p class="muted">現在可在網站上取得號碼。</p>'+
+    '<p class="muted">'+(queuePaused?"可先填寫人數，等門市恢復後再取號。":"現在可在網站上取得號碼。")+'</p>'+
     '<p>取號者：<strong>'+esc(lineState.lineDisplayName)+'</strong>（由 LINE 自動帶入）</p>'+
     '<div>'+field("本次候位人數（1～20 人）","customer-queue-party",queueState.queuePartySize,"number",'min="1" max="20" step="1" inputmode="numeric"')+'</div>'+
     '<p class="small">一張號碼牌代表一組。前方等待仍以「組數」計算，人數用於門市安排桌位／服務。</p>'+
     menuSelectSection(t.menu_queue_mode||"DISABLED",catalogue,queueState.queueChosenItems,"queue")+
     '<div style="margin-top:14px">'+btn("立即線上取號","take","primary",
-    (customerState.customer.queue_session?.code==="REST"||!Number.isInteger(queueState.queuePartySize)||queueState.queuePartySize<1||queueState.queuePartySize>20||!menuChoiceReady(t.menu_queue_mode,queueState.queueChosenItems,catalogue))?"disabled":"")+'</div>');
+    (queuePaused||!Number.isInteger(queueState.queuePartySize)||queueState.queuePartySize<1||queueState.queuePartySize>20||!menuChoiceReady(t.menu_queue_mode,queueState.queueChosenItems,catalogue))?"disabled":"")+'</div>');
+  }
  }else if(routeState.customerTab==="detail"){
   html=renderCustomerDetail(previewBookingEdit);
  }else if(routeState.customerTab==="progress"){

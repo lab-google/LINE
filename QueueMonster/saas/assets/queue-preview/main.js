@@ -1,7 +1,7 @@
 // Isolated fixture adapter. No application startup, authentication, RPC, or real writes.
 import {renderStaffWorkspace} from "../../app/staff-view.js";
 import {customerRender} from "../../app/customer-booking.js";
-import {initializeSharedUi} from "../../app/shared-ui.js";
+import {initializeSharedUi,queueSessionChangePrompt} from "../../app/shared-ui.js";
 import {initializeRouteState} from "../../app/route-state.js";
 import {initializeStaffLayout,enhanceStaffUI} from "../../app/staff-layout.js";
 import {initializeStaffView} from "../../app/staff-list.js";
@@ -710,6 +710,11 @@ if(pane){
     alert.textContent=problem;el.after(alert);return
    }
    intent({act,id:ticket.id,reason});return
+  }
+  if(act==="set-queue-session"){
+   const code=el.dataset.sessionCode;
+   if(window.confirm(queueSessionChangePrompt(code)))intent({act,sessionCode:code});
+   return
   }
   if(act==="undo-staff"){intent({act,revision:Number(el.dataset.undoRevision)});return}
   if(act==="reset-serial"){
