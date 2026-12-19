@@ -2,6 +2,7 @@
 import {renderStaffWorkspace} from "../../app/staff-view.js";
 import {customerRender} from "../../app/customer-booking.js";
 import {toggleKitchenFullscreen} from "../../app/pickup-mode.js";
+import {openPickupAudioContext,pickupChime} from "../../app/pickup-alerts.js";
 import {initializeSharedUi,queueSessionChangePrompt} from "../../app/shared-ui.js";
 import {initializeRouteState} from "../../app/route-state.js";
 import {initializeStaffLayout,enhanceStaffUI} from "../../app/staff-layout.js";
@@ -65,6 +66,30 @@ const trialBookingHistory=scene==="salon"&&pane==="staff"?createTrialBookingHist
 const pickupVisible=(now=Date.now())=>orders.filter(o=>trialPickupHandoff(o,now).released);
 const pickupPreparation=(o,now)=>trialPreparation(o,F.pickupSettings.prep_minutes,now);
 let receivedPickupUsage={},repairRecall=null,personalRepairRecall=0;
+let pickupAudioContext=null,pickupAudioError="",seenTrialDeliveries=null;
+function closeTrialPickupSound(){
+ const context=pickupAudioContext;pickupAudioContext=null;F.pickupState.soundOn=false;
+ if(context)void context.close().catch(()=>{});
+}
+function pickupAudioFailed(context){
+ if(pickupAudioContext!==context)return;
+ closeTrialPickupSound();pickupAudioError="接單提示音暫時無法播放，可重新開啟。訂單狀態不受影響。";render();
+}
+function updateTrialDeliveryAlert(){
+ const known=seenTrialDeliveries||new Set();
+ let fresh=0;
+ for(const order of staffOrders){
+  if(seenTrialDeliveries&&order.status==="NEW"&&!known.has(order.id))fresh++;
+  known.add(order.id);
+ }
+ // The pane gets only orders that have already passed handoff, never private drafts.
+ // Keep all seen IDs until reset, so reopening or refreshing an old order is silent.
+ seenTrialDeliveries=known;F.pickupState.newOrderCount=fresh;
+ if(fresh&&F.pickupState.soundOn&&pickupAudioContext){
+  const context=pickupAudioContext;
+  void pickupChime(context).catch(()=>pickupAudioFailed(context));
+ }
+}
 const pickupUsage=()=>pane?receivedPickupUsage:trialPickupSlotUsage(orders);
 const followsPreparation=(o,status)=>trialPickupStatusAllowed(status,o.can_prepare)&&
  !trialPickupRestoreBlocked(F.pickupSlots,pickupUsage(),o,status);
@@ -211,6 +236,11 @@ function render(message=""){
  if(pane==="staff"){
    const pickupHistory=staffOrders.filter(o=>pickupFilter==="all"||(pickupFilter==="closed")===["PICKED_UP","CANCELLED","REJECTED"].includes(o.status));
    root.innerHTML=renderStaffWorkspace(scene==="breakfast"?{data:{orders:pickupHistory,total:pickupHistory.length,page_size:25},filter:pickupFilter,page:1,status:"ready",allowsStatus:followsPreparation}:null);
+   if(scene==="breakfast"&&pickupAudioError){
+    const notice=document.createElement("p");notice.className="alert";notice.setAttribute("role","alert");
+    notice.textContent=pickupAudioError;
+    root.querySelector('[data-act="pickup-sound-toggle"]')?.closest(".staff-actionbar")?.after(notice);
+   }
    enhanceStaffUI();
    if(staffTab==="bookings")trialBookingHistory?.render();
    if(["bookings","queue"].includes(staffTab)&&(remoteCanUndo||undoBlockedByCustomer)){
@@ -447,7 +477,7 @@ const staffActions=new Set(["staff-tab","staff-session","booking-status","bookin
 const customerActions=new Set(["create-booking","edit-trial-booking","edit-booking-contact","cancel-booking","open-detail","detail-back","unit-take","pickup-order","pickup-cancel","hold-my-number","resume-my-number","cancel-my-number","queue-refresh","report-trial-arrival","cross-refresh","cross-back","open-cross-ticket","take","save-queue-near-alert","customer-tab"]);
 const localStaff=new Set(["staff-show-more","noop-queue-session","apply-booking-filter","clear-booking-filter","calendar-mode","calendar-today","calendar-jump","calendar-day","calendar-prev","calendar-next","calendar-refresh","pickup-refresh","pickup-history-filter","pickup-history-retry","pickup-kitchen-toggle"]);
 const localCustomer=new Set(["book","book-final","book-back","unit-book-review","unit-book-final","unit-book-back","unit-choose","refresh-service-slots","cancel-my-book","open-cross-booking","open-cross-order","open-linked-ticket","pickup-method","pickup-qty","pickup-review","pickup-review-back","pickup-submit","pickup-refresh","pickup-repeat","detail-refresh","detail-history","customer-detail-back","detail-back","unit-home-select"]);
-if(scene==="breakfast"&&pane==="staff")localStaff.add("pickup-kitchen-fullscreen");
+if(scene==="breakfast"&&pane==="staff")for(const action of ["pickup-kitchen-fullscreen","pickup-sound-toggle"])localStaff.add(action);
 if(["salon","clinic"].includes(scene))
  for(const action of ["edit-book","close-book-edit","save-book-edit"])localCustomer.add(action);
 if(scene==="salon")for(const action of trialHistoryActions)localStaff.add(action);
@@ -623,9 +653,10 @@ if(pane){
   const st=event.data.state;if(!st||!Array.isArray(st.tickets))return;
   const priorTab=customerTab;
   personalRepairRecall=Number.isSafeInteger(st.repairRecallCount)&&st.repairRecallCount>0?st.repairRecallCount:0;
-  if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;contactEditor?.close();trialBookingHistory?.reset();pickupRepeatNotice="";pickupTimingNotice="";pickupSubmitRequest="";bookingSubmission=null;bookingTimingNotice="";clearClinicReview();staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";staffHistoryState.bookingFilterDraft=null;F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL"}
+  if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;if(pane==="staff"&&scene==="breakfast"){closeTrialPickupSound();seenTrialDeliveries=null;pickupAudioError="";}contactEditor?.close();trialBookingHistory?.reset();pickupRepeatNotice="";pickupTimingNotice="";pickupSubmitRequest="";bookingSubmission=null;bookingTimingNotice="";clearClinicReview();staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";staffHistoryState.bookingFilterDraft=null;F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL"}
   clinicSeedDay=st.clinicSeedDay||clinicSeedDay;
   ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab,bookingRestoreError}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;undoBlockedByCustomer=st.undoBlockedByCustomer;undoRevision=st.undoRevision;receivedPickupUsage=st.pickupSlotUsage||{};
+  if(pane==="staff"&&scene==="breakfast")updateTrialDeliveryAlert();
   if(pane==="customer"&&pickupSubmitRequest&&st.pickupSubmitResult?.request===pickupSubmitRequest){
    const P=F.pickupState;
    pickupSubmitRequest="";P.confirming=false;pickupTimingNotice=st.pickupSubmitResult.error;
@@ -794,6 +825,20 @@ if(pane){
    intent({act,id,expected,value});return
   }
   if(act==="pickup-history-filter"){pickupFilter=el.dataset.filter;render();return}
+  if(act==="pickup-sound-toggle"){
+   if(scene!=="breakfast"||pane!=="staff"||staffTab!=="orders")return;
+   if(pickupAudioContext){closeTrialPickupSound();render();return;}
+   pickupAudioError="";
+   try{
+    const context=openPickupAudioContext();pickupAudioContext=context;el.disabled=true;
+    // Open in the actual staff click. Later handoffs reuse that same browser audio context.
+    void pickupChime(context).then(()=>{
+     if(pickupAudioContext!==context)return;
+     P.soundOn=true;render();
+    }).catch(()=>pickupAudioFailed(context));
+   }catch{pickupAudioFailed(null);}
+   return;
+  }
   if(act==="pickup-kitchen-toggle"){P.kitchenMode=!P.kitchenMode;render();return}
   if(act==="pickup-kitchen-fullscreen"){
    if(pane==="staff"&&scene==="breakfast"&&P.kitchenMode)void toggleKitchenFullscreen();
