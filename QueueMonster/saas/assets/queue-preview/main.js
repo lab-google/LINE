@@ -220,6 +220,10 @@ function render(message=""){
     for(const card of root.querySelectorAll("article.staff-record")){
      const deletion=card.querySelector('input[data-delete-kind="ticket"]');
      const ticket=find(deletion?.dataset.id);
+     if(ticket?.status==="CALLED"&&ticket.preview_arrived){
+      const note=document.createElement("p");note.className="staff-help";note.dataset.trialArrival="";note.setAttribute("role","status");
+      note.textContent="顧客已回報到場（試用）";card.querySelector(".staff-record-head")?.after(note);
+     }
      const blocker=repairConflict(ticket,ticket?.deleted_at?ticket.status:"WAITING");
      if(!blocker)continue;
      let locked=false;
@@ -271,6 +275,18 @@ function render(message=""){
     }
     if(pickupSubmitRequest){const submit=panel?.querySelector('[data-act="pickup-submit"]');if(submit)submit.disabled=true}
    }
+   if(scene==="repair"&&visible?.status==="CALLED"&&customerTab==="progress"){
+    if(visible.preview_arrived){
+     const cue=root.querySelector(".queue-board-note");
+     const notice=document.createElement("p");notice.className="notice";notice.setAttribute("role","status");
+     notice.textContent="到場回報已同步給試用櫃台；請等櫃台安排。";
+     if(cue){cue.textContent="已叫到您的號碼。";cue.after(notice);}
+    }else{
+     const button=document.createElement("button");button.type="button";button.className="btn primary";
+     button.textContent="我已到場（試用）";button.dataset.act="report-trial-arrival";button.dataset.id=visible.id;
+     root.querySelector(".queue-board .staff-actionbar")?.prepend(button);
+    }
+   }
    if(scene==="repair"&&visible?.status==="HOLD"&&visible.hold_until){
     const end=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(visible.hold_until));
     root.querySelector(".queue-board-note")?.append(" 試用保留至 "+end+"（台灣時間）；到期不會直接叫號，店家下一次一般叫號時會排回隊尾。");
@@ -298,9 +314,13 @@ function render(message=""){
  window.scrollTo(0,scroll);
  if(pane){const n=Math.ceil(root.getBoundingClientRect().height+parseFloat(getComputedStyle(root).marginTop||0)+parseFloat(getComputedStyle(root).marginBottom||0)+32);send(parent,{type:"qm-preview-pane-height",height:n})}
 }
+function markTrialCalled(ticket){
+ const prior=current(ticket.service_session_id);
+ if(prior&&prior!==ticket)prior.status="PASSED";
+ delete ticket.preview_arrived;ticket.status="CALLED";
+}
 function applyCall(ticket){
- const prior=current(ticket.service_session_id);if(prior)prior.status="PASSED";
- ticket.status="CALLED";render("已叫號 "+ticket.number+"，三端同步更新。");
+ markTrialCalled(ticket);render("已叫號 "+ticket.number+"，三端同步更新。");
 }
 function call(ticket){
  if(!ticket||ticket.deleted_at||ticket.status!=="WAITING")return;
@@ -310,7 +330,7 @@ function changeStatus(ticket,status,actor){
  if(!ticket||ticket.deleted_at||ticket.status===status||scene==="clinic"&&!trialClinicQueueStatusAllowed(ticket,status,bookings))return;
  const blocker=repairConflict(ticket,status);
  if(blocker){render(repairConflictMessage(ticket,blocker));return;}
- const previous=ticket.status;recordTrialChange(actor);if(ticket.withdrawn_by_booking)ticket.withdrawn_by_booking=false;if(status==="CALLED"){const prior=current(ticket.service_session_id);if(prior&&prior!==ticket)prior.status="PASSED"}
+ const previous=ticket.status;recordTrialChange(actor);if(ticket.withdrawn_by_booking)ticket.withdrawn_by_booking=false;if(status==="CALLED")markTrialCalled(ticket);
  if(scene==="repair"&&(status==="HOLD"||previous==="HOLD"))ticket.hold_until=status==="HOLD"?repairTrialHoldUntil():null;
  ticket.status=status;if(status==="WAITING"&&(["HOLD","PASSED"].includes(previous)||scene==="repair"&&["CANCELLED","COMPLETED"].includes(previous))){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
 }
@@ -335,7 +355,7 @@ function syncClinicBookingQueue(booking){
 }
 // Parent is the sole owner of ticket data; children send user intents only.
 const staffActions=new Set(["staff-tab","staff-session","booking-status","booking-delete","pickup-status","pickup-refresh","unit-call","unit-recall","call","call-selected","recall","undo-staff","set-queue-session","save-number-prefix","reset-serial","status","delete"]);
-const customerActions=new Set(["create-booking","edit-salon-booking","edit-booking-contact","cancel-booking","open-detail","detail-back","unit-take","pickup-order","pickup-cancel","hold-my-number","resume-my-number","cancel-my-number","queue-refresh","cross-refresh","cross-back","open-cross-ticket","take","save-queue-near-alert","customer-tab"]);
+const customerActions=new Set(["create-booking","edit-salon-booking","edit-booking-contact","cancel-booking","open-detail","detail-back","unit-take","pickup-order","pickup-cancel","hold-my-number","resume-my-number","cancel-my-number","queue-refresh","report-trial-arrival","cross-refresh","cross-back","open-cross-ticket","take","save-queue-near-alert","customer-tab"]);
 const localStaff=new Set(["staff-show-more","noop-queue-session","apply-booking-filter","clear-booking-filter","calendar-mode","calendar-today","calendar-jump","calendar-day","calendar-prev","calendar-next","calendar-refresh","pickup-refresh","pickup-history-filter","pickup-history-retry","pickup-kitchen-toggle"]);
 const localCustomer=new Set(["book","book-final","book-back","unit-book-review","unit-book-final","unit-book-back","unit-choose","refresh-service-slots","cancel-my-book","open-cross-booking","open-cross-order","open-linked-ticket","pickup-method","pickup-qty","pickup-review","pickup-review-back","pickup-submit","pickup-refresh","pickup-repeat","detail-refresh","detail-history","customer-detail-back","detail-back","unit-home-select"]);
 if(scene==="salon")for(const action of ["edit-book","close-book-edit","save-book-edit"])localCustomer.add(action);
@@ -451,6 +471,10 @@ function command(source,el){
  else if(action==="recall")render("已模擬再次叫號 "+(current()?.number||"")+"，不會傳送 LINE。");
  else if(action==="undo-staff"){const prev=el.revision===undoRevision&&history.pop();if(prev){undoRevision++;({tickets,bookings,orders,session,mineId,nextId,bookingSeq,orderSeq,detailId,detailKind}=prev);Object.assign(tenant,prev.tenant);render("已還原上一步。")}}
  else if(action==="set-queue-session"){if(!["MORNING","AFTERNOON","EVENING","REST"].includes(el.sessionCode))return;recordTrialChange("staff");session=el.sessionCode;render("已切換取號場次。")}
+ else if(action==="report-trial-arrival"){
+  if(scene!=="repair"||customerTab!=="progress"||!ticket?.own||ticket.id!==mineId||ticket.deleted_at||ticket.status!=="CALLED"||ticket.preview_arrived)return;
+  recordTrialChange("customer");ticket.preview_arrived=true;render("已收到試用到場回報，不會發送通知。");
+ }
  else if(action==="hold-my-number"&&ticket?.own)changeStatus(ticket,"HOLD","customer");
  else if(action==="resume-my-number"&&ticket?.own)changeStatus(ticket,"WAITING","customer");
  else if(action==="cancel-my-number"&&ticket?.own)changeStatus(ticket,"CANCELLED","customer");
@@ -527,6 +551,7 @@ if(pane){
    return;
   }
   if(act==="noop-queue-session")return;
+  if(act==="report-trial-arrival"){intent({act,id:el.dataset.id});return;}
   const B=F.bookingState,P=F.pickupState;
   if(act==="book"||act==="unit-book-review"){if(act==="book"){if(!F.validBookingContact())return;B.bookingConfirmationKey=F.bookingConfirmationFingerprint()}else{if(!F.unitBookingReady())return;serviceUnitsState.unitConfirmKey=F.unitBookingFingerprint(F.selectedUnitSession("reserve"),B.bookingParty)}render();return}
   if(act==="book-back"||act==="unit-book-back"){B.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";render();return}
