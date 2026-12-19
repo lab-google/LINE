@@ -114,10 +114,11 @@ export function editBookingForm(record,preview=null){
  if(bookingState.editingBookingId!==record.id)return "";
  const sessionMode=!!record.session_id;
  const slots=preview?.slots??bookingState.editSlots??[];
- const current=preview?slots.find(slot=>slot.time===bookingState.editTime):confirmedEditSlot(bookingState.editDate,bookingState.editTime);
+ const slotValue=slot=>sessionMode?slot.id:slot.time;
+ const current=preview?slots.find(slot=>slotValue(slot)===bookingState.editTime):confirmedEditSlot(bookingState.editDate,bookingState.editTime);
  const fits=bookingEditPartyFits(current,bookingState.editParty);
  const choices=slots.map(x=>{
-  const value=sessionMode?x.id:x.time;
+  const value=slotValue(x);
   return '<option value="'+esc(value)+'" '+(bookingState.editTime===value?'selected ':'')+
    (!bookingEditPartyFits(x,bookingState.editParty)?'disabled ':'')+'>'+esc(x.label||x.time)+'（最多 '+esc(x.available)+' 位）</option>';
  }).join("");
@@ -131,7 +132,10 @@ export function editBookingForm(record,preview=null){
    '<select id="edit-book-time" class="field"><option value="">請選擇時段</option>'+choices+'</select>')+
   (current&&!fits?'<p class="alert" role="status">目前人數超過此時段可容納的人數，請減少人數或選擇其他時段。</p>':"")+
   (preview?(preview.error?'<p class="alert" role="alert">'+esc(preview.error)+'</p>':"")+
-    '<p class="staff-help">只更改這筆試用預約的日期、時段及人數。編號與服務維持不變，不會發送通知。</p>':
+    (preview.originalRoom&&bookingState.editDate&&!slots.some(slot=>bookingEditPartyFits(slot,bookingState.editParty))?
+      '<p class="alert" role="status" data-trial-clinic-edit-availability>原診間此日沒有符合人數的可改期場次。原預約仍有效，請另選日期或調整人數。</p>':"")+
+    '<p class="staff-help">'+(preview.originalRoom?'原診間：'+esc(preview.originalRoom)+'。':'')+
+    '只更改這筆試用預約的日期、時段及人數。編號與服務維持不變，不會發送通知。</p>':
    menuSelectSection(customerState.customer?.tenant?.menu_booking_mode||"DISABLED",customerState.customer?.menu_items||[],bookingState.editChosenItems,"edit")+
    '<p class="staff-help">修改後會再次確認名額，預約編號維持不變，並發送更新通知。</p>')+
   '<div class="staff-actionbar">'+btn("儲存預約修改","save-book-edit","primary",!fits||preview?.pending?'disabled':'')+
