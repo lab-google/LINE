@@ -38,6 +38,7 @@ import {normalizeBookingPhone,syncBookingSubmitButtons,syncBookingPartyInput} fr
 import {bookingEditPartyFits} from "../../app/booking-edit.js";
 import {reservationToIcs,saveCalendarFile} from "../../app/calendar-export.js";
 import {calendarShiftAnchor} from "../../app/booking-calendar.js";
+import {updatePickupCheckoutField} from "../../app/pickup-checkout-review.js";
 import {syncPickupCancellationClock} from "../../app/pickup-cancel-window.js";
 const $=id=>document.getElementById(id);
 const root=$("root"),board=$("board-preview"),feedback=$("preview-feedback"),shell=$("preview-shell");
@@ -581,7 +582,7 @@ if(pane){
   if(act==="pickup-method"){P.method=el.dataset.value;pickupTimingNotice="";P.confirming=false;render();return}
   if(act==="pickup-qty"){pickupRepeatNotice="";if(Number(el.dataset.delta)>0)F.pickupAdd(P.cart,el.dataset.id);else F.pickupRemove(P.cart,el.dataset.id);P.confirming=false;render();return}
   if(act==="pickup-review"||act==="pickup-submit"){
-   if(pickupSubmitRequest)return;
+   if(pickupSubmitRequest||act==="pickup-submit"&&!P.confirming)return;
    if(!pickupSlotUsable(P)){P.confirming=false;P.slot="";pickupTimingNotice=pickupSlotExpired;render();return}
    if(!F.isValidTaiwanPhone(F.pickupContactPhone(P))){alert("請確認聯絡電話");return}
    pickupTimingNotice="";
@@ -653,7 +654,9 @@ if(pane){
   trackStaffBookingDraft(el);
   if(el.id==="customer-book-name"||el.id==="customer-book-phone"){B[el.id.endsWith("name")?"bookingContactName":"bookingContactPhone"]=el.value;B.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";syncBookingSubmitButtons();return}
   if(el.id==="customer-party"){syncBookingPartyInput(el.value);return}
-  const fields={"pickup-customer-phone":"phone","pickup-customer-local":"phoneLocal","pickup-note":"note"};if(fields[el.id]){P[fields[el.id]]=el.value;P.confirming=false;return}
+  if(pane==="customer"&&scene==="breakfast"&&["pickup-customer-phone","pickup-customer-local","pickup-note"].includes(el.id)){
+   updatePickupCheckoutField(P,el);return;
+  }
   if(event.target.id==="customer-queue-party"){
    const n=Number(event.target.value);queueState.queuePartySize=n;
    const b=root.querySelector('[data-act="take"]');if(b)b.disabled=session==="REST"||!Number.isInteger(n)||n<1||n>20;
