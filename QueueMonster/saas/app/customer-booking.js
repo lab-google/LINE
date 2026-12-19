@@ -255,7 +255,9 @@ export function customerRender(previewSnapshot=null,previewPickup=null,previewBo
    box("我的現場號碼",live?'<div class="ticket">'+esc(live.number)+'</div><p>'+tag(live.status)+'</p>'+
     '<p class="small">取號時間：'+esc(formatTaipeiCreated(live.created_at))+' ・ '+esc(live.party||1)+' 人／組</p>'+
     selectedItemsHtml(live.selected_items)+
-    (["WAITING","HOLD","PASSED"].includes(live.status)?btn("取消取號","cancel-my-number","danger",'data-id="'+esc(live.id)+'"'):""):
+    '<div class="staff-actionbar">'+
+    (live.id&&live.number?btn("查看 "+esc(live.number)+" 的候位進度","open-linked-ticket","primary",'data-ticket="'+esc(live.id)+'"'):"")+
+    (["WAITING","HOLD","PASSED"].includes(live.status)?btn("取消取號","cancel-my-number","danger",'data-id="'+esc(live.id)+'"'):"")+'</div>':
     '<p class="muted">'+(queuePaused?"可先填寫人數，等門市恢復後再取號。":"現在可在網站上取得號碼。")+'</p>'+
     '<p>取號者：<strong>'+esc(lineState.lineDisplayName)+'</strong>（由 LINE 自動帶入）</p>'+
     '<div>'+field("本次候位人數（1～20 人）","customer-queue-party",queueState.queuePartySize,"number",'min="1" max="20" step="1" inputmode="numeric"')+'</div>'+

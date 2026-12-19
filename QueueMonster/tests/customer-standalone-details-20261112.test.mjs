@@ -1,5 +1,6 @@
 import {pickupSpecsLabel} from "../saas/app/pickup-upgrades.js";
 import {pickupStatusLabel} from "../saas/app/customer-service-status.js";
+import {bookingDestination} from "../saas/app/booking-destination.js";
 import {pickupCancellation} from "../saas/app/pickup-cancel-window.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -32,8 +33,8 @@ function harness(){
  const source=read("saas/app/customer-detail.js")
   .replace(/^import .*;\s*$/gm,"")
   .replace(/\bexport function\b/g,"function");
- const exports=new Function("bookingState","lineState","customerState","crossStoreState","routeState","sharedUiState","currentCustomerPickupHistory","currentCustomerPickupCatalogOrders","pickupStatusLabel","pickupSpecsLabel","pickupCancellation","editBookingForm","box","btn","esc","formatTaipeiCreated","jsStatus","selectedItemsHtml","history","location",source+"\nreturn {renderCustomerDetail,selectCustomerDetail,returnToCustomerHistory};")(
-  bookingState,lineState,customerState,crossStoreState,routeState,{},()=>pickupState.customerHistory,()=>pickupState.customer?.orders||[],pickupStatusLabel,pickupSpecsLabel,pickupCancellation,()=>"",box,btn,esc,()=>"",jsStatus,()=>"",history,location);
+ const exports=new Function("bookingState","lineState","customerState","crossStoreState","routeState","sharedUiState","currentCustomerPickupHistory","currentCustomerPickupCatalogOrders","pickupStatusLabel","pickupSpecsLabel","pickupCancellation","bookingDestination","editBookingForm","box","btn","esc","formatTaipeiCreated","jsStatus","selectedItemsHtml","history","location",source+"\nreturn {renderCustomerDetail,selectCustomerDetail,returnToCustomerHistory};")(
+  bookingState,lineState,customerState,crossStoreState,routeState,{},()=>pickupState.customerHistory,()=>pickupState.customer?.orders||[],pickupStatusLabel,pickupSpecsLabel,pickupCancellation,bookingDestination,()=>"",box,btn,esc,()=>"",jsStatus,()=>"",history,location);
  return {...exports,routeState,customerState,crossStoreState,pickupState,lineState,history,location,URLs};
 }
 
