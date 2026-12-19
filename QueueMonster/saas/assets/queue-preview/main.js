@@ -9,7 +9,6 @@ import {staffState} from "../../app/state/staffState.js";
 import {staffHistoryState} from "../../app/state/staffHistoryState.js";
 import {serviceUnitsState} from "../../app/state/serviceUnitsState.js";
 import {routeState} from "../../app/state/routeState.js";
-import {sharedUiState} from "../../app/state/sharedUiState.js";
 import {queueState} from "../../app/state/queueState.js";
 import {customerState} from "../../app/state/customerState.js";
 import {crossStoreState} from "../../app/state/crossStoreState.js";
@@ -85,12 +84,26 @@ routeState.slug=slug;
 serviceUnitsState.unitEnabled=()=>scene==="clinic";
 lineState.lineLinkStatus="linked";lineState.lineDisplayName="示範顧客";lineState.lineConfig={messagingReady:false};
 document.documentElement.dataset.storeLiveMode="realtime";
-function save(){history.push({tickets:structuredClone(tickets),bookings:structuredClone(bookings),orders:structuredClone(orders),session,tenant:structuredClone(tenant),mineId,nextId,bookingSeq,orderSeq,detailId,detailKind});if(history.length>50)history.shift()}
+let undoBlockedByCustomer=false,undoRevision=0;
+function recordTrialChange(actor){
+ undoRevision++;
+ // Preview undo rewinds a whole local snapshot. A newer customer write cannot
+ // safely be replayed over the former staff state (slot capacity may differ).
+ if(actor==="customer"){
+  if(history.length)undoBlockedByCustomer=true;
+  history=[];
+  return;
+ }
+ if(actor!=="staff")throw Error("Trial mutation requires a staff or customer actor");
+ undoBlockedByCustomer=false;
+ history.push(structuredClone({tickets,bookings,orders,session,tenant,mineId,nextId,bookingSeq,orderSeq,detailId,detailKind}));
+ if(history.length>50)history.shift();
+}
 function reset(){
- resetEpoch++;
+ resetEpoch++;undoRevision++;
  tenant.queue_prefix="R";tenant.queue_last_number=14;
  tickets=Array.from({length:3},(_,i)=>makeTicket(i+12,"demo-"+(i+12),i===2,i%3+1));tickets[0].status="CALLED";
- mineId="demo-14";nextId=15;session="MORNING";history=[];alerts={};queueState.queuePartySize=2;
+ mineId="demo-14";nextId=15;session="MORNING";history=[];undoBlockedByCustomer=false;alerts={};queueState.queuePartySize=2;
  staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();
  editResult=null;bookingRestoreError=null;contactSubmitResult=null;pickupSubmitResult=null;bookings=[];orders=[];bookingSeq=3;orderSeq=3;detailId="";detailKind="";staffSession="unit1-"+today();
  if(scene==="salon"||scene==="clinic"){
@@ -123,7 +136,7 @@ function sendBoard(visible=scene==="breakfast"?staffPickupOrders():[]){
 }
 function setCustomerTab(tab){customerTab=tab;render()}
 function snapshot(pane,visible=pane==="staff"&&scene==="breakfast"?staffPickupOrders():[]){
- return {tickets,bookings,orders:pane==="customer"?orders.filter(o=>o.own):[],staffOrders:visible,detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts,customerTab,staffTab,editResult,bookingRestoreError,contactSubmitResult:pane==="customer"?contactSubmitResult:null,pickupSubmitResult,pickupSlotUsage:scene==="breakfast"?pickupUsage():null,canUndo:history.length>0,resetEpoch}
+ return {tickets,bookings,orders:pane==="customer"?orders.filter(o=>o.own):[],staffOrders:visible,detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts,customerTab,staffTab,editResult,bookingRestoreError,contactSubmitResult:pane==="customer"?contactSubmitResult:null,pickupSubmitResult,pickupSlotUsage:scene==="breakfast"?pickupUsage():null,canUndo:pane==="staff"&&history.length>0,undoBlockedByCustomer:pane==="staff"&&undoBlockedByCustomer,undoRevision:pane==="staff"?undoRevision:null,resetEpoch}
 }
 let remoteCanUndo=false,resetEpoch=0;
 function render(message=""){
@@ -144,7 +157,6 @@ function render(message=""){
  const open=tickets.filter(t=>!t.deleted_at&&!["COMPLETED","CANCELLED"].includes(t.status));
  const done=tickets.filter(t=>!t.deleted_at&&["COMPLETED","CANCELLED"].includes(t.status));
  staffState.staff={tenant,role:"OWNER",active_tickets:open,processed_tickets:done,deleted_tickets:tickets.filter(t=>t.deleted_at),pending_reservations:bookings.filter(b=>!b.deleted_at&&["CONFIRMED","CHECKED_IN"].includes(b.status)),processed_reservations:bookings.filter(b=>!b.deleted_at&&!["CONFIRMED","CHECKED_IN"].includes(b.status)),deleted_reservations:bookings.filter(b=>b.deleted_at),queue_session:{code:session}};
- sharedUiState.lastStaffChange=remoteCanUndo?{slug}:null;
  const selected=find(mineId),visible=mine(selected?.own&&!selected.deleted_at?selected:null),own=ownTickets().map(mine);
  const myBookings=bookings.filter(b=>b.own&&!b.deleted_at).map(b=>({...b,slug,shop_name:tenant.name})),myOrders=orders.filter(o=>o.own).map(o=>({...o,slug,shop_name:tenant.name}));
  customerState.customer={tenant,my_tickets:own,my_reservations:myBookings,menu_items:scene==="salon"?F.salonItems:[],current:current()?.number||"",waiting:waiting().length,queue_session:{code:session}};
@@ -165,6 +177,23 @@ function render(message=""){
    const pickupHistory=staffOrders.filter(o=>pickupFilter==="all"||(pickupFilter==="closed")===["PICKED_UP","CANCELLED","REJECTED"].includes(o.status));
    root.innerHTML=renderStaffWorkspace(scene==="breakfast"?{data:{orders:pickupHistory,total:pickupHistory.length,page_size:25},filter:pickupFilter,page:1,status:"ready",allowsStatus:followsPreparation}:null);
    enhanceStaffUI();
+   if(["bookings","queue"].includes(staffTab)&&(remoteCanUndo||undoBlockedByCustomer)){
+    // The real button requires a verified tenant, staff identity and RPC receipt.
+    // This standalone trial only renders its own in-memory undo, not a fake login.
+    const panel=document.createElement("section"),title=document.createElement("h2");
+    panel.className="card";panel.dataset.previewStaffUndo="";
+    title.textContent="試用還原";panel.append(title);
+    if(remoteCanUndo){
+     const button=document.createElement("button");
+     button.type="button";button.className="btn secondary";button.dataset.act="undo-staff";
+     button.dataset.undoRevision=String(undoRevision);button.textContent="還原上一步";panel.append(button);
+    }else{
+     const notice=document.createElement("p");
+     notice.className="notice";notice.dataset.previewUndoBlocked="";notice.setAttribute("role","status");
+     notice.textContent="顧客已有新的操作，無法還原較早的店員操作，以免覆蓋顧客紀錄。";panel.append(notice);
+    }
+    root.prepend(panel);
+   }
    if(scene==="repair"&&staffTab==="queue")scheduleQueueHoldRefresh(render);
    if(staffTab==="bookings"&&bookingRestoreError){
     const id=CSS.escape(bookingRestoreError.id);
@@ -271,13 +300,13 @@ function applyCall(ticket){
 }
 function call(ticket){
  if(!ticket||ticket.deleted_at||ticket.status!=="WAITING")return;
- save();applyCall(ticket);
+ recordTrialChange("staff");applyCall(ticket);
 }
-function changeStatus(ticket,status){
+function changeStatus(ticket,status,actor){
  if(!ticket||ticket.deleted_at||ticket.status===status||scene==="clinic"&&!trialClinicQueueStatusAllowed(ticket,status,bookings))return;
  const blocker=repairConflict(ticket,status);
  if(blocker){render(repairConflictMessage(ticket,blocker));return;}
- const previous=ticket.status;save();if(ticket.withdrawn_by_booking)ticket.withdrawn_by_booking=false;if(status==="CALLED"){const prior=current(ticket.service_session_id);if(prior&&prior!==ticket)prior.status="PASSED"}
+ const previous=ticket.status;recordTrialChange(actor);if(ticket.withdrawn_by_booking)ticket.withdrawn_by_booking=false;if(status==="CALLED"){const prior=current(ticket.service_session_id);if(prior&&prior!==ticket)prior.status="PASSED"}
  if(scene==="repair"&&(status==="HOLD"||previous==="HOLD"))ticket.hold_until=status==="HOLD"?repairTrialHoldUntil():null;
  ticket.status=status;if(status==="WAITING"&&(["HOLD","PASSED"].includes(previous)||scene==="repair"&&["CANCELLED","COMPLETED"].includes(previous))){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
 }
@@ -329,9 +358,9 @@ function command(source,el){
    }
    if(message){bookingRestoreError={id:b.id,message};render(message);return}
   }
-  if(action==="booking-delete"){save();b.deleted_at=el.checked?new Date().toISOString():null}
+  if(action==="booking-delete"){recordTrialChange("staff");b.deleted_at=el.checked?new Date().toISOString():null}
   else{if(!["CONFIRMED","CHECKED_IN","COMPLETED","NO_SHOW","CANCELLED"].includes(v)||b.day>today()&&!["CONFIRMED","CANCELLED"].includes(v))return;
-   save();b.status=v;
+   recordTrialChange(source);b.status=v;
   }
   if(scene==="clinic")syncClinicBookingQueue(b);
   render("預約狀態已同步");return
@@ -343,7 +372,7 @@ function command(source,el){
   const time=unit?.start||el.time;
   if(scene==="clinic"&&!unit||!time||Date.parse(el.day+"T"+time+":00+08:00")<=Date.now())return;
   if(unit?unit.booked+el.party>unit.capacity:!bookingEditPartyFits(F.salonSlots(bookings,el.day).find(slot=>slot.time===time),el.party))return;
-  save();const b=F.newBooking({number:"P"+String(bookingSeq++).padStart(3,"0"),name:el.name.slice(0,80),phone,date:el.day,time,party:el.party,unit,selected_items:F.salonItems.filter(x=>(el.items||[]).includes(x.id))});bookings.push(b);detailKind="reservation";detailId=b.id;customerTab="detail";render("已建立預約 "+b.number);return
+  recordTrialChange("customer");const b=F.newBooking({number:"P"+String(bookingSeq++).padStart(3,"0"),name:el.name.slice(0,80),phone,date:el.day,time,party:el.party,unit,selected_items:F.salonItems.filter(x=>(el.items||[]).includes(x.id))});bookings.push(b);detailKind="reservation";detailId=b.id;customerTab="detail";render("已建立預約 "+b.number);return
  }
  if(action==="edit-booking-contact"){
   if(typeof el.request!=="string"||!el.request)return;
@@ -351,7 +380,7 @@ function command(source,el){
   const error=!booking?"預約目前已無法修改。":!fields?"請填寫有效的預約姓名與有效的台灣手機。":"";
   contactSubmitResult={request:el.request,id:el.id,error};
   if(error){render();return}
-  save();Object.assign(booking,fields,{updated_at:new Date().toISOString()});
+  recordTrialChange("customer");Object.assign(booking,fields,{updated_at:new Date().toISOString()});
   render("已更新預約 "+booking.number+" 的聯絡資料");return
  }
  if(action==="edit-salon-booking"){
@@ -361,24 +390,24 @@ function command(source,el){
   const done=bookingEditPartyFits(slot,el.party);
   editResult={request:el.request,id:el.id,done};
   if(!done){render("試用改期未儲存");return}
-  save();Object.assign(b,{day:el.day,date:el.day,time:slot.time,party:el.party,updated_at:new Date().toISOString()});
+  recordTrialChange("customer");Object.assign(b,{day:el.day,date:el.day,time:slot.time,party:el.party,updated_at:new Date().toISOString()});
   render("試用預約 "+b.number+" 已改期");return
  }
  if(action==="open-detail"){const row=(el.kind==="order"?orders:bookings).find(x=>x.id===el.id&&x.own&&!x.deleted_at);if(row){detailKind=el.kind;detailId=row.id;customerTab="detail";render()}return}
  if(action==="detail-back"){setCustomerTab("mine");return}
- if(action==="unit-take"){const u=F.unitSessions(bookings).find(x=>x.id===el.session&&x.date===today());if(!u||!Number.isInteger(el.party)||el.party<1||el.party>20)return;const existing=existingUnitTicket(ownTickets(),u.id);if(existing){mineId=existing.id;setCustomerTab("progress");return}save();const t=makeTicket(nextId++,"clinic-new-"+nextId,true,el.party);Object.assign(t,{number:"C"+(u.unit_id==="unit2"?2:1)+"-"+nextId,service_session_id:u.id,unit:F.unitList.find(x=>x.id===u.unit_id)?.name,session:u.name});tickets.push(t);mineId=t.id;customerTab="progress";render("已取得候診號碼");return}
+ if(action==="unit-take"){const u=F.unitSessions(bookings).find(x=>x.id===el.session&&x.date===today());if(!u||!Number.isInteger(el.party)||el.party<1||el.party>20)return;const existing=existingUnitTicket(ownTickets(),u.id);if(existing){mineId=existing.id;setCustomerTab("progress");return}recordTrialChange("customer");const t=makeTicket(nextId++,"clinic-new-"+nextId,true,el.party);Object.assign(t,{number:"C"+(u.unit_id==="unit2"?2:1)+"-"+nextId,service_session_id:u.id,unit:F.unitList.find(x=>x.id===u.unit_id)?.name,session:u.name});tickets.push(t);mineId=t.id;customerTab="progress";render("已取得候診號碼");return}
  if(action==="pickup-refresh"){render();return}
  if(action==="pickup-status"||action==="pickup-cancel"){
   const o=orders.find(x=>x.id===el.id);if(!o)return;
   if(action==="pickup-cancel"){
    if(!o.own||!trialPickupHandoff(o).canWithdraw)return;
-   save();o.status="CANCELLED";o.withdrawn_before_handoff=true;
+   recordTrialChange("customer");o.status="CANCELLED";o.withdrawn_before_handoff=true;
   }else{
    if(!trialPickupHandoff(o).released)return;
    if(!trialPickupStaffDecision(o,el.expected,el.value)){render("訂單 "+o.number+" 狀態已變更或操作無效，請核對後再試。");return}
    if(trialPickupRestoreBlocked(F.pickupSlots,pickupUsage(),o,el.value)){render("原取餐時段已額滿，未恢復 "+o.number+"。");return}
    if(!trialPickupStatusAllowed(el.value,pickupPreparation(o).can_prepare)){render("尚未到建議製作時間");return}
-   save();o.status=el.value;
+   recordTrialChange("staff");o.status=el.value;
   }
   render("取餐進度已同步");return
  }
@@ -389,16 +418,16 @@ function command(source,el){
   if(!F.isValidTaiwanPhone(el.phone)||!Array.isArray(el.items)){reject("請確認聯絡電話和餐點。購物車與備註已保留。");return}
   const items=el.items.map(x=>{const item=F.food.find(i=>i.id===x.id);return item&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=20?{...item,qty:x.qty}:null}).filter(Boolean);
   if(!items.length){reject("請先選擇餐點。");return}
-  save();const o=F.newOrder({number:"B"+String(orderSeq++).padStart(3,"0"),items,phone:el.phone,note:String(el.note||"").slice(0,200),scheduled:el.method==="scheduled",pickup_at:el.method==="scheduled"?el.day+" "+el.slot:trialPickupMinute(Date.now()+F.pickupSettings.prep_minutes*60000)});
+  recordTrialChange("customer");const o=F.newOrder({number:"B"+String(orderSeq++).padStart(3,"0"),items,phone:el.phone,note:String(el.note||"").slice(0,200),scheduled:el.method==="scheduled",pickup_at:el.method==="scheduled"?el.day+" "+el.slot:trialPickupMinute(Date.now()+F.pickupSettings.prep_minutes*60000)});
   pickupSubmitResult={request:el.request,error:""};orders.push(o);detailKind="order";detailId=o.id;customerTab="detail";render("已送出訂單 "+o.number+"，15 秒後店家收到");return
  }
- if(action==="status"){if(["WAITING","HOLD","CALLED","PASSED","COMPLETED","CANCELLED"].includes(el.value))changeStatus(ticket,el.value);return}
+ if(action==="status"){if(["WAITING","HOLD","CALLED","PASSED","COMPLETED","CANCELLED"].includes(el.value))changeStatus(ticket,el.value,"staff");return}
  if(action==="delete"){
   if(!ticket)return;
   const blocker=!el.checked&&ticket.deleted_at&&repairConflict(ticket,ticket.status);
   if(blocker){render(repairConflictMessage(ticket,blocker));return;}
   const rejoin=scene==="repair"&&!el.checked&&ticket.deleted_at&&ticket.status==="WAITING";
-  save();ticket.deleted_at=el.checked?new Date().toISOString():null;
+  recordTrialChange("staff");ticket.deleted_at=el.checked?new Date().toISOString():null;
   if(rejoin){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket);}
   render("已更新號碼牌顯示狀態。");return
  }
@@ -407,7 +436,7 @@ function command(source,el){
   if(scene==="repair"){
    const nextQueue=repairTrialQueueForCall(tickets);
    const next=nextQueue.find(t=>!t.deleted_at&&t.status==="WAITING");
-   if(next){save();tickets=nextQueue;applyCall(next)}
+   if(next){recordTrialChange("staff");tickets=nextQueue;applyCall(next)}
   }else call(waiting()[0]);
  }else if(action==="call-selected"){
   if(!supportsSelectedCall())return;
@@ -416,22 +445,22 @@ function command(source,el){
   call(ticket);
  }
  else if(action==="recall")render("已模擬再次叫號 "+(current()?.number||"")+"，不會傳送 LINE。");
- else if(action==="undo-staff"){const prev=history.pop();if(prev){({tickets,bookings,orders,session,mineId,nextId,bookingSeq,orderSeq,detailId,detailKind}=prev);Object.assign(tenant,prev.tenant);render("已還原上一步。")}}
- else if(action==="set-queue-session"){if(!["MORNING","AFTERNOON","EVENING","REST"].includes(el.sessionCode))return;save();session=el.sessionCode;render("已切換取號場次。")}
- else if(action==="hold-my-number"&&ticket?.own)changeStatus(ticket,"HOLD");
- else if(action==="resume-my-number"&&ticket?.own)changeStatus(ticket,"WAITING");
- else if(action==="cancel-my-number"&&ticket?.own)changeStatus(ticket,"CANCELLED");
+ else if(action==="undo-staff"){const prev=el.revision===undoRevision&&history.pop();if(prev){undoRevision++;({tickets,bookings,orders,session,mineId,nextId,bookingSeq,orderSeq,detailId,detailKind}=prev);Object.assign(tenant,prev.tenant);render("已還原上一步。")}}
+ else if(action==="set-queue-session"){if(!["MORNING","AFTERNOON","EVENING","REST"].includes(el.sessionCode))return;recordTrialChange("staff");session=el.sessionCode;render("已切換取號場次。")}
+ else if(action==="hold-my-number"&&ticket?.own)changeStatus(ticket,"HOLD","customer");
+ else if(action==="resume-my-number"&&ticket?.own)changeStatus(ticket,"WAITING","customer");
+ else if(action==="cancel-my-number"&&ticket?.own)changeStatus(ticket,"CANCELLED","customer");
  else if(action==="queue-refresh"||action==="cross-refresh")render("已同步最新試用進度。");
  else if(action==="cross-back")setCustomerTab("mine");
  else if(action==="open-cross-ticket"){const t=find(el.ticket);if(t?.own&&!t.deleted_at){mineId=t.id;setCustomerTab("progress")}}
  else if(action==="take"){
    const party=Number(el.party);
    if(scene!=="repair"||session==="REST"||!Number.isInteger(party)||party<1||party>20||repairConflict({own:true},"WAITING"))return;
-   save();const n=++tenant.queue_last_number;mineId="demo-new-"+nextId++;tickets.push(makeTicket(n,mineId,true,party));customerTab="progress";render("已取得新號碼 "+find(mineId).number+"。");
+   recordTrialChange("customer");const n=++tenant.queue_last_number;mineId="demo-new-"+nextId++;tickets.push(makeTicket(n,mineId,true,party));customerTab="progress";render("已取得新號碼 "+find(mineId).number+"。");
  }
  else if(action==="save-queue-near-alert"&&ticket?.own){alerts[ticket.id]=[0,3,5].includes(Number(el.threshold))?Number(el.threshold):0;render("已儲存模擬提醒設定，不會發送 LINE。")}
- else if(action==="save-number-prefix"){save();tenant.queue_prefix=String(el.prefix||"").slice(0,3);render("已儲存試用編號前綴。")}
- else if(action==="reset-serial"){save();tenant.queue_last_number=0;render("已重置試用流水號。")}
+ else if(action==="save-number-prefix"){recordTrialChange("staff");tenant.queue_prefix=String(el.prefix||"").slice(0,3);render("已儲存試用編號前綴。")}
+ else if(action==="reset-serial"){recordTrialChange("staff");tenant.queue_last_number=0;render("已重置試用流水號。")}
 }
 function intent(payload){send(parent,{type:"qm-preview-intent",payload})}
 if(pane){
@@ -442,7 +471,7 @@ if(pane){
   const st=event.data.state;if(!st||!Array.isArray(st.tickets))return;
   const priorTab=customerTab;
   if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;contactEditor?.close();pickupRepeatNotice="";pickupTimingNotice="";pickupSubmitRequest="";staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";staffHistoryState.bookingFilterDraft=null;F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL"}
-  ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab,bookingRestoreError}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;receivedPickupUsage=st.pickupSlotUsage||{};
+  ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab,bookingRestoreError}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;undoBlockedByCustomer=st.undoBlockedByCustomer;undoRevision=st.undoRevision;receivedPickupUsage=st.pickupSlotUsage||{};
   if(pane==="customer"&&pickupSubmitRequest&&st.pickupSubmitResult?.request===pickupSubmitRequest){
    const P=F.pickupState;
    pickupSubmitRequest="";P.confirming=false;pickupTimingNotice=st.pickupSubmitResult.error;
@@ -553,6 +582,7 @@ if(pane){
    }
    intent({act,id:ticket.id,reason});return
   }
+  if(act==="undo-staff"){intent({act,revision:Number(el.dataset.undoRevision)});return}
   if(act==="reset-serial"&&!confirm("重置試用流水號？既有號碼不變。"))return;
   intent({act,id:el.dataset.id,sessionCode:el.dataset.sessionCode,ticket:el.dataset.ticket,party:Number($("customer-queue-party")?.value||queueState.queuePartySize),threshold:Number($("queue-near-alert-threshold")?.value||0),prefix:$("prefix-queue")?.value||""});
  });
