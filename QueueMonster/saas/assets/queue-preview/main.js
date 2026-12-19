@@ -23,7 +23,7 @@ import {existingUnitTicket} from "../../app/active-unit-ticket.js";
 import {trialQueueAhead} from "./queue-position.js";
 import {trialSelectedCallProblem} from "./repair-selected-call.js";
 import {scheduleQueueHoldRefresh} from "../../app/staff/queue-eligibility.js";
-import {repairTrialHoldUntil,repairTrialQueueForCall} from "./repair-queue-hold.js";
+import {repairTrialHoldUntil,repairTrialQueueForCall,repairTrialHeldCallProblem} from "./repair-queue-hold.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
@@ -226,6 +226,15 @@ function render(message=""){
       const note=document.createElement("p");note.className="staff-help";note.dataset.trialArrival="";note.setAttribute("role","status");
       note.textContent="顧客已回報到場（試用）";card.querySelector(".staff-record-head")?.after(note);
      }
+     const heldCallProblem=repairTrialHeldCallProblem(ticket);
+     if(heldCallProblem){
+      const choice=card.querySelector('input[data-status-kind="ticket"][value="CALLED"]');
+      if(choice){
+       const note=document.createElement("p");note.className="staff-help";note.id="repair-trial-hold-"+ticket.id;
+       note.textContent=heldCallProblem;choice.disabled=true;choice.setAttribute("aria-describedby",note.id);
+       card.querySelector(".staff-record-head")?.after(note);
+      }
+     }
      const blocker=repairConflict(ticket,ticket?.deleted_at?ticket.status:"WAITING");
      if(!blocker)continue;
      let locked=false;
@@ -356,6 +365,8 @@ function call(ticket){
 }
 function changeStatus(ticket,status,actor){
  if(!ticket||ticket.deleted_at||ticket.status===status||scene==="clinic"&&!trialClinicQueueStatusAllowed(ticket,status,bookings))return;
+ const heldCallProblem=scene==="repair"&&status==="CALLED"?repairTrialHeldCallProblem(ticket):"";
+ if(heldCallProblem){render(heldCallProblem);return;}
  const blocker=repairConflict(ticket,status);
  if(blocker){render(repairConflictMessage(ticket,blocker));return;}
  const previous=ticket.status;recordTrialChange(actor);if(ticket.withdrawn_by_booking)ticket.withdrawn_by_booking=false;if(status==="CALLED")markTrialCalled(ticket);
