@@ -99,7 +99,7 @@ try{
    else await detail.getByRole("heading",{name:"店家未接單"}).waitFor();
    await shot(detail,"guest-after-first-cancel-click");
    if(!baseline)await clickWithDecision(order("B004").getByRole("button",{name:"取消訂單",exact:true}),"B004",true);
-   await detail.getByRole("heading",{name:"店家未接單"}).waitFor();
+   await detail.getByRole("heading",{name:baseline?"店家未接單":"店家已取消訂單"}).waitFor();
    await submit("B005");
    // The customer's 15-second self-withdraw intentionally remains a single click, without a dialog.
    const unexpected=async dialog=>{prompts.push("unexpected");await dialog.dismiss()};

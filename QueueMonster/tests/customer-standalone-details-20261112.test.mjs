@@ -1,4 +1,5 @@
 import {pickupSpecsLabel} from "../saas/app/pickup-upgrades.js";
+import {pickupStatusLabel} from "../saas/app/customer-service-status.js";
 import {pickupCancellation} from "../saas/app/pickup-cancel-window.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -28,12 +29,11 @@ function harness(){
  const btn=(label,act,style="",attrs="")=>'<button data-act="'+act+'" '+attrs+'>'+esc(label)+'</button>';
  const box=(label,inner)=>'<section><h2>'+label+'</h2>'+inner+'</section>';
  const jsStatus=status=>({CONFIRMED:"已預約",CHECKED_IN:"已報到",COMPLETED:"已完成",CANCELLED:"已取消"})[status]||status;
- const status=s=>({NEW:"待店家接單",READY:"已完成待取",CANCELLED:"已取消"})[s]||s;
  const source=read("saas/app/customer-detail.js")
   .replace(/^import .*;\s*$/gm,"")
   .replace(/\bexport function\b/g,"function");
  const exports=new Function("bookingState","lineState","customerState","crossStoreState","routeState","sharedUiState","currentCustomerPickupHistory","currentCustomerPickupCatalogOrders","pickupStatusLabel","pickupSpecsLabel","pickupCancellation","editBookingForm","box","btn","esc","formatTaipeiCreated","jsStatus","selectedItemsHtml","history","location",source+"\nreturn {renderCustomerDetail,selectCustomerDetail,returnToCustomerHistory};")(
-  bookingState,lineState,customerState,crossStoreState,routeState,{},()=>pickupState.customerHistory,()=>pickupState.customer?.orders||[],status,pickupSpecsLabel,pickupCancellation,()=>"",box,btn,esc,()=>"",jsStatus,()=>"",history,location);
+  bookingState,lineState,customerState,crossStoreState,routeState,{},()=>pickupState.customerHistory,()=>pickupState.customer?.orders||[],pickupStatusLabel,pickupSpecsLabel,pickupCancellation,()=>"",box,btn,esc,()=>"",jsStatus,()=>"",history,location);
  return {...exports,routeState,customerState,crossStoreState,pickupState,lineState,history,location,URLs};
 }
 
@@ -130,10 +130,10 @@ test("customer pickup cancel closes exactly 15 seconds after creation",()=>{
 });
 
 
-test("terminal pickup detail tells a customer not to travel and identifies a merchant rejection",()=>{
+test("pickup detail identifies merchant cancellation without guessing whether it was previously accepted",()=>{
  const h=harness();h.routeState.detailKind="order";
  for(const [status,title,note] of [
-  ["REJECTED","店家未接單","店家未接受這張訂單，不需要前往取餐"],
+  ["REJECTED","店家已取消訂單","這張訂單已由店家取消，不需要前往取餐"],
   ["CANCELLED","訂單已取消","這張訂單已取消，不需要前往取餐"],
   ["CANCELED","訂單已取消","這張訂單已取消，不需要前往取餐"],
   ["PICKED_UP","已完成取餐","這張訂單已取餐完成。"],
@@ -143,7 +143,7 @@ test("terminal pickup detail tells a customer not to travel and identifies a mer
   const html=h.renderCustomerDetail();
   assert.ok(html.includes("<h2>"+title+"</h2>"),status);
   assert.ok(html.includes(note),status);
-  assert.doesNotMatch(html,/請依目前訂單進度安排取餐|data-act="pickup-cancel"/,status);
+  assert.doesNotMatch(html,/店家未接單|店家未接受|請依目前訂單進度安排取餐|data-act="pickup-cancel"/,status);
  }
 });
 

@@ -107,11 +107,12 @@ export function renderCustomerDetail(previewBookingEdit=null){
  }
  const {deadline,remaining}=pickupCancellation(order),canCancel=remaining>0;
  const expired="已超過顧客自行取消期限，等待店家接單。";
+ const statusLabel=pickupStatusLabel(order.status);
  const title=order.status==="NEW"?"訂單已送出":order.status==="READY"?"餐點已完成待取":
-   order.status==="REJECTED"?"店家未接單":
+   order.status==="REJECTED"?statusLabel:
    ["CANCELLED","CANCELED"].includes(order.status)?"訂單已取消":
-   order.status==="PICKED_UP"?"已完成取餐":"訂單"+pickupStatusLabel(order.status);
- const pickupNote=order.status==="REJECTED"?"店家未接受這張訂單，不需要前往取餐。如有疑問請聯絡店家。":
+   order.status==="PICKED_UP"?"已完成取餐":"訂單"+statusLabel;
+ const pickupNote=order.status==="REJECTED"?"這張訂單已由店家取消，不需要前往取餐。如有疑問請聯絡店家。":
    ["CANCELLED","CANCELED"].includes(order.status)?"這張訂單已取消，不需要前往取餐。":
    order.status==="PICKED_UP"?"這張訂單已取餐完成。":
    order.status==="READY"?"餐點已完成，請前往店家取餐。":"請依目前訂單進度安排取餐。";
@@ -124,7 +125,7 @@ export function renderCustomerDetail(previewBookingEdit=null){
      order.status==="NEW"?expired:pickupNote,canCancel?expired:"")+
    '<div class="customer-detail-fields">'+meta("取餐時間",order.pickup_at)+
      meta("取餐方式",order.scheduled?"指定時間":"立即取餐")+
-     meta("目前狀態",pickupStatusLabel(order.status))+
+     meta("目前狀態",statusLabel)+
      meta("訂單金額","NT$ "+Number(order.total||0).toLocaleString("zh-TW"))+'</div>'+
    (items?'<div class="customer-detail-items"><h3>訂購餐點</h3>'+items+'</div>':"")+
    (note?'<div class="customer-detail-items"><h3>給店家的備註</h3><div class="customer-detail-item" style="overflow-wrap:anywhere">'+esc(note)+'</div></div>':"")+
