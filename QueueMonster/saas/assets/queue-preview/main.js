@@ -1,6 +1,7 @@
 // Isolated fixture adapter. No application startup, authentication, RPC, or real writes.
 import {renderStaffWorkspace} from "../../app/staff-view.js";
 import {customerRender} from "../../app/customer-booking.js";
+import {toggleKitchenFullscreen} from "../../app/pickup-mode.js";
 import {initializeSharedUi,queueSessionChangePrompt} from "../../app/shared-ui.js";
 import {initializeRouteState} from "../../app/route-state.js";
 import {initializeStaffLayout,enhanceStaffUI} from "../../app/staff-layout.js";
@@ -404,6 +405,7 @@ const staffActions=new Set(["staff-tab","staff-session","booking-status","bookin
 const customerActions=new Set(["create-booking","edit-salon-booking","edit-booking-contact","cancel-booking","open-detail","detail-back","unit-take","pickup-order","pickup-cancel","hold-my-number","resume-my-number","cancel-my-number","queue-refresh","report-trial-arrival","cross-refresh","cross-back","open-cross-ticket","take","save-queue-near-alert","customer-tab"]);
 const localStaff=new Set(["staff-show-more","noop-queue-session","apply-booking-filter","clear-booking-filter","calendar-mode","calendar-today","calendar-jump","calendar-day","calendar-prev","calendar-next","calendar-refresh","pickup-refresh","pickup-history-filter","pickup-history-retry","pickup-kitchen-toggle"]);
 const localCustomer=new Set(["book","book-final","book-back","unit-book-review","unit-book-final","unit-book-back","unit-choose","refresh-service-slots","cancel-my-book","open-cross-booking","open-cross-order","open-linked-ticket","pickup-method","pickup-qty","pickup-review","pickup-review-back","pickup-submit","pickup-refresh","pickup-repeat","detail-refresh","detail-history","customer-detail-back","detail-back","unit-home-select"]);
+if(scene==="breakfast"&&pane==="staff")localStaff.add("pickup-kitchen-fullscreen");
 if(scene==="salon"){
  for(const action of ["edit-book","close-book-edit","save-book-edit"])localCustomer.add(action);
  for(const action of trialHistoryActions)localStaff.add(action);
@@ -714,6 +716,10 @@ if(pane){
   }
   if(act==="pickup-history-filter"){pickupFilter=el.dataset.filter;render();return}
   if(act==="pickup-kitchen-toggle"){P.kitchenMode=!P.kitchenMode;render();return}
+  if(act==="pickup-kitchen-fullscreen"){
+   if(pane==="staff"&&scene==="breakfast"&&P.kitchenMode)void toggleKitchenFullscreen();
+   return;
+  }
   if(["pickup-refresh","pickup-history-retry"].includes(act)){if(pane==="staff")intent({act:"pickup-refresh"});else render();return}
   if(trialBookingHistory&&trialHistoryActions.includes(act)){trialBookingHistory.action(act);render();return}
   if(act==="apply-booking-filter"||act==="clear-booking-filter"){

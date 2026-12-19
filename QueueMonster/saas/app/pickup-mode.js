@@ -393,6 +393,11 @@ export function renderPickupLoyalCustomers(){
     '<td>'+esc(c.favorite||'—')+'</td><td>'+esc(c.last_order?new Date(c.last_order).toLocaleDateString("zh-TW",{timeZone:"Asia/Taipei"}):'—')+'</td></tr>').join("")+
   '</tbody></table></div>':'<p class="muted">目前沒有可統計的訂單。</p>'))+renderCouponAdmin();
 }
+export async function toggleKitchenFullscreen(){
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
+ catch(error){window.alert("此瀏覽器無法切換全螢幕："+error.message);}
+}
+
 export async function handlePickupAction(ev,b,a,id){
  if(!a.startsWith("pickup-"))return false;
  if(pickupState.groupId&&["pickup-option-open","pickup-option-add","pickup-qty","pickup-repeat"].includes(a)&&!pickupGroupDraftReceipt(pickupState))return true;
@@ -518,9 +523,7 @@ export async function handlePickupAction(ev,b,a,id){
    render();return true;
  }
  if(a==="pickup-kitchen-fullscreen"){
-   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
-   catch(error){window.alert("此瀏覽器無法切換全螢幕："+error.message);}
-   return true;
+   await toggleKitchenFullscreen();return true;
  }
  if(a==="pickup-customer-history-retry"){
    if(pickupHistoryScopeMatches(customerHistoryRequest)&&customerHistoryRequest.status==="error"){
