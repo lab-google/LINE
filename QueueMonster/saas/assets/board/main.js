@@ -230,16 +230,27 @@ import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from "../../public-config.js";
       $("shop-home-link").removeAttribute("href");
       $("board-update-mode").textContent="展示資料・同步更新";
       $("notice").textContent="僅展示，不連接真實店家。";
+      const currentLabel=$("current").parentElement.querySelector(".label");
+      currentLabel.setAttribute("role","status");
+      currentLabel.setAttribute("aria-atomic","true");
+      const activeLabel=currentLabel.textContent;
+      function renderPreviewCallLabel(number,{repeat=0}={}){
+        const count=Number.isSafeInteger(repeat)&&repeat>0&&number?repeat:0;
+        const message=count?"再次叫號 "+number+"（第 "+count+" 次）":activeLabel;
+        currentLabel.toggleAttribute("data-trial-recall-board",!!count);
+        if(currentLabel.textContent!==message)currentLabel.textContent=message;
+      }
       health("等待展示資料","loading");
       window.addEventListener("message",event=>{
         if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=="qm-queue-preview")return;
         const data=event.data;
         $("shop").textContent=data.shop||"示範門市";
-        if(Array.isArray(data.sessions)){renderUnits(data.sessions);health("展示同步正常","ok");return}
+        if(Array.isArray(data.sessions)){renderPreviewCallLabel("");renderUnits(data.sessions);health("展示同步正常","ok");return}
         $("single-board").hidden=false;$("unit-board").hidden=true;
         const current=String(data.current||"").trim();
         $("current").textContent=current||"尚未叫號";
         $("current").classList.toggle("is-empty",!current);
+        renderPreviewCallLabel(current,{repeat:data.recallCount});
         const upcoming=Array.isArray(data.upcoming)?data.upcoming.map(String):[];
         renderUpcoming(upcoming);
         health("展示同步正常","ok");

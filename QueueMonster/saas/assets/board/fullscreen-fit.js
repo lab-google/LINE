@@ -74,11 +74,26 @@ export function installBoardFullscreenFit(){
     const current=el("current"), panel=single.querySelector(".panel.current");
     const currentSize=size(panel);
     const text=current?.textContent||"—";
-    const targetW=currentSize.w*.88,targetH=currentSize.h*.58;
-    const numberFont=Math.min(textFit(text,targetW,targetH,950),currentSize.h*.57);
-    single.style.setProperty("--board-current-font",Math.floor(numberFont)+"px");
     single.style.setProperty("--board-current-label-font",
       Math.floor(Math.min(44,Math.max(12,currentSize.h*.085)))+"px");
+    let targetW=currentSize.w*.88,targetH=currentSize.h*.58;
+    // Trial cards have fixed padding and a short TV area. Reserve real space for
+    // the caption, underline and one text line before sizing the called number.
+    if(body.dataset.queuePreview==="true"){
+      const style=getComputedStyle(panel);
+      const contentW=panel.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+      const contentH=panel.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+      const occupied=[...panel.children].filter(child=>child!==current).reduce((sum,child)=>{
+        const css=getComputedStyle(child);
+        return sum+child.getBoundingClientRect().height+parseFloat(css.marginTop)+parseFloat(css.marginBottom);
+      },0);
+      const numberStyle=getComputedStyle(current);
+      const lineRatio=parseFloat(numberStyle.lineHeight)/parseFloat(numberStyle.fontSize)||1.22;
+      targetW=Math.max(1,Math.min(targetW,contentW*.90));
+      targetH=Math.max(1,Math.min(targetH,(contentH-occupied-4)/lineRatio));
+    }
+    const numberFont=Math.min(textFit(text,targetW,targetH,950),currentSize.h*.57);
+    single.style.setProperty("--board-current-font",Math.floor(numberFont)+"px");
     const upcomingSize=size(queue);
     const numbers=Array.from(queue?.children||[]).map(x=>x.textContent||"");
     // The waiting list is always chronological from TOP to BOTTOM.
