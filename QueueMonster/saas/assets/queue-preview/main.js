@@ -36,6 +36,7 @@ import {clinicConsumesSeat,clinicRestoreProblem} from "./clinic-capacity.js";
 import {salonCountsTowardCapacity,salonSlotRemaining} from "./salon-capacity.js";
 import {normalizeBookingPhone,syncBookingSubmitButtons,syncBookingPartyInput} from "../../app/customer-booking.js";
 import {bookingEditPartyFits} from "../../app/booking-edit.js";
+import {reservationToIcs,saveCalendarFile} from "../../app/calendar-export.js";
 import {calendarShiftAnchor} from "../../app/booking-calendar.js";
 import {syncPickupCancellationClock} from "../../app/pickup-cancel-window.js";
 const $=id=>document.getElementById(id);
@@ -289,6 +290,9 @@ function render(message=""){
  const local=pane==="staff"?localStaff:localCustomer;
  for(const b of root.querySelectorAll("button[data-act]")){
   const contact=pane==="customer"&&b.dataset.act==="edit-book-contact"&&currentTrialContact(b.dataset.id);
+  if(b.dataset.act==="booking-ics"&&trialCalendarRecord(b.dataset.id)){
+   b.textContent="下載試用行事曆（ICS）";b.title="下載示範檔案，不會新增到您的行事曆或自動同步。";continue;
+  }
   if(!contact&&!allowed.has(b.dataset.act)&&!local.has(b.dataset.act)){b.disabled=true;b.title="此功能不在本次試用範圍";b.dataset.previewUnavailable="true"}
  }
  window.scrollTo(0,scroll);
@@ -462,6 +466,10 @@ function command(source,el){
  else if(action==="save-number-prefix"){recordTrialChange("staff");tenant.queue_prefix=String(el.prefix||"").slice(0,3);render("已儲存試用編號前綴。")}
  else if(action==="reset-serial"){recordTrialChange("staff");tenant.queue_last_number=0;render("已重置試用流水號。")}
 }
+function trialCalendarRecord(id){
+ if(pane!=="customer"||scene!=="salon"||!(customerTab==="mine"||customerTab==="detail"&&detailKind==="reservation"&&detailId===id))return null;
+ return bookings.find(b=>b.id===id&&b.own&&!b.deleted_at&&["CONFIRMED","CHECKED_IN"].includes(b.status))||null;
+}
 function intent(payload){send(parent,{type:"qm-preview-intent",payload})}
 if(pane){
  root.hidden=false;document.body.dataset.portal=pane;document.body.dataset.previewPane=pane;
@@ -501,6 +509,17 @@ if(pane){
   const slot=event.target.closest("[data-slot]");if(slot&&!slot.disabled){F.bookingState.chosenSlot=slot.dataset.slot;F.bookingState.bookingConfirmationKey="";render();return}
   const el=event.target.closest("[data-act]");if(!el||el.disabled)return;
   event.preventDefault();const act=el.dataset.act;
+  if(act==="booking-ics"){
+   const record=trialCalendarRecord(el.dataset.id);if(!record)return;
+   let note=el.parentElement.nextElementSibling;
+   if(!note?.hasAttribute("data-trial-calendar-note")){note=document.createElement("p");note.dataset.trialCalendarNote="";note.className="small";note.setAttribute("role","status");el.parentElement.after(note);}
+   try{
+    const data=reservationToIcs(record,{...tenant,name:"【試用】"+tenant.name});
+    saveCalendarFile(data,"排隊怪獸_試用_"+record.day+"_"+record.id.slice(0,8)+".ics");
+    note.textContent="已產生試用檔案，尚未加入您的行事曆。改期後請重新下載；取消不會自動同步。";
+   }catch{note.textContent="無法產生此筆預約的行事曆檔案，請重新查看預約。";}
+   return;
+  }
   if(act==="noop-queue-session")return;
   const B=F.bookingState,P=F.pickupState;
   if(act==="book"||act==="unit-book-review"){if(act==="book"){if(!F.validBookingContact())return;B.bookingConfirmationKey=F.bookingConfirmationFingerprint()}else{if(!F.unitBookingReady())return;serviceUnitsState.unitConfirmKey=F.unitBookingFingerprint(F.selectedUnitSession("reserve"),B.bookingParty)}render();return}

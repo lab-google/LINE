@@ -61,6 +61,14 @@ export function reservationToIcs(record,tenant,generatedAt=new Date().toISOStrin
  return lines.map(foldIcsLine).join("\r\n")+"\r\n";
 }
 
+export function saveCalendarFile(data,filename){
+  const href=URL.createObjectURL(new Blob([data],{type:"text/calendar;charset=utf-8"}));
+  const anchor=document.createElement("a");
+  anchor.href=href;anchor.download=filename;
+  document.body.append(anchor);anchor.click();anchor.remove();
+  setTimeout(()=>URL.revokeObjectURL(href),1500);
+}
+
 export function downloadReservationIcs(bookingId){
  if(routeState.view!=="customer"||lineState.lineLinkStatus!=="linked"){
   showActionFeedback("請先完成 LINE 身分驗證，才能匯出自己的預約。","error");return;
@@ -73,11 +81,7 @@ export function downloadReservationIcs(bookingId){
  if(!record){showActionFeedback("找不到您的預約，請重新整理。","error");return;}
  try{
   const data=reservationToIcs(record,customer.tenant);
-  const href=URL.createObjectURL(new Blob([data],{type:"text/calendar;charset=utf-8"}));
-  const anchor=document.createElement("a");
-  anchor.href=href;anchor.download="LINE_booking_"+record.day+"_"+String(record.id).slice(0,8)+".ics";
-  document.body.append(anchor);anchor.click();anchor.remove();
-  setTimeout(()=>URL.revokeObjectURL(href),1500);
+  saveCalendarFile(data,"LINE_booking_"+record.day+"_"+String(record.id).slice(0,8)+".ics");
   showActionFeedback("已產生行事曆檔案；這是一次性匯入，未來改期或取消不會自動同步。","success");
  }catch(e){showActionFeedback(e?.message||"行事曆匯出失敗","error");}
 }
