@@ -33,6 +33,7 @@ import {pickupWorkSequence} from "../../app/pickup-work-sequence.js";
 import {trialPickupStaffDecision} from "./pickup-staff-decision.js";
 import {trialPickupHandoff} from "./pickup-handoff.js";
 import {trialPickupRestoreBlocked,trialPickupSlotUsage,trialScheduledPickupSlots} from "./pickup-availability.js";
+import {clinicConsumesSeat,clinicRestoreProblem} from "./clinic-capacity.js";
 import {salonCountsTowardCapacity,salonSlotRemaining} from "./salon-capacity.js";
 import {normalizeBookingPhone,syncBookingSubmitButtons,syncBookingPartyInput} from "../../app/customer-booking.js";
 import {bookingEditPartyFits} from "../../app/booking-edit.js";
@@ -165,7 +166,7 @@ function render(message=""){
    root.innerHTML=renderStaffWorkspace(scene==="breakfast"?{data:{orders:pickupHistory,total:pickupHistory.length,page_size:25},filter:pickupFilter,page:1,status:"ready",allowsStatus:followsPreparation}:null);
    enhanceStaffUI();
    if(scene==="repair"&&staffTab==="queue")scheduleQueueHoldRefresh(render);
-   if(scene==="salon"&&staffTab==="bookings"&&bookingRestoreError){
+   if(staffTab==="bookings"&&bookingRestoreError){
     const id=CSS.escape(bookingRestoreError.id);
     const card=root.querySelector('[data-delete-kind="reservation"][data-id="'+id+'"]')?.closest(".staff-record");
     if(card){
@@ -315,15 +316,18 @@ function command(source,el){
  if(action==="booking-status"||action==="booking-delete"||action==="cancel-booking"){
   const b=bookings.find(x=>x.id===el.id);if(!b||source==="customer"&&(!b.own||b.status!=="CONFIRMED"))return;
   const v=action==="cancel-booking"?"CANCELLED":el.value;
-  const restoring=action==="booking-delete"?b.deleted_at&&!el.checked&&salonCountsTowardCapacity(b.status):
-   !b.deleted_at&&!salonCountsTowardCapacity(b.status)&&salonCountsTowardCapacity(v);
+  const counts=scene==="clinic"?clinicConsumesSeat:salonCountsTowardCapacity;
+  const restoring=action==="booking-delete"?b.deleted_at&&!el.checked&&counts(b.status):
+   !b.deleted_at&&!counts(b.status)&&counts(v);
   bookingRestoreError=null;
-  if(scene==="salon"&&restoring){
-   const remaining=salonSlotRemaining(bookings,b.day,b.time,b.id);
-   if(remaining<b.party){
-    const message="原時段剩 "+remaining+" 位，少於這筆預約的 "+b.party+" 位；預約 "+b.number+" 未恢復。";
-    bookingRestoreError={id:b.id,message};render(message);return
+  if(restoring){
+   let message="";
+   if(scene==="clinic")message=clinicRestoreProblem(b,F.unitSessions(bookings,b.day));
+   if(scene==="salon"){
+    const remaining=salonSlotRemaining(bookings,b.day,b.time,b.id);
+    if(remaining<b.party)message="原時段剩 "+remaining+" 位，少於這筆預約的 "+b.party+" 位；預約 "+b.number+" 未恢復。";
    }
+   if(message){bookingRestoreError={id:b.id,message};render(message);return}
   }
   if(action==="booking-delete"){save();b.deleted_at=el.checked?new Date().toISOString():null}
   else{if(!["CONFIRMED","CHECKED_IN","COMPLETED","NO_SHOW","CANCELLED"].includes(v)||b.day>today()&&!["CONFIRMED","CANCELLED"].includes(v))return;

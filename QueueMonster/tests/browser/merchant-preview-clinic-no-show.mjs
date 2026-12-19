@@ -89,6 +89,8 @@ try{
    await guestQueue.getByText("等候中",{exact:true}).waitFor();
    await capture(width<500?room1:tv.locator("#unit-board"),"restored-tv");
    await nav(staff,"staff","queue").click();
+   // The staff tab change is sent across iframe boundaries before the staff list repaints.
+   await ticket.first().waitFor({state:"attached"});
    assert.equal(await ticket.count(),1);
    const call=staff.getByRole("button",{name:"叫下一位",exact:true}).first();
    for(const expected of ["C1-2","C1-18","C1-16"]){

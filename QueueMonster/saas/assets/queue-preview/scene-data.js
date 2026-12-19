@@ -9,6 +9,7 @@ import {selectedUnitSession,unitBookingFingerprint,unitBookingReady} from "../..
 import {calendarPeriod} from "../../app/booking-calendar.js";
 import {pickupEntries,pickupAdd,pickupRemove,pickupRestoreOrder} from "../../app/pickup-upgrades.js";
 import {pickupSelectedSlotOpen,pickupContactPhone} from "../../app/pickup-checkout-review.js";
+import {clinicConsumesSeat} from "./clinic-capacity.js";
 import {salonSlotRemaining} from "./salon-capacity.js";
 import {trialBookingCalendar} from "./calendar-receipt.js";
 import {isValidTaiwanPhone} from "../../app/tw-phone.js";
@@ -18,7 +19,7 @@ export const names={repair:"示範維修店",salon:"示範美髮店",clinic:"示
 export const food=[{id:"egg",name:"招牌蛋餅",price:40,description:"現點現做"},{id:"tea",name:"奶茶",price:25,description:"中杯"},{id:"toast",name:"火腿蛋吐司",price:50,description:"早餐人氣"}];
 export const salonItems=[{id:"cut",name:"洗剪",price:500,kind:"SERVICE",active:true},{id:"color",name:"染髮",price:1200,kind:"SERVICE",active:true}];
 export const unitList=[{id:"unit1",name:"第一診間",active:true},{id:"unit2",name:"第二診間",active:true}];
-export const unitSessions=(bookings=[],date=day(1))=>[...new Set([day(),date])].flatMap(d=>unitList.map((u,i)=>({id:u.id+"-"+d,unit_id:u.id,name:"門診",date:d,start:d===day()?"00:00":"09:00",end:d===day()?"23:59":"17:00",active:true,capacity:12,booked:bookings.filter(b=>b.service_session_id===u.id+"-"+d&&!b.deleted_at&&!["CANCELLED","NO_SHOW"].includes(b.status)).reduce((n,b)=>n+b.party,0)})));
+export const unitSessions=(bookings=[],date=day(1))=>[...new Set([day(),date])].flatMap(d=>unitList.map((u,i)=>({id:u.id+"-"+d,unit_id:u.id,name:"門診",date:d,start:d===day()?"00:00":"09:00",end:d===day()?"23:59":"17:00",active:true,capacity:12,booked:bookings.filter(b=>b.service_session_id===u.id+"-"+d&&!b.deleted_at&&clinicConsumesSeat(b.status)).reduce((n,b)=>n+b.party,0)})));
 export const pickupSettings={enabled:true,open_now:true,schedule_mode:"OPTIONAL",prep_minutes:10,capacity_basis:"ORDERS"};
 export const pickupSlots=["09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00"].map(time=>({time,left:10}));
 export function newBooking({number,name="示範顧客",phone="0912345678",date=day(),time="10:00",party=1,unit=null,own=true,selected_items=[]}){
