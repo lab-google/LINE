@@ -600,6 +600,18 @@ if(pane){
      }
     }
    }
+   if(customerTab==="reserve"&&!bookingSubmission&&B.bookingConfirmationKey&&
+      B.bookingConfirmationKey===F.bookingConfirmationFingerprint()){
+    const selected=F.salonSlots(bookings,routeState.day).find(x=>x.time===B.chosenSlot);
+    if(!bookingEditPartyFits(selected,B.bookingParty)){
+     // A staff-side capacity update can invalidate an unsubmitted confirmation.
+     // Never let that confirmation revive automatically if the slot opens again.
+     B.chosenSlot="";B.bookingConfirmationKey="";
+     bookingTimingNotice=(selected?"試用時段名額已更新，剩 "+selected.available+" 位。":"試用時段已停止預約。")+
+       "沒有建立預約，原填資料已保留，請重新選擇時段。";
+     focusBookingError=true;
+    }
+   }
    if(customerTab!=="detail"||detailKind!=="reservation"||detailId!==B.editingBookingId||
       !bookings.some(b=>b.id===detailId&&b.own&&!b.deleted_at&&b.status==="CONFIRMED")){
     B.editingBookingId="";pendingEdit="";editError="";
