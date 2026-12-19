@@ -190,6 +190,14 @@ export function historyBookingResultHtml(){
  if(staffHistoryState.historicalBookingLoading)return '<p class="muted" role="status">正在查詢資料，請稍後…</p>';
  if(staffHistoryState.historicalBookingError)return '<p class="alert" role="alert">'+esc(staffHistoryState.historicalBookingError)+'</p>';
  if(!data)return '<p class="muted">按「查詢完整歷史」開始搜尋。</p>';
+ return historyBookingCardsHtml(data,true);
+}
+
+export function trialHistoryBookingResultHtml(data){
+ return historyBookingCardsHtml(data,false);
+}
+
+function historyBookingCardsHtml(data,includeContactAndReference){
  const items=Array.isArray(data.items)?data.items:[];
  const total=Math.max(0,Number(data.total||0)),size=Math.max(1,Number(data.page_size||25));
  const page=Math.max(1,Number(data.page||1)),pages=Math.max(1,Math.ceil(total/size));
@@ -197,9 +205,9 @@ export function historyBookingResultHtml(){
  const cards=items.map(x=>'<article class="staff-record'+(x.deleted_at?' staff-deleted-record':'')+'">'+
   '<div class="staff-record-head"><div><div class="staff-record-title">預約 '+esc(x.number||"—")+'　'+esc(x.day||"")+'　'+esc(x.time||"")+'</div>'+
   '<div class="small">'+esc(x.name||"")+" ・ "+esc(x.party||0)+' 位</div>'+
-  '<div class="small">聯絡電話：'+(x.phone?'<a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a>':'尚未提供')+'</div>'+
+  (includeContactAndReference?'<div class="small">聯絡電話：'+(x.phone?'<a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a>':'尚未提供')+'</div>':"")+
   '<div class="small">建立時間：'+esc(formatTaipeiCreated(x.created_at))+'</div>'+
-  '<div class="small">永久參考碼：'+esc(x.reference_code||"—")+' ・ 編號批次：'+esc(x.round??"—")+'</div>'+
+  (includeContactAndReference?'<div class="small">永久參考碼：'+esc(x.reference_code||"—")+' ・ 編號批次：'+esc(x.round??"—")+'</div>':"")+
   selectedItemsHtml(x.selected_items)+'</div>'+tag(x.status)+'</div>'+
   (x.deleted_at?'<p class="small">此筆紀錄已在顧客端隱藏，仍保留供店家管理查閱。</p>':"")+'</article>').join("");
  return count+(cards||'<p class="muted">沒有符合條件的預約。</p>')+

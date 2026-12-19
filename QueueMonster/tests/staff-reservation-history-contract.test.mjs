@@ -70,13 +70,18 @@ test("historical page displays precise total, safe record details and paging con
   selectedItemsHtml:()=>"",tag:s=>s,btn:(label,action,variant,disabled)=>`[${label}:${action}:${disabled||"enabled"}]`,
   Number,Array,Math,String
  };
- const fn=runInNewContext(match[0]+"\nhistoryBookingResultHtml;",ctx);
+ const cards=app.match(/function historyBookingCardsHtml\(data,includeContactAndReference\)\{[\s\S]*?\n\}/);
+ assert.ok(cards,"missing shared history cards");
+ const fn=runInNewContext(cards[0]+"\n"+match[0]+"\nhistoryBookingResultHtml;",ctx);
  const html=fn();
  assert.match(html,/126/);
  assert.match(html,/第 2 \/ 6 頁/);
  assert.match(html,/林&lt;TEST>/);
  assert.match(html,/永久參考碼/);
  assert.match(html,/historical-next/);
+ const trial=runInNewContext(cards[0]+"\n historyBookingCardsHtml(historicalBookingResult,false);",ctx);
+ assert.match(trial,/林&lt;TEST>/);
+ assert.doesNotMatch(trial,/聯絡電話|永久參考碼|編號批次/);
  ctx.historicalBookingResult={total:1,page:1,page_size:25,has_more:false,items:[]};
  const first=fn();
  assert.match(first,/沒有符合條件/);
