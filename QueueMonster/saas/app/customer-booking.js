@@ -267,7 +267,7 @@ export function customerRender(previewSnapshot=null,previewPickup=null,previewBo
     (queuePaused||!Number.isInteger(queueState.queuePartySize)||queueState.queuePartySize<1||queueState.queuePartySize>20||!menuChoiceReady(t.menu_queue_mode,queueState.queueChosenItems,catalogue))?"disabled":"")+'</div>');
   }
  }else if(routeState.customerTab==="detail"){
-  html=renderCustomerDetail(previewBookingEdit);
+  html=renderCustomerDetail(previewBookingEdit,previewPickup?.reorderFromReceipt===true);
  }else if(routeState.customerTab==="progress"){
   if(queueState.progressTicketId||crossStoreState.crossCurrentStore)html=box("我的專屬叫號進度",'<p class="muted">以下為 <strong>'+esc(t.name)+'</strong> 的即時候位資訊。</p>'+
     '<div class="staff-actionbar">'+btn("返回歷史紀錄","cross-back","outline")+'</div>'+queueProgressBoard(previewSnapshot));

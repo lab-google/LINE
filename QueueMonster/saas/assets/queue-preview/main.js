@@ -361,7 +361,7 @@ function render(message=""){
      slots:trialEditSlots(editable,F.bookingState.editDate),error:editError,pending:!!pendingEdit,
      originalRoom:scene==="clinic"?editable.unit:""
    }:null;
-   root.innerHTML=customerRender({data:progress,at:new Date().toISOString()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false}:null,previewEdit);
+   root.innerHTML=customerRender({data:progress,at:new Date().toISOString()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false,reorderFromReceipt:true}:null,previewEdit);
    if(scene==="clinic"&&customerTab==="detail"){
     const editButton=root.querySelector('[data-act="edit-book"]');
     if(editButton&&!editableTrialBooking(detailId)){
@@ -838,17 +838,27 @@ if(pane){
   }
   if(act==="pickup-review-back"){P.confirming=false;render();return}
   if(act==="pickup-repeat"){
-   const order=scene==="breakfast"&&customerTab==="order"&&orders.find(x=>x.id===el.dataset.id&&x.own);
-   if(!order)return;
+   if(pane!=="customer"||scene!=="breakfast"||pickupSubmitRequest)return;
+   const id=el.dataset.id,order=orders.find(x=>x.id===id&&x.own);
+   const fromReceipt=customerTab==="detail"&&detailKind==="order"&&detailId===id&&order?.status==="PICKED_UP";
+   if(!order||!(fromReceipt||customerTab==="order"))return;
+   // Both entries use today's catalog and the same consent check. Only the
+   // editable cart moves; the previous order and submission stay separate.
    const {cart,skipped}=F.pickupRestoreOrder(order.items,F.food);
    const keys=Object.keys(cart),priorKeys=Object.keys(P.cart);
-   if(!keys.length){pickupRepeatNotice="原訂單沒有仍可訂購的餐點；目前的草稿已保留。";render();return}
+   if(!keys.length){
+    const message="原訂單沒有仍可訂購的餐點；目前的草稿已保留。";
+    if(fromReceipt)window.alert(message);
+    else{pickupRepeatNotice=message;render();}
+    return;
+   }
    const same=keys.length===priorKeys.length&&keys.every(key=>cart[key].qty===P.cart[key]?.qty);
    if(((!same&&priorKeys.length)||P.note)&&!confirm("要用原單可訂的餐點取代目前的購物車和備註嗎？不會送出訂單。"))return;
    P.cart=cart;P.note="";P.confirming=false;
    pickupRepeatNotice="已帶入 "+order.number+" 的餐點；請確認內容後再送出。"+
     (skipped?" 有 "+skipped+" 項因停售、缺貨或規格變動無法完整帶入。":"");
-   render();return
+   if(fromReceipt)intent({act:"customer-tab",tab:"order"});else render();
+   return;
   }
   if(act==="pickup-status"){
    const id=el.dataset.id,expected=el.dataset.expected,value=el.dataset.status;

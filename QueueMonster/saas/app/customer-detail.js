@@ -59,7 +59,7 @@ const heading=(title,merchant,number,sub,expiresTo="")=>'<div class="customer-de
  '<h2>'+esc(title)+'</h2>'+
  (number?'<strong class="customer-detail-reference">'+esc(number)+'</strong>':"")+
  (sub?'<p'+(expiresTo?' data-pickup-grace-done="'+esc(expiresTo)+'"':"")+'>'+esc(sub)+'</p>':"")+'</div>';
-export function renderCustomerDetail(previewBookingEdit=null){
+export function renderCustomerDetail(previewBookingEdit=null,previewPickupReorder=false){
  if(!TYPES.has(routeState.detailKind)||!UUID.test(String(routeState.detailId||"")))
   return box("無法開啟紀錄",'<p class="alert">這筆紀錄的連結不正確。</p>'+back());
  const shop=customerState.customer?.tenant?.name||"店家";
@@ -140,6 +140,8 @@ export function renderCustomerDetail(previewBookingEdit=null){
    '<div class="staff-actionbar">'+
      (lineState.lineConfig?.messagingReady===true&&lineState.lineConfig?.merchantOaConnected!==true?
        btn("透過 LINE 取得訂餐確認","pickup-line-reply","primary",'data-id="'+esc(id)+'"'):"")+
+     (previewPickupReorder&&order.status==="PICKED_UP"?
+       btn("用這筆餐點再點一次","pickup-repeat","outline",'data-id="'+esc(id)+'"'):"")+
      btn("重新整理訂單進度","detail-refresh","secondary")+'</div>'+
    '</section>';
 }
