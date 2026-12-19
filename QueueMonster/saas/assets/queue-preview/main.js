@@ -268,6 +268,23 @@ function render(message=""){
      slots:F.salonSlots(bookings,F.bookingState.editDate,editId),error:editError,pending:!!pendingEdit
    }:null;
    root.innerHTML=customerRender({data:progress,at:new Date().toISOString()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false}:null,previewEdit);
+   if(scene==="clinic"&&customerTab==="reserve"){
+    const ready=open.filter(t=>t.own&&t.source==="RESERVATION"&&t.reservation_id);
+    const heading=root.querySelector("#customer-day")?.closest(".card")?.querySelector("h2");
+    if(heading&&ready.length){
+     const notice=document.createElement("div"),intro=document.createElement("p"),actions=document.createElement("div");
+     notice.className="notice";notice.dataset.trialClinicCheckins="";
+     intro.setAttribute("role","status");intro.textContent="已有診間完成報到。目前的預約資料仍在，可隨時查看候診。";
+     actions.className="staff-actionbar";
+     for(const ticket of ready){
+      const button=document.createElement("button");button.type="button";button.className="btn outline";
+      button.textContent="查看候診 "+ticket.number+(ticket.unit?"（"+ticket.unit+"）":"");
+      button.dataset.act="open-linked-ticket";button.dataset.ticket=ticket.id;
+      actions.append(button);
+     }
+     notice.append(intro,actions);heading.after(notice);
+    }
+   }
    if(scene==="salon"&&customerTab==="reserve"){
     if(bookingTimingNotice){
      const notice=document.createElement("p");notice.className="alert";notice.dataset.trialBookingError="";
@@ -345,6 +362,10 @@ function changeStatus(ticket,status,actor){
  if(scene==="repair"&&(status==="HOLD"||previous==="HOLD"))ticket.hold_until=status==="HOLD"?repairTrialHoldUntil():null;
  ticket.status=status;if(status==="WAITING"&&(["HOLD","PASSED"].includes(previous)||scene==="repair"&&["CANCELLED","COMPLETED"].includes(previous))){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
 }
+function followClinicCheckin(ticket){
+ // A desk check-in is not permission to interrupt a different booking in progress.
+ if(ticket.own&&customerTab!=="reserve"){mineId=ticket.id;customerTab="progress"}
+}
 function syncClinicBookingQueue(booking){
  const transition=trialClinicQueueTransition(booking,tickets);
  if(transition.kind==="none")return;
@@ -353,7 +374,7 @@ function syncClinicBookingQueue(booking){
   Object.assign(t,{number:"C"+(booking.service_unit_id==="unit2"?2:1)+"-"+nextId,
    reservation_id:booking.id,source:"RESERVATION",service_session_id:booking.service_session_id,unit:booking.unit,session:booking.session});
   tickets.push(t);
-  if(t.own){mineId=t.id;customerTab="progress"}
+  followClinicCheckin(t);
   return;
  }
  const t=transition.ticket;
@@ -361,7 +382,7 @@ function syncClinicBookingQueue(booking){
  if(transition.kind==="restore"){
   tickets=tickets.filter(row=>row!==t);
   tickets.push(t);
-  if(t.own){mineId=t.id;customerTab="progress"}
+  followClinicCheckin(t);
  }
 }
 // Parent is the sole owner of ticket data; children send user intents only.
