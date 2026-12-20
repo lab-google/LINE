@@ -13,7 +13,7 @@ import {normalizeTaiwanPhone,isValidTaiwanPhone,TW_LANDLINE_AREAS,getTaiwanLandl
 import {pickupEntries,pickupCartAmount,pickupCartCount,pickupAdd,pickupRemove,pickupChosen,pickupSpecsLabel,parsePickupOptions,pickupGroupShareUrl,pickupGroupLeaveUrl,pickupRestoreOrder} from "./pickup-upgrades.js";
 import {couponState,renderCouponCustomer,renderCouponAdmin,loadCouponAdmin,handleCouponAction,initializeCouponInputs,currentPickupCoupon,pickupCouponCode} from "./pickup-coupons.js";
 import {createPickupOrderRequestTracker} from "./booking-request-tracker.js";
-import {pickupStatusLabel} from "./customer-service-status.js";
+import {kitchenPickupLabel,pickupReadyInstruction,pickupStatusLabel} from "./customer-service-status.js";
 export {pickupStatusLabel};
 import {pickupChime} from "./pickup-alerts.js";
 import {pickupWorkSequence} from "./pickup-work-sequence.js";
@@ -243,7 +243,7 @@ export function renderCustomerPickup(previewCatalog=null){
    (canCancel?' data-pickup-grace-done="'+esc(status)+'"':"")+'>'+esc(canCancel?"可取消・倒數中":status)+'</span></div>'+
    '<p class="small">取餐：'+esc(o.pickup_at)+(o.scheduled?"（預約）":"（即時）")+'</p>'+
    '<p>'+lines(o)+'</p><p><strong>'+money(o.total)+'</strong></p>'+
-    (o.status==='READY'?'<p class="notice" role="status"><strong>餐點已完成，可以到店取餐！</strong></p>':'')+
+    (o.status==='READY'?'<p class="notice" role="status"><strong>'+esc(pickupReadyInstruction(o.scheduled))+'</strong></p>':'')+
     btn('再點一次','pickup-repeat','outline','data-id="'+esc(o.id)+'"'+(d?"":" disabled"))+
    (canCancel?'<div data-pickup-grace-until="'+deadline+'" role="status" aria-live="off">'+
     '<p class="notice" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>可取消訂單剩餘時間</span><strong style="font-size:1.45em;font-variant-numeric:tabular-nums"><span class="pickup-grace-seconds">'+remaining+'</span> 秒</strong></p>'+
@@ -364,7 +364,7 @@ export function renderStaffPickup(previewHistory=null){
      '<div class="qm-kitchen-grid">'+(worklist.length?worklist.map(o=>
        '<section class="qm-kitchen-card" aria-label="訂單 '+esc(o.number)+'">'+
        '<div class="listline"><strong class="qm-kitchen-number">'+esc(o.number)+'</strong><strong>'+esc(staffStatusText[o.status]||o.status)+'</strong></div>'+
-       '<p class="qm-kitchen-time">取餐 '+esc(o.pickup_at)+'</p>'+
+       '<p class="qm-kitchen-time">'+kitchenPickupLabel(o.scheduled)+' '+esc(o.pickup_at)+'</p>'+
        '<p class="small">建議製作 '+esc(o.prepare_at)+(o.can_prepare?'':'・尚未到製作時間')+'</p>'+
        '<div class="qm-kitchen-items">'+(o.items||[]).map(i=>'<p>'+esc(i.name)+esc(pickupSpecsLabel(i))+' × <strong>'+esc(i.qty)+'</strong></p>').join('')+'</div>'+
        (o.note?'<p class="notice">備註：'+esc(o.note)+'</p>':'')+

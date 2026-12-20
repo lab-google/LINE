@@ -9,6 +9,7 @@ import {sharedUiState} from "./state/sharedUiState.js";
 import {pickupStatusLabel,currentCustomerPickupHistory,currentCustomerPickupCatalogOrders} from "./pickup-mode.js";
 import {pickupSpecsLabel} from "./pickup-upgrades.js";
 import {pickupCancellation} from "./pickup-cancel-window.js";
+import {pickupReadyInstruction} from "./customer-service-status.js";
 import {bookingDestination} from "./booking-destination.js";
 import {editBookingForm} from "./booking-edit.js";
 import {box,btn,esc,formatTaipeiCreated,jsStatus,selectedItemsHtml} from "./shared-ui.js";
@@ -119,7 +120,7 @@ export function renderCustomerDetail(previewBookingEdit=null,previewPickupReorde
  const pickupNote=order.status==="REJECTED"?"這張訂單已由店家取消，不需要前往取餐。如有疑問請聯絡店家。":
    ["CANCELLED","CANCELED"].includes(order.status)?"這張訂單已取消，不需要前往取餐。":
    order.status==="PICKED_UP"?"這張訂單已取餐完成。":
-   order.status==="READY"?"餐點已完成，請前往店家取餐。":"請依目前訂單進度安排取餐。";
+   order.status==="READY"?pickupReadyInstruction(order.scheduled):"請依目前訂單進度安排取餐。";
  const note=typeof order.note==="string"?order.note.trim():"";
  const items=(Array.isArray(order.items)?order.items:[]).map(x=>
    '<div class="customer-detail-item"><span>'+esc((x.name||"餐點")+pickupSpecsLabel(x))+' × '+esc(x.qty||1)+'</span></div>').join("");

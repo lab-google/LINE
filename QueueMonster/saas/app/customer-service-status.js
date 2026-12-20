@@ -10,6 +10,12 @@ const otherLabels=Object.freeze({CONFIRMED:"已預約",CHECKED_IN:"已報到",WA
  COMPLETED:"已完成",DONE:"已完成",CANCELLED:"已取消",CANCELED:"已取消"});
 const code=value=>String(value||"").toUpperCase();
 export const pickupStatusLabel=value=>pickupStates[code(value)]?.[0]||value;
+// The existing boolean is the order's selected method, independent of readiness.
+export function pickupReadyInstruction(scheduled){
+ return scheduled===true?"餐點已完成，請依原訂取餐時間到店。":
+  scheduled===false?"餐點已完成，請前往店家取餐。":"餐點已完成，請確認原訂取餐時間。";
+}
+export const kitchenPickupLabel=scheduled=>scheduled===true?"指定時間取餐":scheduled===false?"立即取餐":"取餐";
 export const customerServiceLabel=(kind,value)=>kind==="order"?pickupStatusLabel(value):(otherLabels[code(value)]||value);
 export function matchesCustomerScope(scope,kind,value){
  if(scope!=="active"&&scope!=="history")return true;
