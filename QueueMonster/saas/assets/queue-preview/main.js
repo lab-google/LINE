@@ -25,6 +25,7 @@ import {existingUnitTicket} from "../../app/active-unit-ticket.js";
 import {trialQueueAhead} from "./queue-position.js";
 import {trialCallDisplacementProblem,trialSelectedCallProblem} from "./repair-selected-call.js";
 import {scheduleQueueHoldRefresh} from "../../app/staff/queue-eligibility.js";
+import {staffSessionCurrent} from "../../app/staff/queue-scope.js";
 import {repairTrialHoldUntil,repairTrialQueueForCall,repairTrialHeldCallProblem} from "./repair-queue-hold.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
@@ -550,8 +551,22 @@ function command(source,el){
  if(!(source==="staff"?staffActions:customerActions).has(action))return;
  if(action==="staff-tab"){if(staffTabs.includes(el.tab)){staffTab=el.tab;render()}return}
  if(action==="staff-session"){if(scene==="clinic"&&trialClinicSessions(bookings).some(x=>x.id===el.value&&x.date===today())){staffSession=el.value;render()}return}
- if(action==="unit-call"){if(scene==="clinic")call(waiting(staffSession)[0]);return}
- if(action==="unit-recall"){render("已模擬再次叫號");return}
+ if(action==="unit-call"||action==="unit-recall"){
+  if(scene!=="clinic")return;
+  // Match the submitted toolbar session, and re-check the same Taipei cutoff
+  // as the counter UI. A left-open tab must not call a now-closed queue.
+  const target=el.session===staffSession&&trialClinicSessions().find(s=>s.id===el.session);
+  if(staffTab!=="queue"||!staffSessionCurrent(target)){
+   const reason=target?"試用場次已結束，沒有叫號。請選擇仍開放的場次。":"試用操作隊列已切換，沒有叫號。請重新核對場次。";
+   render(reason);return;
+  }
+  if(action==="unit-call")call(waiting(target.id)[0]);
+  else{
+   const active=current(target.id);
+   render(active&&active.id===el.id?"已模擬再次叫號":"試用叫號已變更，沒有再次叫號。");
+  }
+  return;
+ }
  if(action==="booking-status"||action==="booking-delete"||action==="cancel-booking"){
   const b=bookings.find(x=>x.id===el.id);if(!b||source==="customer"&&(!b.own||b.status!=="CONFIRMED"))return;
   const v=action==="cancel-booking"?"CANCELLED":el.value;
@@ -977,7 +992,7 @@ if(pane){
    if(confirm("重置試用流水號？\n"+warning+"\n下一張為 "+tenant.queue_prefix+"001（批次 "+round+"）。新舊批次可能有相同號碼；既有號碼與狀態不變。"))intent({act,kind,revision});
    return;
   }
-  intent({act,id:el.dataset.id,sessionCode:el.dataset.sessionCode,ticket:el.dataset.ticket,party:Number($("customer-queue-party")?.value||queueState.queuePartySize),threshold:Number($("queue-near-alert-threshold")?.value||0),prefix:$("prefix-queue")?.value||""});
+  intent({act,id:el.dataset.id,session:el.dataset.session,sessionCode:el.dataset.sessionCode,ticket:el.dataset.ticket,party:Number($("customer-queue-party")?.value||queueState.queuePartySize),threshold:Number($("queue-near-alert-threshold")?.value||0),prefix:$("prefix-queue")?.value||""});
  });
  document.addEventListener("input",event=>{
   const el=event.target,B=F.bookingState,P=F.pickupState;
