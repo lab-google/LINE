@@ -14,3 +14,13 @@ export function repairTrialQueueForCall(tickets,now=Date.now()){
  return [...tickets.filter(t=>!due.has(t.id)),
   ...tickets.filter(t=>due.has(t.id)).map(t=>({...t,status:"WAITING",hold_until:null}))];
 }
+
+
+// A private read of the same ticket and deadline the staff queue uses. It
+// cannot restore the ticket; the existing call/resume path remains authoritative.
+export function repairTrialGuestHold(ticket,now=Date.now()){
+ if(!ticket?.own||ticket.deleted_at||ticket.status!=="HOLD")return null;
+ const expiry=Date.parse(ticket.hold_until);
+ if(!Number.isFinite(expiry))return null;
+ return {id:ticket.id,expiry,expired:queueCallAvailability([ticket],now).due.has(ticket.id)};
+}

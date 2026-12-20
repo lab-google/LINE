@@ -27,7 +27,8 @@ import {captureTrialRepairNearAlerts} from "./repair-near-alert.js";
 import {trialCallDisplacementProblem,trialSelectedCallProblem} from "./repair-selected-call.js";
 import {scheduleQueueHoldRefresh} from "../../app/staff/queue-eligibility.js";
 import {staffSessionCurrent} from "../../app/staff/queue-scope.js";
-import {repairTrialHoldUntil,repairTrialQueueForCall,repairTrialHeldCallProblem} from "./repair-queue-hold.js";
+import {repairTrialHoldUntil,repairTrialQueueForCall,repairTrialHeldCallProblem,repairTrialGuestHold} from "./repair-queue-hold.js";
+import {renderTrialGuestHold} from "../../app/queue-progress.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
 import {unitSessionAvailable} from "../../app/service-units.js";
@@ -254,6 +255,16 @@ function addTrialClinicCheckinLinks(anchor,tickets,message){
  notice.append(intro,actions);anchor.after(notice);
 }
 
+const trialGuestHold=()=>scene==="repair"&&pane==="customer"&&customerTab==="progress"?repairTrialGuestHold(find(mineId)):null;
+function refreshTrialGuestHold(){
+ const notice=root.querySelector("[data-trial-guest-hold]"),hold=trialGuestHold();
+ // Update only the private text. Do not move focus, request data or change a
+ // ticket when the deadline arrives.
+ if(hold&&notice?.dataset.trialGuestHold===hold.id){
+  notice.outerHTML=renderTrialGuestHold(hold);
+  scheduleQueueHoldRefresh(refreshTrialGuestHold);
+ }
+}
 function render(message=""){
  if(!pane){
    // Repeat cues belong to the current call episode, not the serial printed on the ticket.
@@ -409,7 +420,7 @@ function render(message=""){
      slots:trialEditSlots(editable,F.bookingState.editDate),error:editError,pending:!!pendingEdit,
      originalRoom:scene==="clinic"?editable.unit:""
    }:null;
-   root.innerHTML=customerRender({data:progress,at:new Date().toISOString(),nearAlertTrial:scene==="repair"?{event:personalRepairNearAlert}:null},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false,reorderFromReceipt:true}:null,previewEdit);
+   root.innerHTML=customerRender({data:progress,at:new Date().toISOString(),nearAlertTrial:scene==="repair"?{event:personalRepairNearAlert}:null,trialGuestHold:trialGuestHold()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false,reorderFromReceipt:true}:null,previewEdit);
    if(scene==="clinic"&&customerTab==="detail"){
     const heading=root.querySelector('[data-customer-detail="reservation"] .customer-detail-heading');
     const otherCheckins=trialClinicOpenCheckins(open).filter(t=>t.reservation_id!==detailId);
@@ -472,6 +483,7 @@ function render(message=""){
    }
    syncPickupCancellationClock();
    if(!mineId){for(const b of root.querySelectorAll('[data-act="cross-current-store"]'))b.disabled=true}
+   if(scene==="repair")scheduleQueueHoldRefresh(refreshTrialGuestHold);
  }else root.replaceChildren();
  // No operational link may escape the fixture to a real store.
  for(const link of root.querySelectorAll("a[href]")){

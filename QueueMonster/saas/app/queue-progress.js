@@ -146,6 +146,18 @@ export function initializeQueueProgressNetwork(){
  });
 }
 
+// The optional repair trial projection is supplied from its isolated ticket.
+export function renderTrialGuestHold(hold){
+ const at=new Date(hold.expiry).toISOString(),phase=hold.expired?"expired":"holding";
+ const text=hold.expired?"保留期限已到":"您的候位已暫時保留，保留至";
+ const next=hold.expired?
+  "目前仍保留。櫃台下次叫號才會將此號放回隊尾；也可先按「恢復候位」。":
+  "保留期間不會被叫號；按「恢復候位」會回到隊尾。";
+ return '<p class="queue-board-note" role="status" data-trial-guest-hold="'+esc(hold.id)+'" data-hold-phase="'+phase+'"'+
+  (hold.expired?"":' data-queue-hold-refresh="'+esc(hold.expiry)+'"')+'>'+
+  '<strong>'+text+'</strong> <time datetime="'+esc(at)+'">'+esc(formatTaipeiCreated(at))+'</time>（台灣時間）。<br>'+next+'</p>';
+}
+
 export function queueProgressBoard(previewSnapshot=null){
  const scope=queueProgressScope();
  const snapshot=previewSnapshot||(scope&&queueProgressSnapshot?.key===scope.key?queueProgressSnapshot:null);
@@ -155,6 +167,8 @@ export function queueProgressBoard(previewSnapshot=null){
  const own=fresh?.mine||null;
  const ownNumber=own?.number||"—";
  const ownStatus=own?.status||"";
+ const held=previewSnapshot?.trialGuestHold;
+ const showTrialHold=ownStatus==="HOLD"&&!!own?.id&&held?.id===own.id;
  const ownParty=own?.party||1;
  const lane=own?.id?[fresh.unit_name,fresh.session_name]
    .filter(name=>typeof name==="string"&&name.trim()).map(name=>name.trim()).join(" ・ "):"";
@@ -187,7 +201,7 @@ export function queueProgressBoard(previewSnapshot=null){
        (own?.ahead===null||own?.ahead===undefined?"—":esc(own.ahead)+" 組")+
        '</strong><small>依實際候位與服務中計算</small></div>'+
    '</div>'+
-   '<p class="queue-board-note">'+esc(note)+'</p>'+
+   (showTrialHold?renderTrialGuestHold(held):'<p class="queue-board-note">'+esc(note)+'</p>')+
    '<p class="small" role="status">'+
       (notLive?"<strong>最新進度無法確認：</strong>"+(navigator.onLine===false?"目前離線。":"進度暫時無法同步，請點重新整理。")+(snapshot?"上方為最後取得的資料，請重新連線再確認。":"本次尚未取得資料。"):
         (syncMode==="realtime"?"即時同步中；如需立即核對，可按重新整理。":syncMode==="api"?"每 5 秒備援更新中；如需立即核對，可按重新整理。":"目前顯示最近一次查詢結果；可按重新整理。"))+
