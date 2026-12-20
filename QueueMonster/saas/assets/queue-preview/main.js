@@ -27,7 +27,7 @@ import {captureTrialRepairNearAlerts} from "./repair-near-alert.js";
 import {trialCallDisplacementProblem,trialSelectedCallProblem} from "./repair-selected-call.js";
 import {scheduleQueueHoldRefresh} from "../../app/staff/queue-eligibility.js";
 import {staffSessionCurrent} from "../../app/staff/queue-scope.js";
-import {repairTrialHoldUntil,repairTrialQueueForCall,repairTrialHeldCallProblem,repairTrialGuestHold} from "./repair-queue-hold.js";
+import {repairTrialHoldBudget,repairTrialHoldUntil,repairTrialQueueForCall,repairTrialHeldCallProblem,repairTrialGuestHold} from "./repair-queue-hold.js";
 import {renderTrialGuestHold} from "../../app/queue-progress.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
 import {shouldFollowTrialClinicCheckin,trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
@@ -155,7 +155,7 @@ const repairConflict=(ticket,status)=>scene==="repair"?trialRepairQueueConflict(
 const repairManualCallProblem=ticket=>repairTrialHeldCallProblem(ticket)||trialCallDisplacementProblem(ticket,current(ticket?.service_session_id));
 const repairConflictMessage=(ticket,other)=>"這位顧客已有有效號碼 "+other.number+"；請先處理該號碼，才能恢復 "+ticket.number+"。";
 const mine=t=>t?{...t,date:t.day,slug,shop_name:tenant.name,current:current(t.service_session_id)?.number||"",ahead:trialQueueAhead(t,tickets,x=>inScope(x,t.service_session_id))}:null;
-const makeTicket=(n,id,own=false,party=1)=>({id,number:tenant.queue_prefix+String(n).padStart(3,"0"),status:"WAITING",name:own?"示範顧客":"顧客 "+n,day:today(),date:today(),party,source:"WALK_IN",created_at:new Date().toISOString(),own,...(scene==="repair"?{preview_queue_round:tenant.preview_queue_round}:{})});
+const makeTicket=(n,id,own=false,party=1)=>({id,number:tenant.queue_prefix+String(n).padStart(3,"0"),status:"WAITING",name:own?"示範顧客":"顧客 "+n,day:today(),date:today(),party,source:"WALK_IN",created_at:new Date().toISOString(),own,...(scene==="repair"?{preview_queue_round:tenant.preview_queue_round,hold_count:0}:{})});
 initializeRouteState();
 initializeSharedUi();
 initializeStaffLayout();
@@ -265,6 +265,24 @@ function refreshTrialGuestHold(){
   scheduleQueueHoldRefresh(refreshTrialGuestHold);
  }
 }
+function describeTrialHoldBudget(anchor,ticket,staffOnly=false,control=null){
+ if(!anchor||!ticket||ticket.deleted_at)return;
+ if(!staffOnly&&(!ticket.own||!["WAITING","HOLD"].includes(ticket.status)))return;
+ const {used,max,remaining}=repairTrialHoldBudget(ticket);
+ if(staffOnly&&remaining)return;
+ const blocked=remaining===0;
+ const note=document.createElement("p");
+ note.className=staffOnly?"staff-help":"notice";
+ note.dataset.trialHoldAllowance="";
+ note.textContent=staffOnly?"已使用 "+used+"／"+max+" 次保留，不能再保留此號碼。":
+  "本號碼已使用 "+used+"／"+max+" 次保留。"+(blocked&&ticket.status==="WAITING"?"已達試用上限，您仍在候位。":"");
+ anchor.after(note);
+ if(control&&blocked){
+  note.id="trial-repair-hold-budget-"+ticket.id;
+  control.disabled=true;
+  control.setAttribute("aria-describedby",note.id);
+ }
+}
 function render(message=""){
  if(!pane){
    // Repeat cues belong to the current call episode, not the serial printed on the ticket.
@@ -366,6 +384,8 @@ function render(message=""){
       const note=document.createElement("p");note.className="staff-help";note.dataset.trialArrival="";note.setAttribute("role","status");
       note.textContent="顧客已回報到場（試用）";card.querySelector(".staff-record-head")?.after(note);
      }
+     describeTrialHoldBudget(card.querySelector(".staff-record-head"),ticket,true,
+      card.querySelector('input[data-status-kind="ticket"][value="HOLD"]'));
      const manualCallProblem=repairManualCallProblem(ticket);
      if(manualCallProblem){
       const choice=card.querySelector('input[data-status-kind="ticket"][value="CALLED"]');
@@ -465,6 +485,13 @@ function render(message=""){
     }
     if(pickupSubmitRequest){const submit=panel?.querySelector('[data-act="pickup-submit"]');if(submit)submit.disabled=true}
    }
+   if(scene==="repair"){
+    if(customerTab==="progress"&&visible){
+     describeTrialHoldBudget(root.querySelector(".queue-board-note"),visible,false,root.querySelector('[data-act="hold-my-number"]'));
+    }else for(const control of root.querySelectorAll('[data-act="hold-my-number"],[data-act="resume-my-number"]')){
+     describeTrialHoldBudget(control,find(control.dataset.id),false,control.dataset.act==="hold-my-number"?control:null);
+    }
+   }
    if(scene==="repair"&&visible?.status==="CALLED"&&customerTab==="progress"){
     if(personalRepairRecall){
      const note=document.createElement("p");note.className="notice";note.dataset.trialRecallGuest="";
@@ -531,8 +558,12 @@ function changeStatus(ticket,status,actor){
  if(manualCallProblem){render(manualCallProblem);return;}
  const blocker=repairConflict(ticket,status);
  if(blocker){render(repairConflictMessage(ticket,blocker));return;}
+ const holding=scene==="repair"&&status==="HOLD";
+ const budget=holding?repairTrialHoldBudget(ticket):null;
+ if(holding&&!budget.remaining){render(ticket.number+" 已用完本號碼的保留次數，未變更候位狀態。");return;}
  const previous=ticket.status;recordTrialChange(actor);if(ticket.withdrawn_by_booking)ticket.withdrawn_by_booking=false;if(status==="CALLED")markTrialCalled(ticket);
- if(scene==="repair"&&(status==="HOLD"||previous==="HOLD"))ticket.hold_until=status==="HOLD"?repairTrialHoldUntil():null;
+ if(holding){ticket.hold_count=budget.used+1;ticket.hold_until=repairTrialHoldUntil();}
+ else if(scene==="repair"&&previous==="HOLD")ticket.hold_until=null;
  ticket.status=status;if(status==="WAITING"&&(["HOLD","PASSED"].includes(previous)||scene==="repair"&&["CANCELLED","COMPLETED"].includes(previous))){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
 }
 function followClinicCheckin(ticket){
@@ -736,8 +767,8 @@ function command(source,el){
   if(scene!=="repair"||customerTab!=="progress"||!ticket?.own||ticket.id!==mineId||ticket.deleted_at||ticket.status!=="CALLED"||ticket.preview_arrived)return;
   recordTrialChange("customer");ticket.preview_arrived=true;render("已收到試用到場回報，不會發送通知。");
  }
- else if(action==="hold-my-number"&&ticket?.own)changeStatus(ticket,"HOLD","customer");
- else if(action==="resume-my-number"&&ticket?.own)changeStatus(ticket,"WAITING","customer");
+ else if(action==="hold-my-number"&&ticket?.own&&(scene!=="repair"||ticket.status==="WAITING"))changeStatus(ticket,"HOLD","customer");
+ else if(action==="resume-my-number"&&ticket?.own&&(scene!=="repair"||ticket.status==="HOLD"))changeStatus(ticket,"WAITING","customer");
  else if(action==="cancel-my-number"&&ticket?.own)changeStatus(ticket,"CANCELLED","customer");
  else if(action==="queue-refresh"||action==="cross-refresh")render("已同步最新試用進度。");
  else if(action==="cross-back")setCustomerTab("mine");

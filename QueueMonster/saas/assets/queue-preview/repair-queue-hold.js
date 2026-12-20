@@ -1,7 +1,15 @@
 import {queueCallAvailability} from "../../app/staff/queue-eligibility.js";
 
-// The ordinary repair demo uses the site's default: 20 minutes, then return to the end on the next call.
-export const repairTrialHoldUntil=(now=Date.now())=>new Date(now+20*60*1000).toISOString();
+// Mirror the existing default in queue_customer_hold_resume_policy.sql. Only
+// the isolated repair demo uses this; it never changes a merchant's settings.
+export const repairTrialHoldPolicy=Object.freeze({minutes:20,maxHolds:2});
+export const repairTrialHoldUntil=(now=Date.now())=>new Date(now+repairTrialHoldPolicy.minutes*60*1000).toISOString();
+export function repairTrialHoldBudget(ticket){
+ const max=repairTrialHoldPolicy.maxHolds;
+ const stored=ticket?.hold_count??0;
+ const used=Number.isInteger(stored)&&stored>=0?Math.min(max,stored):max;
+ return {used,max,remaining:max-used};
+}
 export function repairTrialHeldCallProblem(ticket,now=Date.now()){
  if(ticket?.status!=="HOLD"||ticket.deleted_at)return "";
  return queueCallAvailability([ticket],now).due.has(ticket.id)?
