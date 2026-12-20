@@ -4,7 +4,7 @@ import {bookingState} from "../state/bookingState.js";
 import {serviceUnitsState} from "../state/serviceUnitsState.js";
 import {staffHistoryState} from "../state/staffHistoryState.js";
 
-import {box,btn,esc,field,formatTaipeiCreated,selectedItemsHtml,staffDeletePicker,staffStatusPicker,stat,tag,taipei} from "../shared-ui.js";
+import {box,btn,esc,field,formatTaipeiCreated,selectedItemsHtml,staffDeletePicker,staffStatusPicker,stat,tag,taipei,trialBookingEstimateHtml} from "../shared-ui.js";
 import {historyBookingResultHtml,staffBookingPanelMatches} from "../staff-history.js";
 import {staffBookingDraftPending,staffBookingFilterDraft} from "../staff-booking-draft.js";
 import {numberSettingsPanel} from "../number-settings.js";
@@ -30,7 +30,7 @@ export function renderStaffBookings({openBookings,doneBookings,deletedBookings,i
    (x.unit?'<div class="small">'+esc(x.group||"")+' '+esc(x.unit)+' · '+esc(x.session||"")+'</div>':'')+
    '<div class="small">預約人數 '+esc(x.party)+' 位</div><div class="small">聯絡電話：'+(x.phone?'<a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a>':'尚未提供')+'</div>'+
    '<div class="small">送出預約時間：'+esc(formatTaipeiCreated(x.created_at))+'</div>'+
-   selectedItemsHtml(x.selected_items)+'</div>'+tag(x.status)+'</div>'+
+   selectedItemsHtml(x.selected_items)+trialBookingEstimateHtml(x)+'</div>'+tag(x.status)+'</div>'+
    (x.deleted_at?'<p class="staff-help">此預約已從顧客端隱藏；取消勾選刪除即可恢復。</p>':timingHelp+staffStatusPicker("reservation",x,editStatuses))+staffDeletePicker("reservation",x)+
    ''+'</article>';
   };

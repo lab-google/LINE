@@ -5,7 +5,7 @@ import {lineState} from "./state/lineState.js";
 import {routeState} from "./state/routeState.js";
 
 
-import {btn,esc,formatTaipeiCreated,jsStatus,selectedItemNames,selectedItemsHtml,showActionFeedback,tag} from "./shared-ui.js";
+import {btn,esc,formatTaipeiCreated,jsStatus,selectedItemNames,selectedItemsHtml,showActionFeedback,tag,trialBookingEstimateHtml} from "./shared-ui.js";
 import {editBookingForm} from "./booking-edit.js";
 
 export function renderBookings(items,allowCancel){
@@ -106,6 +106,7 @@ export function renderBookingReceiptDialog(record,shop,scope,{preview=false,rest
    (preview?"":'<div class="receipt-field"><span>預約姓名</span><strong>'+esc(record.name||"—")+'</strong></div><div class="receipt-field"><span>聯絡電話</span><strong>'+esc(record.phone||"尚未提供")+'</strong></div>')+
    '<div class="receipt-field"><span>目前狀態</span><strong>'+esc(status)+'</strong></div>'+
    '<div class="receipt-field"><span>服務項目</span><strong>'+esc(services.length?services.join("、"):"以門市紀錄為準")+'</strong></div>'+
+   (preview?trialBookingEstimateHtml(record):"")+
    '<div class="receipt-field"><span>建立時間</span><strong>'+esc(formatTaipeiCreated(record.created_at))+'</strong></div>'+
    (preview?"":'<div class="receipt-field"><span>查核參考碼</span><strong>'+esc(ref)+'</strong></div>')+
    '<p class="receipt-warning">'+(preview?

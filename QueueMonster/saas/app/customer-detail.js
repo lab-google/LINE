@@ -12,7 +12,7 @@ import {pickupCancellation} from "./pickup-cancel-window.js";
 import {pickupReadyInstruction} from "./customer-service-status.js";
 import {bookingDestination} from "./booking-destination.js";
 import {editBookingForm} from "./booking-edit.js";
-import {box,btn,esc,formatTaipeiCreated,jsStatus,selectedItemsHtml} from "./shared-ui.js";
+import {box,btn,esc,formatTaipeiCreated,jsStatus,selectedItemsHtml,trialBookingEstimateHtml} from "./shared-ui.js";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TYPES=new Set(["reservation","order"]);
@@ -93,7 +93,7 @@ export function renderCustomerDetail(previewBookingEdit=null,previewPickupReorde
        meta("預約日期",record.day)+meta("預約時間",record.time)+
        meta("預約人數",String(record.party||1)+" 位")+meta("預約姓名",record.name)+
        meta("聯絡電話",record.phone)+meta("預約狀態",jsStatus(record.status))+
-     '</div>'+selectedItemsHtml(record.selected_items)+
+     '</div>'+selectedItemsHtml(record.selected_items)+trialBookingEstimateHtml(record)+
      queueButton+actions+(confirmed?'<div class="staff-actionbar customer-detail-secondary">'+
        (lineState.lineConfig?.messagingReady===true&&lineState.lineConfig?.merchantOaConnected!==true?
          btn("透過 LINE 取得預約確認","booking-line-reply","primary",'data-id="'+esc(id)+'"'):"")+

@@ -1,4 +1,5 @@
 import {formatAuthError} from "./auth-errors.js";
+import {trialBookingEstimateLabel} from "./booking-estimate.js";
 import {authState} from "./state/authState.js";
 import {feedbackState} from "./state/feedbackState.js";
 import {lineState} from "./state/lineState.js";
@@ -67,6 +68,12 @@ export function selectedItemsHtml(items){
  if(!names.length)return "";
  return '<div class="small" style="margin-top:6px">已選餐點／服務：'+
   names.map(esc).join("、")+'</div>';
+}
+
+export function trialBookingEstimateHtml(record){
+ const amount=trialBookingEstimateLabel(record);
+ return amount?'<div class="small" data-trial-booking-estimate style="margin-top:6px"><strong>預約估計價格：'+esc(amount)+
+  '</strong><p class="muted" style="margin:2px 0 0">僅供參考，非付款紀錄。</p></div>':"";
 }
 
 export function menuModeLabel(mode){return ({REQUIRED:"必填",OPTIONAL:"選填",DISABLED:"不開放填寫"})[mode]||mode}

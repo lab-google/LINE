@@ -643,7 +643,9 @@ function command(source,el){
   const slot=unit?null:F.salonSlots(bookings,el.day).find(x=>x.time===time);
   if(!unit&&!slot)return reject("所選時段已不開放，"+retry);
   if(unit?unit.booked+el.party>unit.capacity:!bookingEditPartyFits(slot,el.party))return reject("所選時段名額不足，"+retry);
-  recordTrialChange("customer");const b=F.newBooking({number:"P"+String(bookingSeq++).padStart(3,"0"),name:el.name.slice(0,80),phone,date:el.day,time,party:el.party,unit,selected_items:F.salonItems.filter(x=>(el.items||[]).includes(x.id))});
+  const selectedItems=F.salonItems.filter(x=>(el.items||[]).includes(x.id)).map(x=>({...x}));
+  recordTrialChange("customer");const b=F.newBooking({number:"P"+String(bookingSeq++).padStart(3,"0"),name:el.name.slice(0,80),phone,date:el.day,time,party:el.party,unit,selected_items:selectedItems});
+  if(scene==="salon")b.preview_salon_estimate=true;
   bookings.push(b);detailKind="reservation";detailId=b.id;customerTab="detail";
   if(tracksReceipt)bookingSubmitResult={request,bookingId:b.id,error:""};
   render("已建立預約 "+b.number);return

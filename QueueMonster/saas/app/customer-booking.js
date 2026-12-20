@@ -18,6 +18,7 @@ import {renderBookings,renderMyTickets} from "./customer-records.js";
 import {queueProgressBoard} from "./queue-progress.js";
 import {crossRecords,crossTicketCards} from "./cross-store.js";
 import {renderCustomerDetail} from "./customer-detail.js";
+import {bookingEstimateLabel} from "./booking-estimate.js";
 
 export function serviceSlotsKey(){return routeState.slug+"|"+routeState.day+"|"+bookingState.bookingChosenItems.slice().sort().join(",")}
 
@@ -223,8 +224,7 @@ export function customerRender(previewSnapshot=null,previewPickup=null,previewBo
    const slotReady=selectedBookingSlotAvailable();
    const confirming=needsConfirmation&&slotReady&&bookingState.bookingConfirmationKey===bookingConfirmationFingerprint();
    const bookingItems=catalogue.filter(item=>bookingState.bookingChosenItems.includes(item.id));
-   const amountKnown=bookingItems.length>0&&bookingItems.every(item=>item.price!==null&&item.price!==undefined&&Number.isFinite(Number(item.price)));
-   const estimatedCost=amountKnown?bookingItems.reduce((sum,item)=>sum+Number(item.price),0):null;
+   const estimatedCost=bookingEstimateLabel(bookingItems);
    html=box("選擇預約日期與時間",'<div class="grid"><div>'+field("預約日期","customer-day",routeState.day,"date",'min="'+taipei()+'"')+'</div><div>'+field("預約人數","customer-party",bookingState.bookingParty||"","number",'min="1" max="20" required')+'</div></div><label>可預約時段</label>'+
     '<p class="small" id="booking-capacity-hint" role="status">'+(bookingState.bookingParty?"名額須至少 "+bookingState.bookingParty+" 位。":"請輸入 1～20 位的有效預約人數。")+'</p>'+
     (bookingState.serviceSlotError?'<p class="alert" role="alert">'+esc(bookingState.serviceSlotError)+'</p>':bookingState.serviceSlotPreview?.key===serviceSlotsKey()?(currentBookingSlots().length?"":'<p class="muted" role="status">所選日期沒有可預約時段。</p>'):'<p class="small">正在確認實際服務時間與資源剩餘名額…</p>')+
@@ -238,7 +238,7 @@ export function customerRender(previewSnapshot=null,previewPickup=null,previewBo
      '<p>時間：'+esc(bookingState.chosenSlot)+'</p><p>人數：'+esc(bookingState.bookingParty)+' 位</p>'+
      '<p>預約姓名：'+esc(bookingState.bookingContactName.trim())+'</p><p>聯絡手機：'+esc(normalizeBookingPhone(bookingState.bookingContactPhone))+'</p>'+
      '<p>服務／品項：'+esc(bookingItems.map(item=>item.name).join("、")||"依門市設定")+'</p>'+
-     '<p>估計價格：'+esc(estimatedCost===null?"依門市公告為準":"NT$ "+estimatedCost.toLocaleString("zh-TW"))+'</p>'+
+     '<p>估計價格：'+esc(estimatedCost||"依門市公告為準")+'</p>'+
      '<p class="small">店家條款、取消限制以店家公告為準；送出時系統將再次查核名額。</p></div>'+
      '<div class="grid">'+btn("返回修改","book-back","outline")+btn("確認預約","book-final","primary full")+'</div>':
      btn(needsConfirmation?"下一步：確認預約":"確定送出預約","book","primary full",
