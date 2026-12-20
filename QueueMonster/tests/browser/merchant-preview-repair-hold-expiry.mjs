@@ -87,6 +87,7 @@ try{
    await guest.locator('[data-nav="customer"][data-tab="queue"]').filter({visible:true}).first().click();
    await guest.getByRole("button",{name:"立即線上取號",exact:true}).click();await see("R015");
    await board.getByRole("button",{name:"保留候位",exact:true}).click();await see("保留候位");
+   page.once("dialog",d=>d.message().startsWith("確定取消試用候位 ")?d.accept():d.dismiss());
    await board.getByRole("button",{name:"取消排隊",exact:true}).click();await see("這張號碼已取消，不再參與候位。");
    await page.clock.fastForward(20*60*1000+100);
    assert.equal(await next.isDisabled(),true);await see("這張號碼已取消，不再參與候位。");

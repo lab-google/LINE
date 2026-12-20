@@ -53,6 +53,7 @@ try{
    const capture=async(el,name)=>{if(process.env.EVIDENCE_PREFIX)await el.screenshot({path:process.env.EVIDENCE_PREFIX+name+"-"+width+".png"})};
    const e14=card("R014"),e15=card("R015");
    await see("R014");
+   page.once("dialog",d=>d.message().startsWith("確定取消試用候位 ")?d.accept():d.dismiss());
    await board.getByRole("button",{name:"取消排隊",exact:true}).click();
    await board.getByText("這張號碼已取消，不再參與候位。",{exact:true}).waitFor();
    await take();await see("R015");

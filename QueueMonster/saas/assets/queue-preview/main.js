@@ -23,6 +23,7 @@ import {trackStaffBookingDraft} from "../../app/staff-booking-draft.js";
 import {readStaffBookingFilters} from "../../app/staff-history.js";
 import {existingUnitTicket} from "../../app/active-unit-ticket.js";
 import {trialQueueAhead} from "./queue-position.js";
+import {trialQueueCancellation} from "./queue-guest-cancel.js";
 import {captureTrialRepairNearAlerts} from "./repair-near-alert.js";
 import {trialCallDisplacementProblem,trialSelectedCallProblem} from "./repair-selected-call.js";
 import {scheduleQueueHoldRefresh} from "../../app/staff/queue-eligibility.js";
@@ -376,6 +377,15 @@ function render(message=""){
      note.textContent="原預約未報到；如需恢復候位，請先在預約頁修正報到狀態。";card.append(note);
     }
    }
+   if(staffTab==="queue"){
+    for(const deletion of root.querySelectorAll('input[data-delete-kind="ticket"]')){
+     const ticket=find(deletion.dataset.id);
+     if(ticket?.status!=="CANCELLED"||ticket.preview_guest_cancelled!==true)continue;
+     const note=document.createElement("p");note.className="staff-help";
+     note.textContent="顧客自行取消（試用）";
+     deletion.closest("article.staff-record")?.querySelector(".staff-record-head")?.after(note);
+    }
+   }
    if(scene==="repair"&&staffTab==="queue"){
     for(const card of root.querySelectorAll("article.staff-record")){
      const deletion=card.querySelector('input[data-delete-kind="ticket"]');
@@ -576,7 +586,10 @@ function changeStatus(ticket,status,actor){
  const previous=ticket.status;recordTrialChange(actor);if(ticket.withdrawn_by_booking)ticket.withdrawn_by_booking=false;if(status==="CALLED")markTrialCalled(ticket);
  if(holding){ticket.hold_count=budget.used+1;ticket.hold_until=repairTrialHoldUntil();}
  else if(scene==="repair"&&previous==="HOLD")ticket.hold_until=null;
- ticket.status=status;if(status==="WAITING"&&(["HOLD","PASSED"].includes(previous)||scene==="repair"&&["CANCELLED","COMPLETED"].includes(previous))){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
+ ticket.status=status;
+ if(status==="CANCELLED"&&actor==="customer")ticket.preview_guest_cancelled=true;
+ else delete ticket.preview_guest_cancelled;
+ if(status==="WAITING"&&(["HOLD","PASSED"].includes(previous)||scene==="repair"&&["CANCELLED","COMPLETED"].includes(previous))){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
 }
 function followClinicCheckin(ticket){
  if(!shouldFollowTrialClinicCheckin(ticket,{tab:customerTab,detailKind,detailId,currentTicket:find(mineId)}))return;
@@ -801,7 +814,13 @@ function command(source,el){
  }
  else if(action==="hold-my-number"&&ticket?.own&&(scene!=="repair"||ticket.status==="WAITING"))changeStatus(ticket,"HOLD","customer");
  else if(action==="resume-my-number"&&ticket?.own&&(scene!=="repair"||ticket.status==="HOLD"))changeStatus(ticket,"WAITING","customer");
- else if(action==="cancel-my-number"&&ticket?.own)changeStatus(ticket,"CANCELLED","customer");
+ else if(action==="cancel-my-number"){
+  const decision=trialQueueCancellation(ticket,resetEpoch);
+  if(!decision||decision.scope!==el.scope||!["queue","progress","mine"].includes(customerTab)){
+   render("原號碼或畫面已變更，沒有取消候位。");return;
+  }
+  changeStatus(ticket,"CANCELLED","customer");
+ }
  else if(action==="queue-refresh"||action==="cross-refresh")render("已同步最新試用進度。");
  else if(action==="cross-back")setCustomerTab("mine");
  else if(action==="open-cross-ticket"){const t=find(el.ticket);if(t?.own&&!t.deleted_at){mineId=t.id;setCustomerTab("progress")}}
@@ -1015,6 +1034,12 @@ if(pane){
    contactEditor??=createTrialContactEditor(intent);contactEditor.open(booking);return
   }
   if(act==="cancel-my-book"){if(confirm("確定取消模擬預約？"))intent({act:"cancel-booking",id:el.dataset.id});return}
+  if(act==="cancel-my-number"&&pane==="customer"){
+   const id=el.dataset.id;
+   const decision=trialQueueCancellation(find(id),resetEpoch);
+   if(!decision||!window.confirm(decision.message)||!el.isConnected)return;
+   intent({act,id,scope:decision.scope});return;
+  }
   if(act==="open-cross-booking"||act==="open-cross-order"){intent({act:"open-detail",kind:act.endsWith("order")?"order":"reservation",id:el.dataset.id});return}
   if(act==="open-linked-ticket"){intent({act:"open-cross-ticket",ticket:el.dataset.ticket});return}
   if(act==="detail-history"||act==="customer-detail-back"||act==="detail-back"){intent({act:"detail-back"});return}

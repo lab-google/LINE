@@ -55,7 +55,10 @@ try{
    const shot=async(el,name)=>{if(evidence)await el.screenshot({path:evidence+name+"-"+width+".png"})};
    let accept=false;
    const prompts=[];
-   page.on("dialog",async d=>{prompts.push(d.message());if(accept)await d.accept();else await d.dismiss()});
+   page.on("dialog",async d=>{
+    if(d.message().startsWith("確定取消試用候位 ")){await d.accept();return}
+    prompts.push(d.message());if(accept)await d.accept();else await d.dismiss()
+   });
    const reset=staff.locator('[data-act="reset-serial"]');
    const resetOnce=async yes=>{accept=yes;const prior=prompts.length;await view(reset);await reset.click();assert.equal(prompts.length,prior+1);return prompts.at(-1)};
    const take=async()=>{await guest.locator('[data-nav="customer"][data-tab="queue"]').filter({visible:true}).first().click();await guest.getByRole("button",{name:"立即線上取號",exact:true}).click();await first().getByText("R001",{exact:true}).waitFor()};

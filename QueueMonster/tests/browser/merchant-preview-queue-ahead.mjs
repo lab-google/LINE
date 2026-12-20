@@ -25,7 +25,7 @@ try{
     }catch{return route.abort()}
    });
    const page=await context.newPage();page.setDefaultTimeout(7000);
-   page.on("dialog",dialog=>dialog.dismiss());
+   page.on("dialog",dialog=>dialog.message().startsWith("確定取消試用候位 ")?dialog.accept():dialog.dismiss());
    await page.goto(origin+"/queue-preview.html?embed=1&scene=repair",{waitUntil:"domcontentloaded"});
    const staff=page.frameLocator("#staff-root"),guest=page.frameLocator("#customer-root");
    const board=guest.locator(".queue-board"),card=code=>staff.locator("article.staff-record").filter({hasText:code}).first();
