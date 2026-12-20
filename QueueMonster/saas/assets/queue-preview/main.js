@@ -24,6 +24,7 @@ import {readStaffBookingFilters} from "../../app/staff-history.js";
 import {existingUnitTicket} from "../../app/active-unit-ticket.js";
 import {trialQueueAhead} from "./queue-position.js";
 import {trialQueueCancellation} from "./queue-guest-cancel.js";
+import {customerServiceLabel} from "../../app/customer-service-status.js";
 import {captureTrialRepairNearAlerts} from "./repair-near-alert.js";
 import {trialCallDisplacementProblem,trialSelectedCallProblem} from "./repair-selected-call.js";
 import {scheduleQueueHoldRefresh} from "../../app/staff/queue-eligibility.js";
@@ -64,7 +65,7 @@ const staffTabs=scene==="repair"?["queue"]:scene==="breakfast"?["orders"]:scene=
 const supportsSelectedCall=()=>tenant.modules.calling&&staffTab==="queue"&&!serviceUnitsState.unitEnabled();
 const customerTabs=scene==="repair"?["home","queue","mine","progress"]:scene==="breakfast"?["home","order","mine","detail"]:scene==="salon"?["home","reserve","mine","detail"]:["home","reserve","queue","mine","detail","progress"];
 let editResult=null,pendingEdit="",editError="",pickupRepeatNotice="";
-let bookingRestoreError=null,contactEditor=null,contactSubmitResult=null;
+let bookingActionError=null,contactEditor=null,contactSubmitResult=null;
 let bookingSubmitResult=null,bookingSubmission=null,bookingTimingNotice="",clinicReview=null;
 let clinicSeedDay=F.day(),clinicRechooseWindow="",trialCalendarUnit="",clinicWalkinRefusal=null;
 const currentTrialContact=id=>trialContactBooking(bookings,{customerTab,detailId,detailKind},id);
@@ -188,7 +189,7 @@ function reset(){
  tickets=Array.from({length:3},(_,i)=>makeTicket(i+12,"demo-"+(i+12),i===2,i%3+1));tickets[0].status="CALLED";
  mineId="demo-14";nextId=15;session="MORNING";history=[];undoBlockedByCustomer=false;alerts={};queueState.queuePartySize=2;
  staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();
- editResult=null;bookingRestoreError=null;contactSubmitResult=null;bookingSubmitResult=null;pickupSubmitResult=null;bookings=[];orders=[];bookingSeq=3;orderSeq=3;detailId="";detailKind="";staffSession="unit1-"+today();
+ editResult=null;bookingActionError=null;contactSubmitResult=null;bookingSubmitResult=null;pickupSubmitResult=null;bookings=[];orders=[];bookingSeq=3;orderSeq=3;detailId="";detailKind="";staffSession="unit1-"+today();
  if(scene==="salon"||scene==="clinic"){
   tickets=[];mineId="";const unit=trialClinicSessions().find(x=>x.id===staffSession);
   const b=F.newBooking({number:"P001",unit:scene==="clinic"?unit:null});
@@ -223,7 +224,7 @@ function snapshot(pane,visible=pane==="staff"&&scene==="breakfast"?staffPickupOr
  return {tickets,bookings,orders:pane==="customer"?orders.filter(o=>o.own):[],staffOrders:visible,
   repairRecallCount:pane==="customer"&&scene==="repair"&&repairRecall?.id===mineId&&find(mineId)?.own?repairRecall.count:0,
   repairNearAlert:pane==="customer"&&scene==="repair"&&find(mineId)?.own?trialRepairNearAlerts.get(mineId)||null:null,
-  detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts:pane==="customer"?alerts:{},customerTab,staffTab,editResult,bookingRestoreError,clinicSeedDay,contactSubmitResult:pane==="customer"?contactSubmitResult:null,bookingSubmitResult:pane==="customer"?bookingSubmitResult:null,pickupSubmitResult,clinicWalkinRefusal:pane==="customer"?clinicWalkinRefusal:null,pickupSlotUsage:scene==="breakfast"?pickupUsage():null,canUndo:pane==="staff"&&history.length>0,undoBlockedByCustomer:pane==="staff"&&undoBlockedByCustomer,undoRevision:pane==="staff"?undoRevision:null,resetEpoch}
+  detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts:pane==="customer"?alerts:{},customerTab,staffTab,editResult,bookingActionError:pane==="staff"?bookingActionError:null,clinicSeedDay,contactSubmitResult:pane==="customer"?contactSubmitResult:null,bookingSubmitResult:pane==="customer"?bookingSubmitResult:null,pickupSubmitResult,clinicWalkinRefusal:pane==="customer"?clinicWalkinRefusal:null,pickupSlotUsage:scene==="breakfast"?pickupUsage():null,canUndo:pane==="staff"&&history.length>0,undoBlockedByCustomer:pane==="staff"&&undoBlockedByCustomer,undoRevision:pane==="staff"?undoRevision:null,resetEpoch}
 }
 let remoteCanUndo=false,resetEpoch=0,salonNoShowTimer=0;
 function scheduleTrialSalonNoShow(){
@@ -358,13 +359,17 @@ function render(message="",preservePickupDraftInput=false){
     root.prepend(panel);
    }
    if(scene==="repair"&&staffTab==="queue")scheduleQueueHoldRefresh(render);
-   if(staffTab==="bookings"&&bookingRestoreError){
-    const id=CSS.escape(bookingRestoreError.id);
+   if(staffTab==="bookings")for(const input of root.querySelectorAll('input[data-status-kind="reservation"]')){
+    const booking=bookings.find(row=>row.id===input.dataset.id);
+    if(booking)input.dataset.trialBookingScope=trialBookingDeskScope(booking);
+   }
+   if(staffTab==="bookings"&&bookingActionError){
+    const id=CSS.escape(bookingActionError.id);
     const card=root.querySelector('[data-delete-kind="reservation"][data-id="'+id+'"]')?.closest(".staff-record");
-    if(card){
-     const alert=document.createElement("p");alert.className="alert";alert.setAttribute("role","alert");
-     alert.textContent=bookingRestoreError.message;card.append(alert);
-    }
+    const alert=document.createElement("p");alert.className="alert";alert.setAttribute("role","alert");
+    alert.textContent=bookingActionError.message;
+    if(card)card.querySelector(".staff-record-head").after(alert);
+    else root.prepend(alert);
    }
    if(scene==="clinic"&&staffTab==="queue"){
     const lockedCards=new Set();
@@ -616,11 +621,11 @@ function syncClinicBookingQueue(booking){
   followClinicCheckin(t);
  }
 }
-// Bind a confirmed desk cancellation to the specific appointment and the
-// time/status that was presented for decision, not just the current card.
-function trialSalonCancellationScope(booking){
- return booking&&!booking.deleted_at&&booking.status!=="CANCELLED"?
-  JSON.stringify([booking.id,booking.day,booking.time,booking.status]):"";
+// Carry the exact appointment state printed on a staff control, without
+// copying name or telephone. The coordinator also rejects an old trial round.
+function trialBookingDeskScope(booking){
+ return JSON.stringify([resetEpoch,booking.id,booking.day,booking.time,booking.status,booking.party,
+  booking.service_session_id||null,booking.deleted_at||null,booking.updated_at||null]);
 }
 // Parent is the sole owner of ticket data; children send user intents only.
 const staffActions=new Set(["staff-tab","staff-session","booking-status","booking-delete","pickup-status","pickup-refresh","unit-call","unit-recall","call","call-selected","recall","undo-staff","set-queue-session","save-number-prefix","reset-serial","status","delete"]);
@@ -655,11 +660,10 @@ function command(source,el){
  if(action==="booking-status"||action==="booking-delete"||action==="cancel-booking"){
   const b=bookings.find(x=>x.id===el.id);if(!b||source==="customer"&&(!b.own||b.status!=="CONFIRMED"))return;
   const v=action==="cancel-booking"?"CANCELLED":el.value;
-  if(scene==="salon"&&action==="booking-status"&&v==="CANCELLED"){
-   const scope=trialSalonCancellationScope(b);
-   if(!scope||el.cancelScope!==scope){
-    render("試用預約 "+b.number+" 已有變更，沒有取消。請重新核對。");return;
-   }
+  if(source==="staff"&&action==="booking-status"&&el.bookingScope!==trialBookingDeskScope(b)){
+   const state=b.deleted_at?"顧客端已隱藏":customerServiceLabel("reservation",b.status);
+   const message="試用預約 "+b.number+" 已更新，最新為 "+b.day+" "+b.time+"（"+state+"）；沒有變更狀態。請核對後再操作。";
+   bookingActionError={id:b.id,message};render(message);return;
   }
   if(scene==="salon"&&action==="booking-status"&&v==="NO_SHOW"&&F.trialSalonNoShowUntil(b)){
    render("預約 "+b.number+" 的時段尚未開始，沒有標記未到。");return;
@@ -667,7 +671,7 @@ function command(source,el){
   const counts=scene==="clinic"?clinicConsumesSeat:salonCountsTowardCapacity;
   const restoring=action==="booking-delete"?b.deleted_at&&!el.checked&&counts(b.status):
    !b.deleted_at&&!counts(b.status)&&counts(v);
-  bookingRestoreError=null;
+  bookingActionError=null;
   if(restoring){
    let message="";
    if(scene==="clinic")message=clinicRestoreProblem(b,trialClinicSessions(bookings,b.day));
@@ -675,7 +679,7 @@ function command(source,el){
     const remaining=salonSlotRemaining(bookings,b.day,b.time,b.id);
     if(remaining<b.party)message="原時段剩 "+remaining+" 位，少於這筆預約的 "+b.party+" 位；預約 "+b.number+" 未恢復。";
    }
-   if(message){bookingRestoreError={id:b.id,message};render(message);return}
+   if(message){bookingActionError={id:b.id,message};render(message);return}
   }
   if(action==="booking-delete"){recordTrialChange("staff");b.deleted_at=el.checked?new Date().toISOString():null}
   else{if(!["CONFIRMED","CHECKED_IN","COMPLETED","NO_SHOW","CANCELLED"].includes(v)||b.day>today()&&!["CONFIRMED","CANCELLED"].includes(v))return;
@@ -870,7 +874,7 @@ if(pane){
   personalRepairNearAlert=st.repairNearAlert||null;
   if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;if(pane==="staff"&&scene==="breakfast"){closeTrialPickupSound();seenTrialDeliveries=null;pickupAudioError="";}contactEditor?.close();trialBookingHistory?.reset();pickupRepeatNotice="";pickupTimingNotice="";pickupSubmitRequest=null;pickupNoteRevision=0;bookingSubmission=null;bookingTimingNotice="";clinicRechooseWindow="";clearClinicReview();staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";pickupHistoryDraft="";pickupHistoryQuery="";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";staffHistoryState.bookingFilterDraft=null;F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL";trialCalendarUnit=""}
   clinicSeedDay=st.clinicSeedDay||clinicSeedDay;
-  ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab,bookingRestoreError,clinicWalkinRefusal}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;undoBlockedByCustomer=st.undoBlockedByCustomer;undoRevision=st.undoRevision;receivedPickupUsage=st.pickupSlotUsage||{};
+  ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab,bookingActionError,clinicWalkinRefusal}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;undoBlockedByCustomer=st.undoBlockedByCustomer;undoRevision=st.undoRevision;receivedPickupUsage=st.pickupSlotUsage||{};
   if(pane==="staff"&&scene==="breakfast")updateTrialDeliveryAlert();
   if(pane==="customer"&&pickupSubmitRequest&&st.pickupSubmitResult?.request===pickupSubmitRequest.request){
    const P=F.pickupState,submittedNoteRevision=pickupSubmitRequest.noteRevision;
@@ -1210,18 +1214,17 @@ if(pane){
   }
   if(el.id==="pickup-slot"||el.id==="pickup-phone-type"||el.id==="pickup-customer-area"){P[{"pickup-slot":"slot","pickup-phone-type":"phoneType","pickup-customer-area":"phoneArea"}[el.id]]=el.value;if(el.id==="pickup-slot")pickupTimingNotice="";P.confirming=false;render();return}
   if(el.dataset.statusKind==="reservation"){
-   const id=el.dataset.id,value=el.value;
+   const id=el.dataset.id,value=el.value,bookingScope=el.dataset.trialBookingScope;
    if(scene==="salon"&&pane==="staff"&&value==="CANCELLED"){
-    const booking=bookings.find(b=>b.id===id),cancelScope=trialSalonCancellationScope(booking);
-    if(!cancelScope||booking.status!==el.dataset.previous){render();return;}
+    const booking=bookings.find(b=>b.id===id);
+    if(!booking||booking.deleted_at||booking.status==="CANCELLED"||booking.status!==el.dataset.previous){render();return;}
     if(!window.confirm("確定取消試用預約 "+booking.number+"（"+booking.day+" "+booking.time+"）？這會更新試用顧客明細，不會發送 LINE。")){
      const prior=el.closest("fieldset")?.querySelector('input[value="'+CSS.escape(booking.status)+'"]');
      if(prior){prior.checked=true;prior.focus({preventScroll:true});}else render();
      return;
     }
-    intent({act:"booking-status",id,value,cancelScope});return;
    }
-   intent({act:"booking-status",id,value});return;
+   intent({act:"booking-status",id,value,bookingScope});return;
   }
   if(el.dataset.deleteKind==="reservation"){intent({act:"booking-delete",id:el.dataset.id,checked:el.checked});return}
   if(el.id==="staff-history-days"){staffHistoryState.staffHistoryDays=Number(el.value);render()}
