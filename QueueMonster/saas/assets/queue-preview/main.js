@@ -30,7 +30,7 @@ import {staffSessionCurrent} from "../../app/staff/queue-scope.js";
 import {repairTrialHoldUntil,repairTrialQueueForCall,repairTrialHeldCallProblem,repairTrialGuestHold} from "./repair-queue-hold.js";
 import {renderTrialGuestHold} from "../../app/queue-progress.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
-import {trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
+import {shouldFollowTrialClinicCheckin,trialClinicQueueStatusAllowed,trialClinicQueueTransition} from "./clinic-booking-queue.js";
 import {unitSessionAvailable} from "../../app/service-units.js";
 import {trialPickupMinute,trialPreparation,trialPickupStatusAllowed} from "./pickup-preparation.js";
 import {createTrialContactEditor,trialContactBooking,trialContactFields,trialContactChanged} from "./booking-contact.js";
@@ -430,6 +430,11 @@ function render(message=""){
      editButton.disabled=true;editButton.title="這筆試用預約已發出候診號碼，請聯絡櫃台。";
     }
    }
+   if(scene==="clinic"&&customerTab==="progress"&&visible){
+    const otherCheckins=trialClinicOpenCheckins(open).filter(t=>t.id!==visible.id);
+    addTrialClinicCheckinLinks(root.querySelector(".queue-board-note"),otherCheckins,
+     "另有預約已報到；目前仍顯示這張號碼的進度，可自行切換。");
+   }
    if(scene==="clinic"&&customerTab==="reserve"){
     if(clinicRechooseWindow){
      const original=F.unitList.find(unit=>unit.id===clinicRechooseWindow)?.name||"原選診間";
@@ -531,10 +536,7 @@ function changeStatus(ticket,status,actor){
  ticket.status=status;if(status==="WAITING"&&(["HOLD","PASSED"].includes(previous)||scene==="repair"&&["CANCELLED","COMPLETED"].includes(previous))){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
 }
 function followClinicCheckin(ticket){
- // Desk check-in may follow the receipt for this visit, not replace another
- // reservation's detail or the guest's in-progress new booking.
- if(!ticket.own||customerTab==="reserve")return;
- if(customerTab==="detail"&&(detailKind!=="reservation"||detailId!==ticket.reservation_id))return;
+ if(!shouldFollowTrialClinicCheckin(ticket,{tab:customerTab,detailKind,detailId,currentTicket:find(mineId)}))return;
  mineId=ticket.id;customerTab="progress";
 }
 function syncClinicBookingQueue(booking){

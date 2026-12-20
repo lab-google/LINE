@@ -21,3 +21,14 @@ export function trialClinicQueueStatusAllowed(ticket,status,bookings){
  return !isClinicBookingTicket(ticket)||!activeStatuses.has(status)||
   clinicBookingAllowsQueue(bookings.find(b=>b.id===ticket.reservation_id));
 }
+
+
+// A counter check-in can follow the visit that raised it. It cannot replace a
+// different booking or a queue ticket the customer is already reading.
+export function shouldFollowTrialClinicCheckin(ticket,{tab,detailKind,detailId,currentTicket}){
+ if(!ticket?.own||ticket.deleted_at||!isClinicBookingTicket(ticket))return false;
+ if(tab==="reserve")return false;
+ if(tab==="detail")return detailKind==="reservation"&&detailId===ticket.reservation_id;
+ if(tab==="progress"&&currentTicket?.own&&!currentTicket.deleted_at)return currentTicket.id===ticket.id;
+ return true;
+}

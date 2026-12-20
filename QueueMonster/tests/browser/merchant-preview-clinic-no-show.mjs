@@ -85,6 +85,9 @@ try{
    await guestNumber("C1-18").waitFor();
    await nav(staff,"staff","bookings").click();await set(p1,"CHECKED_IN");
    await room1.getByText("接下來：C1-2、C1-18、C1-16",{exact:true}).waitFor({state:"attached"});
+   // Restoring the older check-in retains the current walk-in view.
+   await guestNumber("C1-18").waitFor();
+   await guest.getByRole("button",{name:"查看候診 C1-16（第一診間）",exact:true}).click();
    await guestNumber("C1-16").waitFor();
    await guestQueue.getByText("等候中",{exact:true}).waitFor();
    await capture(width<500?room1:tv.locator("#unit-board"),"restored-tv");

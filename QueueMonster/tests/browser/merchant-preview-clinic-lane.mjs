@@ -49,6 +49,8 @@ try{
    await set(first,"CHECKED_IN");
    await board.getByText("C1-16",{exact:true}).first().waitFor();
    await set(second,"CHECKED_IN");
+   await board.getByText("C1-16",{exact:true}).first().waitFor();
+   await guest.getByRole("button",{name:"查看候診 C2-17（第二診間）",exact:true}).click();
    await board.getByText("C2-17",{exact:true}).first().waitFor();
    await nav(staff,"staff","queue").click();
    const lane=staff.locator("#staff-unit-session"),call=staff.getByRole("button",{name:"叫下一位",exact:true}).first();
