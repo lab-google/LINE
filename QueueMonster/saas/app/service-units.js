@@ -18,8 +18,8 @@ export function unitList(){
  return data;
 }
 
-export function unitSessionAvailable(s,mode=routeState.customerTab){
- if(!s?.active||!(serviceUnitsState.unitConfig?.units||[]).some(u=>u.id===s.unit_id&&u.active))return false;
+export function unitSessionAvailable(s,mode=routeState.customerTab,units=serviceUnitsState.unitConfig?.units||[]){
+ if(!s?.active||!units.some(u=>u.id===s.unit_id&&u.active))return false;
  if(mode!=="queue"&&mode!=="reserve")return true;
  const starts=Date.parse(s.date+"T"+s.start+":00+08:00");
  const ends=Date.parse(s.date+"T"+s.end+":00+08:00");
