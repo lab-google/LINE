@@ -27,3 +27,18 @@ test("summary days and detail rows are both chronological and built from the sam
  assert.deepEqual(result.daily.map(r=>[r.day,r.total,r.booked_people]),[[prev,1,1],[day,2,3]]);
  assert.deepEqual(result.items.map(r=>r.id),["prev","morning","later"]);
 });
+
+
+test("one room scopes the same-date list and people before aggregation",()=>{
+ const rows=[make("P003","CONFIRMED",2,{service_unit_id:"unit2"}),
+  make("P004","CONFIRMED",3,{service_unit_id:"unit1"}),
+  make("P005","COMPLETED",6,{service_unit_id:"unit2"}),
+  make("P006","CONFIRMED",7,{unit:"第二診間"})];
+ const result=trialBookingCalendar(rows,period,"ALL","unit2");
+ assert.deepEqual(result.items.map(row=>row.id),["P003","P005"]);
+ assert.equal(result.total,2);
+ assert.equal(result.daily[0].booked_people,2);
+ assert.deepEqual(trialBookingCalendar(rows,period,"COMPLETED","unit1").items,[]);
+ assert.equal(trialBookingCalendar(rows,period,"CONFIRMED","unit1").daily[0].booked_people,3);
+ assert.equal(trialBookingCalendar(rows,period,"ALL").total,4);
+});

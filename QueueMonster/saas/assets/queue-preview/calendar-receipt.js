@@ -4,10 +4,10 @@ const dayStatusField=new Map([
  ["CONFIRMED","confirmed"],["CHECKED_IN","checked_in"],["COMPLETED","completed"],["CANCELLED","cancelled"],["NO_SHOW","no_show"]
 ]);
 
-export function trialBookingCalendar(bookings,period,status){
+export function trialBookingCalendar(bookings,period,status,unitId=""){
  const days=new Set(period.days);
  const items=bookings.filter(b=>!b.deleted_at&&days.has(b.day)&&dayStatusField.has(b.status)&&
-  (status==="ALL"||b.status===status)).sort((a,b)=>
+  (status==="ALL"||b.status===status)&&(!unitId||b.service_unit_id===unitId)).sort((a,b)=>
    a.day.localeCompare(b.day)||a.time.localeCompare(b.time)||a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));
  const daily=new Map();
  for(const booking of items){

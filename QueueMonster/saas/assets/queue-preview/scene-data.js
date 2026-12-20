@@ -6,7 +6,7 @@ import {serviceUnitsState} from "../../app/state/serviceUnitsState.js";
 import {pickupState} from "../../app/pickup-mode.js";
 import {serviceSlotsKey,bookingConfirmationFingerprint,validBookingContact,currentBookingSlots} from "../../app/customer-booking.js";
 import {selectedUnitSession,unitBookingFingerprint,unitBookingReady} from "../../app/service-units.js";
-import {calendarPeriod} from "../../app/booking-calendar.js";
+import {calendarPeriod,calendarBookingKey} from "../../app/booking-calendar.js";
 import {pickupEntries,pickupAdd,pickupRemove,pickupRestoreOrder} from "../../app/pickup-upgrades.js";
 import {pickupSelectedSlotOpen,pickupContactPhone} from "../../app/pickup-checkout-review.js";
 import {clinicConsumesSeat} from "./clinic-capacity.js";
@@ -28,11 +28,11 @@ export function newBooking({number,name="示範顧客",phone="0912345678",date=d
 export function newOrder({number,items,own=true,created_at=new Date().toISOString(),pickup_at=day()+" 11:30",scheduled=false,phone="0912345678",note=""}){
  return {id:crypto.randomUUID(),number,items,own,created_at,pickup_at,pickup_time:pickup_at.slice(-5),scheduled,customer_phone:phone,note,status:"NEW",total:items.reduce((n,x)=>n+x.price*x.qty,0)};
 }
-export function setupCalendar(bookings,slug){
+export function setupCalendar(bookings,slug,unitId=""){
  const p=calendarPeriod(calendarState.calendarMode,calendarState.calendarAnchor);
  const periodKey=p.start+"/"+p.end,status=calendarState.calendarStatus;
- Object.assign(calendarState,{calendarDataKey:periodKey+"/"+status,calendarTenant:slug,
-  calendarResult:trialBookingCalendar(bookings,p,status),pickupCalendarTenant:slug,pickupCalendarPeriod:periodKey,
+ Object.assign(calendarState,{calendarDataKey:calendarBookingKey(p,status,unitId),calendarTenant:slug,
+  calendarResult:trialBookingCalendar(bookings,p,status,unitId),pickupCalendarTenant:slug,pickupCalendarPeriod:periodKey,
   pickupCalendarResult:{orders:[],total:0,amount:0}});
 }
 const salonTimes=["09:00","10:00","11:00","14:00","15:00","16:00"];

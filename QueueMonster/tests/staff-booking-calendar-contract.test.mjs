@@ -12,7 +12,7 @@ const css=readFileSync(path.join(root,"saas/booking-theme.css"),"utf8");
 const sql=readFileSync(path.join(root,"supabase/migrations/20261104_staff_booking_calendar.sql"),"utf8");
 
 test("calendar day/week/month periods are valid and handle leap years and year boundaries",()=>{
- const begin=app.indexOf("function calendarPeriod("),end=app.indexOf("function bookingCalendarPanel()");
+ const begin=app.indexOf("function calendarPeriod("),end=app.indexOf("function bookingCalendarPanel(");
  assert.ok(begin>=0&&end>begin);
  const funcs=runInNewContext(app.slice(begin,end)+"\n ({calendarPeriod,calendarShiftAnchor});",{Date,String,Number,Error});
  const day=funcs.calendarPeriod("day","2026-11-04");
@@ -55,8 +55,10 @@ test("calendar RPC is read-only, tenant-scoped and suppresses deleted reservatio
 
 test("calendar UI is a separate read-only staff view with real server totals, pagination and date navigation",()=>{
  assert.match(app,/nav\("預約日曆","calendar",staffTab,"staff"\)/);
- assert.match(app,/else if\(staffTab==="calendar"\)\{\s*html=renderStaffCalendar\(\{html\}\)/);
- assert.match(app,/function renderStaffCalendar\(\{html\}\)\{\s*html\+=bookingCalendarPanel\(\)/);
+ assert.match(app,/else if\(staffTab==="calendar"\)\{\s*html=renderStaffCalendar\(\{html,previewCalendar\}\)/);
+ assert.match(app,/function renderStaffCalendar\(\{html,previewCalendar\}\)\{\s*html\+=bookingCalendarPanel\(previewCalendar\)/);
+ assert.match(app,/function bookingCalendarPanel\(previewCalendar=null\)/);
+ assert.match(app,/return renderStaffWorkspace\(\)/);
  assert.match(app,/async function loadBookingCalendar\(page=calendarPage,lane="both"\)/);
  assert.match(app,/rpc\("so_staff_reservation_calendar",\{/);
  assert.match(app,/p_slug:merchant,p_start:period\.start,p_end:period\.end/);

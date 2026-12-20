@@ -1,3 +1,4 @@
+import {bookingDestination} from "./booking-destination.js";
 import {authState} from "./state/authState.js";
 import {calendarState} from "./state/calendarState.js";
 import {routeState} from "./state/routeState.js";
@@ -7,6 +8,11 @@ import {authReady,box,btn,esc,field,selectedItemsHtml,stat,tag} from "./shared-u
 import {render} from "./staff-layout.js";
 import {rpc} from "./data-loading.js";
 
+// Unit scope is supplied only by the offline trial; the authenticated
+// calendar still reads the existing tenant/date/status receipt unchanged.
+export function calendarBookingKey(period,status,unitId=""){
+ return period.start+"/"+period.end+"/"+status+(unitId?"/"+unitId:"");
+}
 export function calendarPeriod(mode,anchor){
  const d=new Date(String(anchor)+"T12:00:00Z");
  if(!["day","week","month"].includes(mode)||!Number.isFinite(d.getTime())||
@@ -45,11 +51,16 @@ export function calendarShiftAnchor(mode,anchor,step){
  return d.toISOString().slice(0,10);
 }
 
-export function bookingCalendarPanel(){
+export function bookingCalendarPanel(previewCalendar=null){
  const period=calendarPeriod(calendarState.calendarMode,calendarState.calendarAnchor);
- const sameData=calendarState.calendarDataKey===period.start+"/"+period.end+"/"+calendarState.calendarStatus&&calendarState.calendarTenant===routeState.slug;
+ const sameData=calendarState.calendarDataKey===calendarBookingKey(period,calendarState.calendarStatus,previewCalendar?.unitId)&&calendarState.calendarTenant===routeState.slug;
  const data=sameData?calendarState.calendarResult:null;
  const summary=new Map((data?.daily||[]).map(x=>[String(x.day),x]));
+ const unitOptions=previewCalendar?.units||[];
+ const unitFilter=unitOptions.length?'<div><label for="calendar-unit-filter">依診間篩選</label>'+
+  '<select id="calendar-unit-filter" class="field"><option value="">全部診間</option>'+
+  unitOptions.map(unit=>'<option value="'+esc(unit.id)+'" '+(previewCalendar.unitId===unit.id?"selected":"")+'>'+esc(unit.name)+'</option>').join("")+
+  '</select></div>':"";
  const control='<div class="booking-calendar-controls">'+
   '<div class="staff-actionbar">'+
    [["month","月曆"],["week","週曆"],["day","日曆"]].map(([m,label])=>
@@ -63,7 +74,7 @@ export function bookingCalendarPanel(){
   '<div><label for="calendar-status">依預約狀態篩選</label><select id="calendar-status" class="field">'+
     [["ALL","全部狀態"],["CONFIRMED","已預約"],["CHECKED_IN","已報到"],["COMPLETED","已完成"],["CANCELLED","已取消"],["NO_SHOW","未到"]].map(([v,label])=>
       '<option value="'+v+'" '+(calendarState.calendarStatus===v?"selected":"")+'>'+label+'</option>').join("")+
-  '</select></div></div>'+
+  '</select></div>'+unitFilter+'</div>'+
   '<h3 class="booking-calendar-title">'+esc(period.title)+'</h3>';
  const totals=data?(data.daily||[]).reduce((a,x)=>({
    count:a.count+Number(x.total||0),people:a.people+Number(x.booked_people||0),
@@ -102,13 +113,16 @@ export function bookingCalendarPanel(){
  else if(calendarState.calendarError)details='<p role="alert" class="alert">'+esc(calendarState.calendarError)+'</p>'+btn("重新查詢","calendar-refresh","outline");
  else if(!data)details='<p class="muted">尚未取得本店日曆資料，請按重新查詢。</p>'+btn("重新查詢","calendar-refresh","outline");
  else{
-  const entries=(data.items||[]).map(x=>
-   '<article class="staff-record"><div class="staff-record-head"><div>'+
+  const entries=(data.items||[]).map(x=>{
+   const destination=previewCalendar?bookingDestination(x):"";
+   return '<article class="staff-record"><div class="staff-record-head"><div>'+
     '<strong>'+esc(x.day)+' '+esc(x.time)+' ・ '+esc(x.number||"—")+'</strong>'+
+    (destination?'<div class="small" data-calendar-destination>服務窗口／場次：'+esc(destination)+'</div>':"")+
     '<div class="small">'+esc(x.name||"")+" ・ "+esc(x.party||0)+' 位</div>'+
   '<div class="small">聯絡電話：'+(x.phone?'<a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a>':'尚未提供')+'</div>'+
     '<div class="small">編號批次 '+esc(x.round??"—")+' ・ '+esc(x.reference_code||"—")+'</div>'+
-    selectedItemsHtml(x.selected_items)+'</div>'+tag(x.status)+'</div></article>').join("");
+    selectedItemsHtml(x.selected_items)+'</div>'+tag(x.status)+'</div></article>';
+  }).join("");
   const total=Number(data.total||0);
   const pages=Math.max(1,Math.ceil(total/100));
   details='<h3>預約時段清單</h3><p class="small">依日期及時間排列。共 '+esc(total)+' 筆，第 '+
