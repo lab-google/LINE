@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {acceptPreviewSalonCancellations} from "./accept-preview-salon-cancellations.mjs";
 import path from "node:path";
 import {readFile} from "node:fs/promises";
 import {chromium} from "../../../.github/frontend/node_modules/playwright/index.mjs";
@@ -23,7 +24,7 @@ try{
      return route.fulfill({contentType:type||"application/octet-stream",body});
     }catch{return route.abort()}
    });
-   const page=await context.newPage();page.setDefaultTimeout(7000);
+   const page=await context.newPage();acceptPreviewSalonCancellations(page);page.setDefaultTimeout(7000);
    await page.clock.setFixedTime(new Date("2026-12-18T01:05:00Z")); // 09:05 Taiwan
    await page.goto(origin+"/queue-preview.html?embed=1&scene=salon",{waitUntil:"domcontentloaded"});
    const staff=page.frameLocator("#staff-root"),guest=page.frameLocator("#customer-root");

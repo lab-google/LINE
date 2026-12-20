@@ -530,6 +530,12 @@ function syncClinicBookingQueue(booking){
   followClinicCheckin(t);
  }
 }
+// Bind a confirmed desk cancellation to the specific appointment and the
+// time/status that was presented for decision, not just the current card.
+function trialSalonCancellationScope(booking){
+ return booking&&!booking.deleted_at&&booking.status!=="CANCELLED"?
+  JSON.stringify([booking.id,booking.day,booking.time,booking.status]):"";
+}
 // Parent is the sole owner of ticket data; children send user intents only.
 const staffActions=new Set(["staff-tab","staff-session","booking-status","booking-delete","pickup-status","pickup-refresh","unit-call","unit-recall","call","call-selected","recall","undo-staff","set-queue-session","save-number-prefix","reset-serial","status","delete"]);
 const customerActions=new Set(["create-booking","edit-trial-booking","edit-booking-contact","cancel-booking","open-detail","detail-back","unit-take","pickup-order","pickup-cancel","hold-my-number","resume-my-number","cancel-my-number","queue-refresh","report-trial-arrival","cross-refresh","cross-back","open-cross-ticket","take","save-queue-near-alert","customer-tab"]);
@@ -549,6 +555,12 @@ function command(source,el){
  if(action==="booking-status"||action==="booking-delete"||action==="cancel-booking"){
   const b=bookings.find(x=>x.id===el.id);if(!b||source==="customer"&&(!b.own||b.status!=="CONFIRMED"))return;
   const v=action==="cancel-booking"?"CANCELLED":el.value;
+  if(scene==="salon"&&action==="booking-status"&&v==="CANCELLED"){
+   const scope=trialSalonCancellationScope(b);
+   if(!scope||el.cancelScope!==scope){
+    render("試用預約 "+b.number+" 已有變更，沒有取消。請重新核對。");return;
+   }
+  }
   if(scene==="salon"&&action==="booking-status"&&v==="NO_SHOW"&&F.trialSalonNoShowUntil(b)){
    render("預約 "+b.number+" 的時段尚未開始，沒有標記未到。");return;
   }
@@ -1008,7 +1020,20 @@ if(pane){
    P.day=el.value;P.slot="";P.confirming=false;render();return
   }
   if(el.id==="pickup-slot"||el.id==="pickup-phone-type"||el.id==="pickup-customer-area"){P[{"pickup-slot":"slot","pickup-phone-type":"phoneType","pickup-customer-area":"phoneArea"}[el.id]]=el.value;if(el.id==="pickup-slot")pickupTimingNotice="";P.confirming=false;render();return}
-  if(el.dataset.statusKind==="reservation"){intent({act:"booking-status",id:el.dataset.id,value:el.value});return}
+  if(el.dataset.statusKind==="reservation"){
+   const id=el.dataset.id,value=el.value;
+   if(scene==="salon"&&pane==="staff"&&value==="CANCELLED"){
+    const booking=bookings.find(b=>b.id===id),cancelScope=trialSalonCancellationScope(booking);
+    if(!cancelScope||booking.status!==el.dataset.previous){render();return;}
+    if(!window.confirm("確定取消試用預約 "+booking.number+"（"+booking.day+" "+booking.time+"）？這會更新試用顧客明細，不會發送 LINE。")){
+     const prior=el.closest("fieldset")?.querySelector('input[value="'+CSS.escape(booking.status)+'"]');
+     if(prior){prior.checked=true;prior.focus({preventScroll:true});}else render();
+     return;
+    }
+    intent({act:"booking-status",id,value,cancelScope});return;
+   }
+   intent({act:"booking-status",id,value});return;
+  }
   if(el.dataset.deleteKind==="reservation"){intent({act:"booking-delete",id:el.dataset.id,checked:el.checked});return}
   if(el.id==="staff-history-days"){staffHistoryState.staffHistoryDays=Number(el.value);render()}
   else if(el.dataset.statusKind==="ticket")intent({act:"status",id:el.dataset.id,value:el.value});
