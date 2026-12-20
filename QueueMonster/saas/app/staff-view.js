@@ -32,7 +32,7 @@ export function staffRender(){
 }
 
 // Shared operational workspace; caller supplies state. Production staffRender retains its auth gate.
-export function renderStaffWorkspace(previewPickupHistory=null){
+export function renderStaffWorkspace(previewPickupHistory=null,previewSalonNoShowUntil=null){
  if(["units","menu","branches"].includes(staffState.staffTab)){
    staffState.settingsSection=({units:"operations",menu:"catalog",branches:"profile"})[staffState.staffTab];
    staffState.staffTab="settings";
@@ -65,7 +65,7 @@ export function renderStaffWorkspace(previewPickupHistory=null){
   html=renderStaffAnalytics({isManager,html});
  }
  else if(staffState.staffTab==="bookings"){
-  html=renderStaffBookings({openBookings,doneBookings,deletedBookings,isManager,pendingBookings,t,html});
+  html=renderStaffBookings({openBookings,doneBookings,deletedBookings,isManager,pendingBookings,t,html,previewSalonNoShowUntil});
  }
  else if(staffState.staffTab==="calendar"){
   html=renderStaffCalendar({html});

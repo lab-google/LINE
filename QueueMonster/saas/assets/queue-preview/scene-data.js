@@ -36,6 +36,11 @@ export function setupCalendar(bookings,slug){
   pickupCalendarResult:{orders:[],total:0,amount:0}});
 }
 const salonTimes=["09:00","10:00","11:00","14:00","15:00","16:00"];
+export function trialSalonNoShowUntil(booking,now=Date.now()){
+ if(!booking||booking.deleted_at)return 0;
+ const start=Date.parse(booking.day+"T"+booking.time+":00+08:00");
+ return Number.isFinite(start)&&start>now?start:0;
+}
 export function salonSlots(bookings,date,excludeId=null){
  const timestamp=Date.parse(date+"T12:00:00Z");
  if(!Number.isFinite(timestamp)||new Date(timestamp).toISOString().slice(0,10)!==date||date<day()||date>day(30))return [];

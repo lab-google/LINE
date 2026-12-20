@@ -12,7 +12,7 @@ import {numberSettingsPanel} from "../number-settings.js";
 import {staffListPage} from "../staff-list.js";
 import {canUndoStaffChange} from "./undo-status.js";
 
-export function renderStaffBookings({openBookings,doneBookings,deletedBookings,isManager,pendingBookings,t,html}){
+export function renderStaffBookings({openBookings,doneBookings,deletedBookings,isManager,pendingBookings,t,html,previewSalonNoShowUntil=null}){
  const historyDraft=historyFilterDraft(),historyDirty=historyNeedsSearch(historyDraft);
  const filterDraft=staffBookingFilterDraft();
   const visibleOpen=openBookings.filter(staffBookingPanelMatches);
@@ -20,13 +20,18 @@ export function renderStaffBookings({openBookings,doneBookings,deletedBookings,i
   const visibleDeleted=deletedBookings.filter(staffBookingPanelMatches);
   const card=x=>{
    const future=x.day>taipei();
+   const noShowLocked=!future&&previewSalonNoShowUntil?.(x)>0;
+   const editStatuses=future?["CONFIRMED","CANCELLED"]:noShowLocked?
+    ["CONFIRMED","CHECKED_IN","COMPLETED","CANCELLED"]:true;
+   const timingHelp=future?'<p class="staff-help">預約日尚未到，目前只能取消或恢復預約。</p>':
+    noShowLocked?'<p class="staff-help" data-trial-salon-no-show-until>預約 '+esc(x.time)+' 尚未開始，屆時才能標記「未到」。</p>':"";
 
    return '<article class="staff-record '+(x.deleted_at?'staff-deleted-record':'')+'"><div class="staff-record-head"><div><div class="staff-record-title">'+'預約 '+esc(x.number||'—')+'　'+esc(x.day)+'　'+esc(x.time)+'　'+esc(x.name)+'</div>'+
    (x.unit?'<div class="small">'+esc(x.group||"")+' '+esc(x.unit)+' · '+esc(x.session||"")+'</div>':'')+
    '<div class="small">預約人數 '+esc(x.party)+' 位</div><div class="small">聯絡電話：'+(x.phone?'<a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a>':'尚未提供')+'</div>'+
    '<div class="small">送出預約時間：'+esc(formatTaipeiCreated(x.created_at))+'</div>'+
    selectedItemsHtml(x.selected_items)+'</div>'+tag(x.status)+'</div>'+
-   (x.deleted_at?'<p class="staff-help">此預約已從顧客端隱藏；取消勾選刪除即可恢復。</p>':(future?'<p class="staff-help">預約日尚未到，目前只能取消或恢復預約。</p>':"")+staffStatusPicker("reservation",x,future?["CONFIRMED","CANCELLED"]:true))+staffDeletePicker("reservation",x)+
+   (x.deleted_at?'<p class="staff-help">此預約已從顧客端隱藏；取消勾選刪除即可恢復。</p>':timingHelp+staffStatusPicker("reservation",x,editStatuses))+staffDeletePicker("reservation",x)+
    ''+'</article>';
   };
   html+=
