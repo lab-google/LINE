@@ -44,6 +44,7 @@ import {salonCountsTowardCapacity,salonSlotRemaining} from "./salon-capacity.js"
 import {normalizeBookingPhone,syncBookingSubmitButtons,syncBookingPartyInput} from "../../app/customer-booking.js";
 import {bookingEditPartyFits} from "../../app/booking-edit.js";
 import {reservationToIcs,saveCalendarFile} from "../../app/calendar-export.js";
+import {closeBookingReceipt,renderBookingReceiptDialog} from "../../app/customer-records.js";
 import {calendarShiftAnchor} from "../../app/booking-calendar.js";
 import {updatePickupCheckoutField} from "../../app/pickup-checkout-review.js";
 import {syncPickupCancellationClock} from "../../app/pickup-cancel-window.js";
@@ -396,6 +397,8 @@ function render(message=""){
    const nav=root.querySelector(".staff-mobile-nav");
    if(nav){const buttons=staffTabs.map(tab=>nav.querySelector('[data-nav="staff"][data-tab="'+tab+'"]')).filter(Boolean);nav.replaceChildren(...buttons);nav.style.setProperty("--trial-nav-count",String(buttons.length));root.querySelector(".layout")?.before(nav)}
  }else if(pane==="customer"){
+   const receipt=$("booking-receipt-overlay");
+   if(receipt&&receipt.receiptScope!==trialReceiptScope(trialReceiptRecord(receipt.receiptBookingId)))closeBookingReceipt(false);
    const progress={
      // A matched room with no current call is not a reason to use the desk's selected room.
      current:visible?visible.current:current()?.number||"",
@@ -482,6 +485,7 @@ function render(message=""){
  const local=pane==="staff"?localStaff:localCustomer;
  for(const b of root.querySelectorAll("button[data-act]")){
   const contact=pane==="customer"&&b.dataset.act==="edit-book-contact"&&currentTrialContact(b.dataset.id);
+  if(b.dataset.act==="booking-receipt"&&trialReceiptRecord(b.dataset.id))continue;
   if(b.dataset.act==="booking-ics"&&trialCalendarRecord(b.dataset.id)){
    b.textContent="下載試用行事曆（ICS）";b.title="下載示範檔案，不會新增到您的行事曆或自動同步。";continue;
   }
@@ -741,6 +745,15 @@ function command(source,el){
   render(tracksRound?"已重置試用流水號；下一張為批次 "+tenant.preview_queue_round+"，歷史號碼不變。":"已重置試用流水號。");
  }
 }
+// Do not manufacture a LINE login to access production receipts. The trial may
+// render only the confirmed, owned record in its exact current salon detail.
+function trialReceiptRecord(id){
+ if(pane!=="customer"||scene!=="salon"||customerTab!=="detail"||detailKind!=="reservation"||detailId!==id)return null;
+ return bookings.find(b=>b.id===id&&b.own&&!b.deleted_at&&b.status==="CONFIRMED")||null;
+}
+function trialReceiptScope(record){
+ return record?JSON.stringify([slug,record.id,record.day,record.time,record.party,record.status,record.updated_at||"",record.selected_items]):null;
+}
 function trialCalendarRecord(id){
  if(pane!=="customer"||scene!=="salon"||!(customerTab==="mine"||customerTab==="detail"&&detailKind==="reservation"&&detailId===id))return null;
  return bookings.find(b=>b.id===id&&b.own&&!b.deleted_at&&["CONFIRMED","CHECKED_IN"].includes(b.status))||null;
@@ -838,6 +851,23 @@ if(pane){
   const slot=event.target.closest("[data-slot]");if(slot&&!slot.disabled){F.bookingState.chosenSlot=slot.dataset.slot;F.bookingState.bookingConfirmationKey="";bookingTimingNotice="";render();return}
   const el=event.target.closest("[data-act]");if(!el||el.disabled)return;
   event.preventDefault();const act=el.dataset.act;
+  if(act==="booking-receipt"){
+   const record=trialReceiptRecord(el.dataset.id);if(!record)return;
+   const scope=trialReceiptScope(record);
+   renderBookingReceiptDialog(record,tenant.name,scope,{preview:true,restoreOpener:()=>
+    trialReceiptScope(trialReceiptRecord(record.id))===scope?
+     root.querySelector('[data-act="booking-receipt"][data-id="'+CSS.escape(record.id)+'"]'):null});
+   return;
+  }
+  if(act==="receipt-close"||act==="receipt-print"){
+   const receipt=$("booking-receipt-overlay");
+   if(pane!=="customer"||!receipt?.contains(el))return;
+   if(act==="receipt-close"){closeBookingReceipt();return;}
+   const record=trialReceiptRecord(receipt.receiptBookingId);
+   if(record&&receipt.receiptScope===trialReceiptScope(record))window.print();
+   else closeBookingReceipt(false);
+   return;
+  }
   if(act==="booking-ics"){
    const record=trialCalendarRecord(el.dataset.id);if(!record)return;
    let note=el.parentElement.nextElementSibling;

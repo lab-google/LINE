@@ -49,7 +49,10 @@ export function closeBookingReceipt(restoreFocus=true){
  if(!overlay)return;
  const opener=overlay.receiptOpener;
  overlay.remove();
- if(restoreFocus&&opener?.isConnected)opener.focus();
+ if(restoreFocus){
+  if(opener?.isConnected)opener.focus();
+  else overlay.receiptRestoreOpener?.()?.focus();
+ }
 }
 
 function bookingReceiptScope(){
@@ -82,24 +85,32 @@ export function openBookingReceipt(bookingId){
  }
  const record=(customerState.customer?.my_reservations||[]).find(x=>x.id===bookingId);
  if(!record){showActionFeedback("找不到這筆預約，請重新整理確認。","error");return;}
+ renderBookingReceiptDialog(record,customerState.customer?.tenant?.name||"門市",scope);
+}
+
+// Shared presentation only. The caller resolves the record and validates its
+// mode-specific scope; this function does not grant access or start printing.
+export function renderBookingReceiptDialog(record,shop,scope,{preview=false,restoreOpener=null}={}){
  closeBookingReceipt();
  const opener=document.activeElement;
  const now=new Date().toISOString();
- const shop=customerState.customer?.tenant?.name||"門市";
  const status=jsStatus(record.status);
  const ref=String(record.reference_code||"—");
  const services=selectedItemNames(record.selected_items);
- const markup='<div id="booking-receipt-overlay" class="receipt-backdrop" role="dialog" aria-modal="true" aria-label="預約憑證">'+
-   '<article class="receipt-card"><div class="receipt-eyebrow">排隊怪獸 · 預約紀錄</div>'+
+ const markup='<div id="booking-receipt-overlay" class="receipt-backdrop" role="dialog" aria-modal="true" aria-label="'+(preview?"試用預約憑證":"預約憑證")+'">'+
+   '<article class="receipt-card"><div class="receipt-eyebrow">'+(preview?"排隊怪獸 · 試用預約憑證":"排隊怪獸 · 預約紀錄")+'</div>'+
    '<h2>'+esc(shop)+'</h2><p class="receipt-number">'+esc(record.number||"—")+'</p>'+
    '<div class="receipt-field"><span>預約日期</span><strong>'+esc(record.day||"—")+'</strong></div>'+
    '<div class="receipt-field"><span>預約時間</span><strong>'+esc(record.time||"—")+'</strong></div>'+
-   '<div class="receipt-field"><span>人數</span><strong>'+esc(record.party||"—")+' 位</strong></div><div class="receipt-field"><span>預約姓名</span><strong>'+esc(record.name||"—")+'</strong></div><div class="receipt-field"><span>聯絡電話</span><strong>'+esc(record.phone||"尚未提供")+'</strong></div>'+
+   '<div class="receipt-field"><span>人數</span><strong>'+esc(record.party||"—")+' 位</strong></div>'+
+   (preview?"":'<div class="receipt-field"><span>預約姓名</span><strong>'+esc(record.name||"—")+'</strong></div><div class="receipt-field"><span>聯絡電話</span><strong>'+esc(record.phone||"尚未提供")+'</strong></div>')+
    '<div class="receipt-field"><span>目前狀態</span><strong>'+esc(status)+'</strong></div>'+
    '<div class="receipt-field"><span>服務項目</span><strong>'+esc(services.length?services.join("、"):"以門市紀錄為準")+'</strong></div>'+
    '<div class="receipt-field"><span>建立時間</span><strong>'+esc(formatTaipeiCreated(record.created_at))+'</strong></div>'+
-   '<div class="receipt-field"><span>查核參考碼</span><strong>'+esc(ref)+'</strong></div>'+
-   '<p class="receipt-warning">本憑證為 '+esc(formatTaipeiCreated(now))+' 查詢時的紀錄快照，不是即時有效性保證。改期、取消或刪除後，舊截圖及列印內容可能失效；請由店員在管理後台確認最新狀態。參考碼不能取代身分驗證。</p>'+
+   (preview?"":'<div class="receipt-field"><span>查核參考碼</span><strong>'+esc(ref)+'</strong></div>')+
+   '<p class="receipt-warning">'+(preview?
+    '此為模擬資料，非正式預約憑證；不會發送 LINE。擷取時間：'+esc(formatTaipeiCreated(now))+'。請在試用頁核對目前狀態。':
+    '本憑證為 '+esc(formatTaipeiCreated(now))+' 查詢時的紀錄快照，不是即時有效性保證。改期、取消或刪除後，舊截圖及列印內容可能失效；請由店員在管理後台確認最新狀態。參考碼不能取代身分驗證。')+'</p>'+
    '<div class="receipt-actions">'+btn("列印／儲存 PDF","receipt-print","primary")+
    btn("關閉","receipt-close","outline")+'</div></article></div>';
  document.body.insertAdjacentHTML("beforeend",markup);
@@ -107,7 +118,8 @@ export function openBookingReceipt(bookingId){
  const controls=[...overlay.querySelectorAll("button:not([disabled])")];
  overlay.receiptOpener=opener;
  overlay.receiptScope=scope;
- overlay.receiptBookingId=bookingId;
+ overlay.receiptBookingId=record.id;
+ overlay.receiptRestoreOpener=restoreOpener;
  overlay.addEventListener("keydown",event=>{
   if(event.key==="Escape"){
    event.preventDefault();event.stopPropagation();closeBookingReceipt();return;
