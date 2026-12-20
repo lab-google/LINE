@@ -231,6 +231,20 @@ function scheduleTrialSalonNoShow(){
  }
  if(Number.isFinite(next))salonNoShowTimer=setTimeout(scheduleTrialSalonNoShow,Math.max(1,next-now));
 }
+const trialClinicOpenCheckins=tickets=>tickets.filter(t=>t.own&&t.source==="RESERVATION"&&t.reservation_id);
+function addTrialClinicCheckinLinks(anchor,tickets,message){
+ if(!anchor||!tickets.length)return;
+ const notice=document.createElement("div"),intro=document.createElement("p"),actions=document.createElement("div");
+ notice.className="notice";notice.dataset.trialClinicCheckins="";
+ intro.setAttribute("role","status");intro.textContent=message;actions.className="staff-actionbar";
+ for(const ticket of tickets){
+  const button=document.createElement("button");button.type="button";button.className="btn outline";
+  button.textContent="查看候診 "+ticket.number+(ticket.unit?"（"+ticket.unit+"）":"");
+  button.dataset.act="open-linked-ticket";button.dataset.ticket=ticket.id;actions.append(button);
+ }
+ notice.append(intro,actions);anchor.after(notice);
+}
+
 function render(message=""){
  if(!pane){
    // Repeat cues belong to the current call episode, not the serial printed on the ticket.
@@ -384,6 +398,9 @@ function render(message=""){
    }:null;
    root.innerHTML=customerRender({data:progress,at:new Date().toISOString()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false,reorderFromReceipt:true}:null,previewEdit);
    if(scene==="clinic"&&customerTab==="detail"){
+    const heading=root.querySelector('[data-customer-detail="reservation"] .customer-detail-heading');
+    const otherCheckins=trialClinicOpenCheckins(open).filter(t=>t.reservation_id!==detailId);
+    addTrialClinicCheckinLinks(heading,otherCheckins,"另有預約已報到。您可先留在這筆預約，或另開候診進度。");
     const editButton=root.querySelector('[data-act="edit-book"]');
     if(editButton&&!editableTrialBooking(detailId)){
      editButton.disabled=true;editButton.title="這筆試用預約已發出候診號碼，請聯絡櫃台。";
@@ -397,21 +414,8 @@ function render(message=""){
      note.textContent=original+"的可約場次或名額已變更；請重新選擇診間，再確認預約。尚未建立新預約，填過的資料仍在。";
      root.querySelector("#customer-day")?.after(note);
     }
-    const ready=open.filter(t=>t.own&&t.source==="RESERVATION"&&t.reservation_id);
     const heading=root.querySelector("#customer-day")?.closest(".card")?.querySelector("h2");
-    if(heading&&ready.length){
-     const notice=document.createElement("div"),intro=document.createElement("p"),actions=document.createElement("div");
-     notice.className="notice";notice.dataset.trialClinicCheckins="";
-     intro.setAttribute("role","status");intro.textContent="已有診間完成報到。目前的預約資料仍在，可隨時查看候診。";
-     actions.className="staff-actionbar";
-     for(const ticket of ready){
-      const button=document.createElement("button");button.type="button";button.className="btn outline";
-      button.textContent="查看候診 "+ticket.number+(ticket.unit?"（"+ticket.unit+"）":"");
-      button.dataset.act="open-linked-ticket";button.dataset.ticket=ticket.id;
-      actions.append(button);
-     }
-     notice.append(intro,actions);heading.after(notice);
-    }
+    addTrialClinicCheckinLinks(heading,trialClinicOpenCheckins(open),"已有診間完成報到。目前的預約資料仍在，可隨時查看候診。");
    }
    if(["salon","clinic"].includes(scene)&&customerTab==="reserve"){
     if(bookingTimingNotice){
@@ -501,8 +505,11 @@ function changeStatus(ticket,status,actor){
  ticket.status=status;if(status==="WAITING"&&(["HOLD","PASSED"].includes(previous)||scene==="repair"&&["CANCELLED","COMPLETED"].includes(previous))){tickets=tickets.filter(t=>t!==ticket);tickets.push(ticket)}render("已更新 "+ticket.number+" 狀態。");
 }
 function followClinicCheckin(ticket){
- // A desk check-in is not permission to interrupt a different booking in progress.
- if(ticket.own&&customerTab!=="reserve"){mineId=ticket.id;customerTab="progress"}
+ // Desk check-in may follow the receipt for this visit, not replace another
+ // reservation's detail or the guest's in-progress new booking.
+ if(!ticket.own||customerTab==="reserve")return;
+ if(customerTab==="detail"&&(detailKind!=="reservation"||detailId!==ticket.reservation_id))return;
+ mineId=ticket.id;customerTab="progress";
 }
 function syncClinicBookingQueue(booking){
  const transition=trialClinicQueueTransition(booking,tickets);
