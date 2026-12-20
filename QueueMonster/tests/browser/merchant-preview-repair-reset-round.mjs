@@ -100,6 +100,8 @@ try{
    }
    assert.equal(await card("R001").count(),2);
    await shot(fresh,"staff-new");await shot(stateCard("CANCELLED"),"staff-old");await shot(board,"customer-waiting");
+   // The batch check should not use a manual status edit to skip a previous guest.
+   await set(card("R012"),"COMPLETED");
    await set(fresh,"CALLED");
    await tv.locator("#current").getByText("R001",{exact:true}).waitFor();
    await board.getByText("已叫到您的號碼，請依現場人員指示報到。").waitFor();

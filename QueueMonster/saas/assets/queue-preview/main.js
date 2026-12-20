@@ -23,7 +23,7 @@ import {trackStaffBookingDraft} from "../../app/staff-booking-draft.js";
 import {readStaffBookingFilters} from "../../app/staff-history.js";
 import {existingUnitTicket} from "../../app/active-unit-ticket.js";
 import {trialQueueAhead} from "./queue-position.js";
-import {trialSelectedCallProblem} from "./repair-selected-call.js";
+import {trialCallDisplacementProblem,trialSelectedCallProblem} from "./repair-selected-call.js";
 import {scheduleQueueHoldRefresh} from "../../app/staff/queue-eligibility.js";
 import {repairTrialHoldUntil,repairTrialQueueForCall,repairTrialHeldCallProblem} from "./repair-queue-hold.js";
 import {trialRepairQueueConflict} from "./repair-queue-slot.js";
@@ -144,6 +144,7 @@ const waiting=(sid=staffSession)=>tickets.filter(t=>!t.deleted_at&&t.status==="W
 const find=id=>tickets.find(t=>t.id===id);
 const ownTickets=()=>tickets.filter(t=>t.own&&!t.deleted_at);
 const repairConflict=(ticket,status)=>scene==="repair"?trialRepairQueueConflict(tickets,ticket,status):null;
+const repairManualCallProblem=ticket=>repairTrialHeldCallProblem(ticket)||trialCallDisplacementProblem(ticket,current(ticket?.service_session_id));
 const repairConflictMessage=(ticket,other)=>"這位顧客已有有效號碼 "+other.number+"；請先處理該號碼，才能恢復 "+ticket.number+"。";
 const mine=t=>t?{...t,date:t.day,slug,shop_name:tenant.name,current:current(t.service_session_id)?.number||"",ahead:trialQueueAhead(t,tickets,x=>inScope(x,t.service_session_id))}:null;
 const makeTicket=(n,id,own=false,party=1)=>({id,number:tenant.queue_prefix+String(n).padStart(3,"0"),status:"WAITING",name:own?"示範顧客":"顧客 "+n,day:today(),date:today(),party,source:"WALK_IN",created_at:new Date().toISOString(),own,...(scene==="repair"?{preview_queue_round:tenant.preview_queue_round}:{})});
@@ -329,12 +330,13 @@ function render(message=""){
       const note=document.createElement("p");note.className="staff-help";note.dataset.trialArrival="";note.setAttribute("role","status");
       note.textContent="顧客已回報到場（試用）";card.querySelector(".staff-record-head")?.after(note);
      }
-     const heldCallProblem=repairTrialHeldCallProblem(ticket);
-     if(heldCallProblem){
+     const manualCallProblem=repairManualCallProblem(ticket);
+     if(manualCallProblem){
       const choice=card.querySelector('input[data-status-kind="ticket"][value="CALLED"]');
       if(choice){
-       const note=document.createElement("p");note.className="staff-help";note.id="repair-trial-hold-"+ticket.id;
-       note.textContent=heldCallProblem;choice.disabled=true;choice.setAttribute("aria-describedby",note.id);
+       const note=document.createElement("p");note.className="staff-help";note.id="repair-trial-manual-call-"+ticket.id;
+       note.dataset.previewRepairCurrentCall="";
+       note.textContent=manualCallProblem;choice.disabled=true;choice.setAttribute("aria-describedby",note.id);
        card.querySelector(".staff-record-head")?.after(note);
       }
      }
@@ -488,8 +490,10 @@ function call(ticket){
 }
 function changeStatus(ticket,status,actor){
  if(!ticket||ticket.deleted_at||ticket.status===status||scene==="clinic"&&!trialClinicQueueStatusAllowed(ticket,status,bookings))return;
- const heldCallProblem=scene==="repair"&&status==="CALLED"?repairTrialHeldCallProblem(ticket):"";
- if(heldCallProblem){render(heldCallProblem);return;}
+ // A targeted status edit must not implicitly replace another active call.
+ // The explicitly chosen "叫下一位" action still uses the normal queue workflow.
+ const manualCallProblem=scene==="repair"&&status==="CALLED"?repairManualCallProblem(ticket):"";
+ if(manualCallProblem){render(manualCallProblem);return;}
  const blocker=repairConflict(ticket,status);
  if(blocker){render(repairConflictMessage(ticket,blocker));return;}
  const previous=ticket.status;recordTrialChange(actor);if(ticket.withdrawn_by_booking)ticket.withdrawn_by_booking=false;if(status==="CALLED")markTrialCalled(ticket);
