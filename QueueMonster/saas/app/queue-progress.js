@@ -107,19 +107,25 @@ export function queueNearAlertScope(id){
  return scope&&receipt?.id===id&&receipt.status==="WAITING"&&!queueProgressUnavailable(scope)?scope.key:null;
 }
 
-export function queueNearAlertControls(ticket,status){
+export function queueNearAlertControls(ticket,status,trial=null){
  if(status!=="WAITING"||!ticket?.id)return "";
  const found=Object.prototype.hasOwnProperty.call(queueState.queueNearAlertSettings,ticket.id);
  if(!found)return '<p class="small">正在讀取 LINE 接近到號提醒設定…</p>';
  const current=queueState.queueNearAlertSettings[ticket.id];
  if(current===null)return '<p class="small">提醒設定暫時無法讀取，請重新整理進度。</p>';
  const options=[[0,"關閉提醒（預設）"],[3,"前方剩 3 組提醒"],[5,"前方剩 5 組提醒"]];
+ const explanation=trial?
+  "僅在此試用頁模擬，每張號碼最多一次；計算前方等待組數，不含服務中的號碼。不會發送 LINE。":
+  "每張號碼最多提醒一次；送達取決於是否加入店家 LINE OA 好友及 LINE 訊息額度。此功能不會持續推播每次叫號變化。";
+ const previewNotice=trial?.event?
+  '<div class="notice" data-trial-near-alert><strong>'+esc(ticket.number)+'：已在試用頁模擬提醒 1 次</strong>'+
+  '<p class="small">設定門檻 '+esc(trial.event.threshold)+' 組；當時前方 '+esc(trial.event.ahead)+' 組等待。沒有發送 LINE。</p></div>':"";
  return '<div class="staff-record" style="text-align:left;margin-top:12px;background:#f8fafc">'+
-  '<label for="queue-near-alert-threshold">LINE 接近到號提醒</label>'+
+  '<label for="queue-near-alert-threshold">'+(trial?"接近到號提醒（試用）":"LINE 接近到號提醒")+'</label>'+
   '<div class="flex"><select id="queue-near-alert-threshold" class="field" style="max-width:230px">'+
   options.map(x=>'<option value="'+x[0]+'" '+(current===x[0]?'selected':'')+'>'+esc(x[1])+'</option>').join("")+
   '</select>'+btn("儲存提醒設定","save-queue-near-alert","secondary",'data-id="'+esc(ticket.id)+'"')+'</div>'+
-  '<p class="small">每張號碼最多提醒一次；送達取決於是否加入店家 LINE OA 好友及 LINE 訊息額度。此功能不會持續推播每次叫號變化。</p></div>';
+  '<p class="small">'+esc(explanation)+'</p>'+previewNotice+'</div>';
 }
 
 // Only customer progress owns this check. History and merchant routes remain independent.
@@ -187,7 +193,7 @@ export function queueProgressBoard(previewSnapshot=null){
         (syncMode==="realtime"?"即時同步中；如需立即核對，可按重新整理。":syncMode==="api"?"每 5 秒備援更新中；如需立即核對，可按重新整理。":"目前顯示最近一次查詢結果；可按重新整理。"))+
       " 最後成功更新："+(lastSync?esc(formatTaipeiCreated(lastSync)):"尚未成功同步")+
       "（台灣時間）。"+'</p>'+
-   (notLive?"":queueNearAlertControls(own,ownStatus))+
+   (notLive?"":previewSnapshot?.nearAlertTrial?queueNearAlertControls(own,ownStatus,previewSnapshot.nearAlertTrial):queueNearAlertControls(own,ownStatus))+
    '<div class="staff-actionbar">'+
       (!notLive&&own?.id&&lineState.lineConfig?.messagingReady===true&&lineState.lineConfig?.merchantOaConnected!==true?
        btn("透過 LINE 取得取號確認","queue-line-reply","primary",'data-id="'+esc(own.id)+'"'):"")+

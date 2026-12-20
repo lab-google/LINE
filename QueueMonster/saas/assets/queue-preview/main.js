@@ -23,6 +23,7 @@ import {trackStaffBookingDraft} from "../../app/staff-booking-draft.js";
 import {readStaffBookingFilters} from "../../app/staff-history.js";
 import {existingUnitTicket} from "../../app/active-unit-ticket.js";
 import {trialQueueAhead} from "./queue-position.js";
+import {captureTrialRepairNearAlerts} from "./repair-near-alert.js";
 import {trialCallDisplacementProblem,trialSelectedCallProblem} from "./repair-selected-call.js";
 import {scheduleQueueHoldRefresh} from "../../app/staff/queue-eligibility.js";
 import {staffSessionCurrent} from "../../app/staff/queue-scope.js";
@@ -68,6 +69,8 @@ const trialBookingHistory=scene==="salon"&&pane==="staff"?createTrialBookingHist
 const pickupVisible=(now=Date.now())=>orders.filter(o=>trialPickupHandoff(o,now).released);
 const pickupPreparation=(o,now)=>trialPreparation(o,F.pickupSettings.prep_minutes,now);
 let receivedPickupUsage={},repairRecall=null,personalRepairRecall=0;
+const trialRepairNearAlerts=new Map();
+let personalRepairNearAlert=null;
 let pickupAudioContext=null,pickupAudioError="",seenTrialDeliveries=null;
 function closeTrialPickupSound(){
  const context=pickupAudioContext;pickupAudioContext=null;F.pickupState.soundOn=false;
@@ -175,7 +178,7 @@ function recordTrialChange(actor){
 function reset(){
  resetEpoch++;undoRevision++;clinicSeedDay=today();
  tenant.queue_prefix="R";tenant.queue_last_number=14;if(scene==="repair")tenant.preview_queue_round=1;
- repairRecall=null;
+ repairRecall=null;trialRepairNearAlerts.clear();
  tickets=Array.from({length:3},(_,i)=>makeTicket(i+12,"demo-"+(i+12),i===2,i%3+1));tickets[0].status="CALLED";
  mineId="demo-14";nextId=15;session="MORNING";history=[];undoBlockedByCustomer=false;alerts={};queueState.queuePartySize=2;
  staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();
@@ -212,7 +215,9 @@ function sendBoard(visible=scene==="breakfast"?staffPickupOrders():[]){
 function setCustomerTab(tab){customerTab=tab;render()}
 function snapshot(pane,visible=pane==="staff"&&scene==="breakfast"?staffPickupOrders():[]){
  return {tickets,bookings,orders:pane==="customer"?orders.filter(o=>o.own):[],staffOrders:visible,
-  repairRecallCount:pane==="customer"&&scene==="repair"&&repairRecall?.id===mineId&&find(mineId)?.own?repairRecall.count:0,detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts,customerTab,staffTab,editResult,bookingRestoreError,clinicSeedDay,contactSubmitResult:pane==="customer"?contactSubmitResult:null,bookingSubmitResult:pane==="customer"?bookingSubmitResult:null,pickupSubmitResult,pickupSlotUsage:scene==="breakfast"?pickupUsage():null,canUndo:pane==="staff"&&history.length>0,undoBlockedByCustomer:pane==="staff"&&undoBlockedByCustomer,undoRevision:pane==="staff"?undoRevision:null,resetEpoch}
+  repairRecallCount:pane==="customer"&&scene==="repair"&&repairRecall?.id===mineId&&find(mineId)?.own?repairRecall.count:0,
+  repairNearAlert:pane==="customer"&&scene==="repair"&&find(mineId)?.own?trialRepairNearAlerts.get(mineId)||null:null,
+  detailId,detailKind,staffSession,session,tenant,mineId,nextId,alerts:pane==="customer"?alerts:{},customerTab,staffTab,editResult,bookingRestoreError,clinicSeedDay,contactSubmitResult:pane==="customer"?contactSubmitResult:null,bookingSubmitResult:pane==="customer"?bookingSubmitResult:null,pickupSubmitResult,pickupSlotUsage:scene==="breakfast"?pickupUsage():null,canUndo:pane==="staff"&&history.length>0,undoBlockedByCustomer:pane==="staff"&&undoBlockedByCustomer,undoRevision:pane==="staff"?undoRevision:null,resetEpoch}
 }
 let remoteCanUndo=false,resetEpoch=0,salonNoShowTimer=0;
 function scheduleTrialSalonNoShow(){
@@ -250,6 +255,7 @@ function render(message=""){
  if(!pane){
    // Repeat cues belong to the current call episode, not the serial printed on the ticket.
    if(repairRecall&&repairRecall.id!==current()?.id)repairRecall=null;
+   if(scene==="repair")captureTrialRepairNearAlerts(tickets,alerts,trialRepairNearAlerts);
    const now=Date.now();
    const available=scene==="breakfast"?staffPickupOrders(now):[];
    send(staffFrame.contentWindow,{type:"qm-preview-state",state:snapshot("staff",available)});
@@ -398,7 +404,7 @@ function render(message=""){
      slots:trialEditSlots(editable,F.bookingState.editDate),error:editError,pending:!!pendingEdit,
      originalRoom:scene==="clinic"?editable.unit:""
    }:null;
-   root.innerHTML=customerRender({data:progress,at:new Date().toISOString()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false,reorderFromReceipt:true}:null,previewEdit);
+   root.innerHTML=customerRender({data:progress,at:new Date().toISOString(),nearAlertTrial:scene==="repair"?{event:personalRepairNearAlert}:null},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false,reorderFromReceipt:true}:null,previewEdit);
    if(scene==="clinic"&&customerTab==="detail"){
     const heading=root.querySelector('[data-customer-detail="reservation"] .customer-detail-heading');
     const otherCheckins=trialClinicOpenCheckins(open).filter(t=>t.reservation_id!==detailId);
@@ -719,7 +725,11 @@ function command(source,el){
    if(scene!=="repair"||session==="REST"||!Number.isInteger(party)||party<1||party>20||repairConflict({own:true},"WAITING"))return;
    recordTrialChange("customer");const n=++tenant.queue_last_number;mineId="demo-new-"+nextId++;tickets.push(makeTicket(n,mineId,true,party));customerTab="progress";render("已取得新號碼 "+find(mineId).number+"。");
  }
- else if(action==="save-queue-near-alert"&&ticket?.own){alerts[ticket.id]=[0,3,5].includes(Number(el.threshold))?Number(el.threshold):0;render("已儲存模擬提醒設定，不會發送 LINE。")}
+ else if(action==="save-queue-near-alert"){
+  if(customerTab!=="progress"||ticket?.id!==mineId||!ticket.own||ticket.deleted_at||ticket.status!=="WAITING"||![0,3,5].includes(el.threshold))return;
+  alerts[ticket.id]=el.threshold;
+  render("已儲存模擬提醒設定，不會發送 LINE。");
+ }
  else if(action==="save-number-prefix"){recordTrialChange("staff");tenant.queue_prefix=String(el.prefix||"").slice(0,3);render("已儲存試用編號前綴。")}
  else if(action==="reset-serial"){
   const tracksRound=scene==="repair"&&el.kind==="queue";
@@ -742,6 +752,7 @@ if(pane){
   const st=event.data.state;if(!st||!Array.isArray(st.tickets))return;
   const priorTab=customerTab;
   personalRepairRecall=Number.isSafeInteger(st.repairRecallCount)&&st.repairRecallCount>0?st.repairRecallCount:0;
+  personalRepairNearAlert=st.repairNearAlert||null;
   if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;if(pane==="staff"&&scene==="breakfast"){closeTrialPickupSound();seenTrialDeliveries=null;pickupAudioError="";}contactEditor?.close();trialBookingHistory?.reset();pickupRepeatNotice="";pickupTimingNotice="";pickupSubmitRequest=null;pickupNoteRevision=0;bookingSubmission=null;bookingTimingNotice="";clinicRechooseWindow="";clearClinicReview();staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";staffHistoryState.bookingFilterDraft=null;F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL";trialCalendarUnit=""}
   clinicSeedDay=st.clinicSeedDay||clinicSeedDay;
   ({tickets,bookings,orders,staffOrders=[],detailId,detailKind,staffSession,session,mineId,nextId,alerts,customerTab,staffTab,bookingRestoreError}=st);Object.assign(tenant,st.tenant);remoteCanUndo=st.canUndo;undoBlockedByCustomer=st.undoBlockedByCustomer;undoRevision=st.undoRevision;receivedPickupUsage=st.pickupSlotUsage||{};
