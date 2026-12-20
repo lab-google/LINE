@@ -39,6 +39,7 @@ import {pickupWorkSequence} from "../../app/pickup-work-sequence.js";
 import {trialPickupStaffDecision} from "./pickup-staff-decision.js";
 import {createTrialBookingHistory,trialHistoryActions} from "./booking-history.js";
 import {trialPickupHandoff} from "./pickup-handoff.js";
+import {updatePickupDraftAroundInput} from "./pickup-draft-dom.js";
 import {trialPickupHistoryLookup} from "./pickup-history-lookup.js";
 import {trialPickupRestoreBlocked,trialPickupSlotUsage,trialScheduledPickupSlots} from "./pickup-availability.js";
 import {clinicConsumesSeat,clinicRestoreProblem,clinicEditSlots} from "./clinic-capacity.js";
@@ -284,7 +285,7 @@ function describeTrialHoldBudget(anchor,ticket,staffOnly=false,control=null){
   control.setAttribute("aria-describedby",note.id);
  }
 }
-function render(message=""){
+function render(message="",preservePickupDraftInput=false){
  if(!pane){
    // Repeat cues belong to the current call episode, not the serial printed on the ticket.
    if(repairRecall&&repairRecall.id!==current()?.id)repairRecall=null;
@@ -450,7 +451,8 @@ function render(message=""){
      slots:trialEditSlots(editable,F.bookingState.editDate),error:editError,pending:!!pendingEdit,
      originalRoom:scene==="clinic"?editable.unit:""
    }:null;
-   root.innerHTML=customerRender({data:progress,at:new Date().toISOString(),nearAlertTrial:scene==="repair"?{event:personalRepairNearAlert}:null,trialGuestHold:trialGuestHold()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false,reorderFromReceipt:true}:null,previewEdit);
+   const html=customerRender({data:progress,at:new Date().toISOString(),nearAlertTrial:scene==="repair"?{event:personalRepairNearAlert}:null,trialGuestHold:trialGuestHold()},scene==="breakfast"?{data:catalog,settings:catalog.settings,orders:myOrders,failed:false,reorderFromReceipt:true}:null,previewEdit);
+   if(!preservePickupDraftInput||!updatePickupDraftAroundInput(root,html))root.innerHTML=html;
    if(scene==="clinic"&&customerTab==="detail"){
     const heading=root.querySelector('[data-customer-detail="reservation"] .customer-detail-heading');
     const otherCheckins=trialClinicOpenCheckins(open).filter(t=>t.reservation_id!==detailId);
@@ -863,7 +865,7 @@ if(pane){
  window.addEventListener("message",event=>{
   if(event.origin!==location.origin||event.source!==parent||event.data?.type!=="qm-preview-state")return;
   const st=event.data.state;if(!st||!Array.isArray(st.tickets))return;
-  const priorTab=customerTab;
+  const priorTab=customerTab,priorEpoch=resetEpoch;
   personalRepairRecall=Number.isSafeInteger(st.repairRecallCount)&&st.repairRecallCount>0?st.repairRecallCount:0;
   personalRepairNearAlert=st.repairNearAlert||null;
   if(resetEpoch!==st.resetEpoch){resetEpoch=st.resetEpoch;if(pane==="staff"&&scene==="breakfast"){closeTrialPickupSound();seenTrialDeliveries=null;pickupAudioError="";}contactEditor?.close();trialBookingHistory?.reset();pickupRepeatNotice="";pickupTimingNotice="";pickupSubmitRequest=null;pickupNoteRevision=0;bookingSubmission=null;bookingTimingNotice="";clinicRechooseWindow="";clearClinicReview();staffHistoryState.staffHistoryDays=14;staffLayoutState.staffUiExpanded.clear();initializeStaffView();queueState.queuePartySize=2;routeState.day=F.day(1);F.bookingState.bookingContactName="示範顧客";F.bookingState.bookingContactPhone="0912345678";F.bookingState.bookingParty=1;F.bookingState.chosenSlot="";F.bookingState.bookingChosenItems=[];F.bookingState.bookingConfirmationKey="";serviceUnitsState.unitConfirmKey="";F.pickupState.method="immediate";F.pickupState.day=F.day(1);F.pickupState.slot="";F.pickupState.phone="0912345678";F.pickupState.cart={};F.pickupState.confirming=false;F.pickupState.note="";F.pickupState.phoneType="mobile";F.pickupState.phoneArea="02";F.pickupState.phoneLocal="";F.pickupState.kitchenMode=false;pickupFilter="all";pickupHistoryDraft="";pickupHistoryQuery="";serviceUnitsState.unitChoice="";serviceUnitsState.unitSessionChoice="";F.bookingState.bookingUnitFilter="";staffHistoryState.staffBookingSearch="";staffHistoryState.staffBookingDateFilter="all";staffHistoryState.staffBookingStatusFilter="all";staffHistoryState.bookingFilterDraft=null;F.calendarState.calendarMode="month";F.calendarState.calendarAnchor=today();F.calendarState.calendarStatus="ALL";trialCalendarUnit=""}
@@ -937,7 +939,8 @@ if(pane){
     else editError="這個時段已停止預約或名額不足。原預約沒有變更，請選其他時段。";
    }
   }
-  render();if(pane==="customer"){contactEditor?.reconcile(currentTrialContact,st.contactSubmitResult);if(priorTab!==customerTab)window.scrollTo(0,0);if(focusBookingError)root.querySelector("[data-trial-booking-error]")?.focus()}
+  const preservePickupDraft=pane==="customer"&&scene==="breakfast"&&priorTab==="order"&&customerTab==="order"&&priorEpoch===resetEpoch;
+  render("",preservePickupDraft);if(pane==="customer"){contactEditor?.reconcile(currentTrialContact,st.contactSubmitResult);if(priorTab!==customerTab)window.scrollTo(0,0);if(focusBookingError)root.querySelector("[data-trial-booking-error]")?.focus()}
  });
  document.addEventListener("click",event=>{
   const boardLink=event.target.closest("[data-preview-role]");
