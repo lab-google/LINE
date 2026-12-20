@@ -327,20 +327,27 @@ export function renderStaffPickup(previewHistory=null){
    (disabled||previewHistory?.allowsStatus?.(o,status)===false?' disabled title="目前狀態或尚未到建議製作時間"':''));
  // These choices remain available for every order, including rejected and finished orders.
  const choices=o=>[[o.status==="READY"?"確認已取餐":"接單",o.status==="READY"?"PICKED_UP":"ACCEPTED"],["已完成待取","READY"],["取消訂單","REJECTED"]];
- const card=o=>'<div class="inset" style="margin:0 0 12px;padding:14px"><div class="listline"><strong>'+
+ const card=(o,lookupOnly=false)=>'<div class="inset" style="margin:0 0 12px;padding:14px"><div class="listline"><strong>'+
   esc(o.number)+'</strong><strong>'+esc(staffStatusText[o.status]||o.status)+'</strong></div>'+
   '<p class="small"><strong>約定取餐 '+esc(o.pickup_at)+'</strong> '+(o.scheduled?"（指定時間）":"（立即）")+'</p>'+
-  '<p class="small">聯絡電話：'+esc(o.customer_phone||'未提供')+'</p><p class="small">建議開始製作：'+esc(o.prepare_at)+(o.can_prepare?"":" — 尚未到製作時間")+'</p>'+
-  '<p>'+lines(o)+'</p><p class="small">'+(o.note?"備註："+esc(o.note):"無備註")+' ・ '+money(o.total)+'</p>'+
-  (canUpdate?'<div class="staff-actionbar" role="group" aria-label="選擇訂單狀態">'+
+  (lookupOnly?"":'<p class="small">聯絡電話：'+esc(o.customer_phone||'未提供')+'</p><p class="small">建議開始製作：'+esc(o.prepare_at)+(o.can_prepare?"":" — 尚未到製作時間")+'</p>')+
+  '<p>'+lines(o)+'</p><p class="small">'+(lookupOnly?money(o.total):(o.note?"備註："+esc(o.note):"無備註")+' ・ '+money(o.total))+'</p>'+
+  (lookupOnly?"":canUpdate?'<div class="staff-actionbar" role="group" aria-label="選擇訂單狀態">'+
   choices(o).map(([label,status])=>action(o,label,status,o.status===status,o.status===status?"primary":"outline")).join("")+'</div>':
   '<p class="small">此員工角色僅可查看訂單，由管理者修改狀態。</p>')+
-  (canUpdate?'<details style="margin-top:8px"><summary class="small">其他操作（開始製作／取消類型更正／恢復待接單）</summary>'+
+  (!lookupOnly&&canUpdate?'<details style="margin-top:8px"><summary class="small">其他操作（開始製作／取消類型更正／恢復待接單）</summary>'+
   '<div class="staff-actionbar" style="margin-top:10px">'+
   (o.status==="ACCEPTED"?action(o,"開始製作","PREPARING",!o.can_prepare):"")+
   (o.status!=="CANCELLED"?action(o,"更正為顧客取消","CANCELLED"):"")+
   (o.status!=="NEW"?action(o,"恢復待接單","NEW"):"")+'</div></details>':"")+'</div>';
- const {data:history,filter,page,status:historyStatus}=previewHistory||pickupOrderHistory();
+ const {data:history,filter,page,status:historyStatus,search}=previewHistory||pickupOrderHistory();
+ const isLookup=!!search?.number;
+ const lookupForm=search?'<form data-trial-pickup-history-search><label for="trial-pickup-order-number">依試用單號查詢</label>'+
+  '<div class="staff-actionbar"><input id="trial-pickup-order-number" class="field" style="max-width:210px" type="search" maxlength="12" autocomplete="off" placeholder="例如 B003" value="'+esc(search.draft)+'">'+
+  '<button type="submit" class="btn outline">查單</button>'+
+  btn("清除單號","pickup-history-search-clear","outline")+'</div>'+
+  (search.invalid?'<p class="alert" role="alert" data-trial-pickup-lookup-result tabindex="-1">請輸入完整試用單號，例如 B003。</p>':
+   isLookup?'<p class="small" role="status" data-trial-pickup-lookup-result tabindex="-1">查詢單號 '+esc(search.number)+'（唯讀）</p>':"")+'</form>':"";
  const maxPage=history?Math.max(1,Math.ceil(history.total/history.page_size)):0;
  const choose=(f,label)=>btn(label,"pickup-history-filter",filter===f?"primary":"outline",'data-filter="'+f+'" aria-pressed="'+(filter===f)+'"');
  const toolbar='<div class="staff-actionbar" style="margin:12px 0">'+
@@ -370,12 +377,12 @@ export function renderStaffPickup(previewHistory=null){
  return box("取餐訂單管理",toolbar+
   '<p class="small">依約定取餐時間排序。可切換接單、已完成待取或取消訂單；誤操作可以更正，所有變更均保留稽核紀錄。</p>'+
   '<p><strong>待處理 '+active.length+' 筆</strong></p>'+
-  (worklist.length?worklist.map(card).join(""):'<p class="muted">目前沒有待處理訂單。</p>')+
-  '<details class="pickup-history-panel" open><summary>歷史訂單'+(history?'（'+history.total+' 筆'+(canUpdate?'，可更正狀態':'')+'）':"")+'</summary>'+
-  '<div class="staff-actionbar" style="margin-top:12px">'+choose("all","全部")+choose("active","進行中")+choose("closed","已結束")+'</div>'+
+  (worklist.length?worklist.map(o=>card(o)).join(""):'<p class="muted">目前沒有待處理訂單。</p>')+
+  '<details class="pickup-history-panel" open><summary>歷史訂單'+(history?'（'+history.total+' 筆'+(canUpdate&&!isLookup?'，可更正狀態':'')+'）':"")+'</summary>'+
+  '<div class="staff-actionbar" style="margin-top:12px">'+choose("all","全部")+choose("active","進行中")+choose("closed","已結束")+'</div>'+lookupForm+
   (historyStatus==="error"?'<p class="alert" role="alert">暫時無法讀取歷史訂單。</p>'+
    '<div class="staff-actionbar">'+btn("重新查詢歷史訂單","pickup-history-retry","outline")+'</div>':
-   history?(history.orders.length?history.orders.map(card).join(""):'<p class="muted">目前沒有符合條件的訂單。</p>')+
+   history?(history.orders.length?history.orders.map(o=>card(o,isLookup)).join(""):'<p class="muted">目前沒有符合條件的訂單。</p>')+
     '<div class="staff-actionbar">'+btn("上一頁","pickup-history-page","outline",'data-page="'+(page-1)+'"'+(page<=1?' disabled':''))+
     '<span>第 '+page+'／'+maxPage+' 頁</span>'+
     btn("下一頁","pickup-history-page","outline",'data-page="'+(page+1)+'"'+(page>=maxPage?' disabled':''))+'</div>':
