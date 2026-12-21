@@ -1,34 +1,76 @@
 <!doctype html>
 <html lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="line-saas-build" content="4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f">
-<script defer src="./version-watch.js?build=4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f"></script>
+<meta name="line-saas-build" content="817bc77526829fd78c3c68fdeddf942a5dbdfcbf">
+<script>
+/* Old recovery emails still point here. Preserve their one-time hash/code and
+   redirect BEFORE merchant login, platform-admin routing or tenant RPCs run. */
+if(new URLSearchParams(location.search).get("intent")==="recovery"){
+  location.replace(new URL("./password-reset.html"+location.search+location.hash,location.href).href);
+}
+</script>
+<script defer src="./version-watch.js?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf"></script>
 <meta name="theme-color" content="#523B70">
-<title>店家與員工登入｜排隊怪獸</title>
-<meta name="description" content="排隊怪獸店家註冊與登入入口。餐廳、早餐店、診所、美髮美容及各類門市可建立管理帳號，設定 LINE 線上預約、排隊取號、即時叫號與線上點餐服務。">
-<link rel="canonical" href="https://hub-google.github.io/LINE/booking/merchant-register.html">
+<title>店家與員工登入｜候位怪獸</title>
+<meta name="description" content="候位怪獸店家註冊與登入入口。餐廳、早餐店、診所、美髮美容及各類門市可建立管理帳號，設定 LINE 線上預約、排隊取號、即時叫號與線上點餐服務。">
+<link rel="canonical" href="https://queue.monsterport.com/merchant-register.html">
 
-<link rel="stylesheet" href="./assets/merchant-register/page-KUOQ5FJF.css?build=4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f">
-<link rel="stylesheet" href="./monster-world.css?build=4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f"><link rel="stylesheet" href="./site-auth.css?build=4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f"><link rel="stylesheet" href="./assets/marketing/shared-header-ADBN6TNM.css?build=4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f"><script defer src="./assets/marketing/shared-header-BQRDMQTX.js?build=4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f"></script><script defer src="./site-auth.js?build=4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f"></script><link rel="icon" type="image/svg+xml" href="./monster-mascot.svg"></head><body data-monster-page="merchant-register">
-<div id="marketing-header"><a href="./home.html">排隊怪獸</a></div>
+<link rel="stylesheet" href="./assets/merchant-register/page-UO2V4VYY.css?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf">
+<link rel="stylesheet" href="./monster-world.css?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf"><link rel="stylesheet" href="./site-auth.css?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf"><link rel="stylesheet" href="./assets/marketing/shared-header-5NV4NEEM.css?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf"><script defer src="./assets/marketing/shared-header-5PROZ447.js?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf"></script><script defer src="./site-auth.js?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf"></script><link rel="icon" type="image/svg+xml" href="./monster-mascot.svg"><link rel="stylesheet" href="./assets/marketing/dual-portals-BXPI226D.css?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf">
+<script defer src="./assets/marketing/funnel-events-YUBY36HD.js?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf"></script><link rel="stylesheet" href="./assets/marketing/ui-simplified-AIM6DJNG.css?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf"><style>
+body[data-monster-page="merchant-register"] .merchant-auth-guide{display:grid;gap:12px;margin-top:18px;text-align:left;max-width:100%;min-width:0}
+body[data-monster-page="merchant-register"] .merchant-auth-guide section{padding:0 0 12px;border-bottom:1px solid #dfcfe8;min-width:0}
+body[data-monster-page="merchant-register"] .merchant-auth-guide h2{font-size:18px;line-height:1.45;font-weight:800;color:var(--deep,#362849);margin:0 0 7px;text-align:left}
+body[data-monster-page="merchant-register"] .merchant-auth-guide ul{margin:0;padding-inline-start:1.2em;display:grid;gap:5px;font-size:15px;line-height:1.7;color:var(--muted,#685f76);overflow-wrap:anywhere}
+body[data-monster-page="merchant-register"] .merchant-auth-guide li::marker{color:var(--purple,#523b70)}
+body[data-monster-page="merchant-register"] .merchant-auth-guide strong{color:var(--deep,#362849);font-weight:750}
+body[data-monster-page="merchant-register"] .merchant-auth-guide .merchant-auth-note{font-size:14px;line-height:1.65;margin:0}
+body[data-monster-page="merchant-register"] .merchant-auth-note a{display:inline-block;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:820px){body[data-monster-page="merchant-register"] .merchant-auth-guide{gap:13px;margin-top:15px}body[data-monster-page="merchant-register"] .merchant-auth-guide section{padding-bottom:12px}body[data-monster-page="merchant-register"] .merchant-auth-guide h2{font-size:17px}body[data-monster-page="merchant-register"] .merchant-auth-guide ul{font-size:14px}}
+</style></head><body data-monster-page="merchant-register">
+<div id="marketing-header"><header class="qm-public-header" data-header-role="merchant"><div class="qm-public-inner"><a href="./home.html" class="qm-public-logo" aria-label="候位怪獸店家版首頁"><img src="./monster-mascot.svg" alt="" width="60" height="60"><b>候位怪獸</b><small class="qm-public-role" aria-hidden="true">店家版</small></a><nav class="qm-public-nav" aria-label="店家版導覽"><span><a href="./home.html#features">功能體驗</a><a href="./pro.html">進階功能</a><a href="./merchant-center.html">操作教學</a><a href="./customer.html">找店家</a></span><span class="qm-public-extra"></span></nav><nav class="qm-public-quicklinks" aria-label="快速操作"></nav><div id="site-auth-root" class="site-auth-slot qm-public-auth" aria-label="使用者登入狀態"><span class="site-auth-name" role="status">正在確認登入狀態</span></div><details class="qm-public-mobile"><summary>選單 <span aria-hidden="true">⌄</span></summary><div class="qm-public-menu"><button type="button" class="qm-public-close">關閉 ×</button><nav aria-label="店家版手機選單"><a href="./home.html#features">功能體驗</a><a href="./pro.html">進階功能</a><a href="./merchant-center.html">操作教學</a><a href="./customer.html">找店家</a><a href="./merchant-register.html?mode=signup" aria-current="page">免費建立店家</a></nav></div></details></div></header></div>
 <main>
-<section class="intro"><div id="demo-origin" class="demo-origin" hidden><span>從免費操作示範而來</span><strong id="demo-origin-title">接下來，建立你的店家</strong><p>剛才操作的是模擬資料。註冊後可設定自己的店名、服務與營業時間，正式提供顧客使用。</p></div><div class="eyebrow">商家管理專區</div><h1>讓顧客少排隊，<br><span>讓店家更好管理。</span></h1>
-<p>一個帳號就能開始建立專屬的預約、現場取號與叫號服務。先註冊，再自行填寫店家資料；資料完成前不會公開在搜尋名單。</p>
-<div class="benefit"><div><b>1</b> 註冊店家帳號並驗證電子信箱</div><div><b>2</b> 登入後填寫自己的店名、地址及營運設定</div><div><b>3</b> 完成資料後正式開放搜尋及預約取號</div></div>
+<section class="intro"><div id="demo-origin" class="demo-origin" hidden><strong id="demo-origin-title">建立你的店家</strong></div><h1>店家登入／註冊</h1>
+<p>輕鬆管理預約、叫號與點餐。</p>
+<div class="merchant-auth-guide" aria-label="帳號使用說明">
+  <section>
+    <h2>如何註冊？</h2>
+    <ul>
+      <li>Google 帳號直接註冊，免設密碼。</li>
+      <li>Email 註冊：驗證信箱後設定密碼。</li>
+    </ul>
+  </section>
+  <section>
+    <h2>如何登入？</h2>
+    <ul>
+      <li>使用 Google 帳號或 Email 密碼登入。</li>
+      <li>受邀員工請使用邀請信指定的信箱。</li>
+    </ul>
+  </section>
+  <section>
+    <h2>店家與員工如何開始？</h2>
+    <ul>
+      <li><strong>店家：</strong>登入後建立門市、設定營業時間及服務項目。</li>
+      <li><strong>員工：</strong>使用店家邀請信指定的電子信箱註冊或登入。</li>
+    </ul>
+  </section>
+  <p class="merchant-auth-note">門市資料完成前不會對外公開。<a href="./merchant-center.html">查看完整操作教學</a></p>
+</div>
 </section>
 <section class="panel">
-<div id="auth-zone">
+<div id="auth-check" role="status" aria-live="polite"><p id="auth-check-text">正在確認登入狀態…</p><button id="auth-check-retry" type="button" class="secondary-action hidden">重新確認</button></div>
+<div id="auth-zone" class="hidden" hidden>
 <div class="tabs" role="tablist" aria-label="店家帳號操作"><button id="tab-login" type="button" role="tab" aria-selected="true">登入</button><button id="tab-signup" type="button" role="tab" aria-selected="false">註冊</button></div>
 <div id="invitation-hint" class="help" role="status"></div>
-<div class="google-first"><div id="google-gis-button" class="google-gis-button" hidden aria-label="Google 帳號登入"></div><button id="google-auth" type="button" class="google-auth-button"><span class="google-mark" aria-hidden="true">G</span>使用 Google 帳號繼續</button><p class="help">使用 Google 帳號即可登入或註冊，不必另外設定密碼。</p></div>
+<div class="google-first"><button id="google-auth" type="button" class="google-auth-button"><span class="google-mark" aria-hidden="true">G</span>使用 Google 帳號繼續</button></div>
 <div class="email-divider" role="separator"><span>或使用電子信箱</span></div>
-<form id="login-form"><h2>店家／員工登入</h2><p class="sub">使用自己的電子信箱與密碼登入，受邀員工登入後可接受企業邀請。</p>
-<label for="login-email">電子信箱（登入帳號）</label><input type="email" id="login-email" autocomplete="username" required>
+<form id="login-form"><h2>店家／員工登入</h2>
+<label for="login-email">電子信箱</label><input type="email" id="login-email" autocomplete="username" required>
 <label for="login-pass">密碼</label><input type="password" id="login-pass" autocomplete="current-password" required>
 <button type="submit" class="primary">登入</button><button type="button" id="email-link-login" class="secondary-action">寄送電子郵件登入連結</button><button type="button" id="forgot-pass" class="secondary-action">忘記密碼？寄送重設連結</button>
-<p class="help">還沒有帳號？點選上方「註冊」。</p></form>
+</form>
 <form id="signup-form" class="hidden"><h2>Email 註冊</h2><p class="sub">先驗證您擁有這個電子信箱，再設定密碼。受邀員工請使用邀請信指定的信箱。</p>
-<label for="signup-email">電子信箱（登入帳號）</label><input type="email" id="signup-email" autocomplete="email" required>
+<label for="signup-email">電子信箱</label><input type="email" id="signup-email" autocomplete="email" required>
 <button type="submit" class="primary">寄送 Email 驗證連結</button>
 <p class="help">同一個信箱重複申請不會建立第二個帳號，也不會覆蓋原密碼。</p></form>
 <section id="verify-email-stage" class="hidden" aria-live="polite"><h2>請查看您的信箱</h2><p class="sub">已申請寄送驗證信至 <strong id="verify-email-address"></strong>。請點擊信件中的連結，驗證後回來設定密碼。</p>
@@ -46,4 +88,4 @@
 </div></div>
 <div id="message" role="status" aria-live="polite"></div>
 </section></main>
-<script type="module" src="./assets/merchant-register/main-6ME4E34N.js?build=4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f"></script><script defer src="./assets/demo/signup-conversion-WR5HOFLN.js?build=4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f"></script></body></html>
+<script type="module" src="./assets/merchant-register/main-BCFR4PD5.js?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf"></script><script defer src="./assets/demo/signup-conversion-W4H4APEZ.js?build=817bc77526829fd78c3c68fdeddf942a5dbdfcbf"></script></body></html>

@@ -1,7 +1,7 @@
 {
-  "name": "排隊怪獸｜線上預約與取號",
-  "short_name": "排隊怪獸",
-  "description": "排隊怪獸提供門市預約、現場取號、叫號與店家管理服務。",
+  "name": "候位怪獸｜店家預約・叫號・點餐管理",
+  "short_name": "候位怪獸",
+  "description": "候位怪獸幫店家集中管理線上預約、現場與線上同步叫號、線上點餐及取餐進度。",
   "id": "./home.html",
   "start_url": "./home.html",
   "scope": "./",

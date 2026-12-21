@@ -1,6 +1,6 @@
 /* LINE booking offline shell only. Never cache personal data, API, LINE OAuth or LIFF callback URLs. */
 const CACHE_PREFIX="line-booking-safe-static-";
-const CACHE_NAME=CACHE_PREFIX+"4c1e1a2f80efa0f2c8da97e5a80dbef543ffbf0f";
+const CACHE_NAME=CACHE_PREFIX+"817bc77526829fd78c3c68fdeddf942a5dbdfcbf";
 const STATIC_ASSETS=["./offline.html","./booking-theme.css","./monster-world.css","./monster-mascot.svg","./line-app-icon.svg","./pwa-icon-192.png","./pwa-icon-512.png"];
 
 self.addEventListener("install",event=>{
@@ -39,7 +39,9 @@ self.addEventListener("fetch",event=>{
  // All app HTML, OAuth callbacks, Supabase REST/RPC and LINE URLs are network-only.
  // If navigation fails, offer a generic help page; never replay stale customer data.
  if(request.mode==="navigate"){
-  event.respondWith(fetch(request).catch(async()=>{
+  // Bypass the browser's HTTP cache as well as Cache Storage. The generic
+  // offline shell is the only fallback for app and callback navigations.
+  event.respondWith(fetch(request,{cache:"no-store"}).catch(async()=>{
    const cache=await caches.open(CACHE_NAME);
    return await cache.match("./offline.html")||Response.error();
   }));
