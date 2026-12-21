@@ -138,7 +138,9 @@
    player.setAttribute("webkit-playsinline","");
    player.controls=true;
    soundButton.textContent="開啟聲音";
-   const url=new URL(manifest.videoUrl,location.href).href;
+   const u=new URL(manifest.videoUrl,location.href);
+   if(manifest.version)u.searchParams.set("v",manifest.version);
+   const url=u.href;
    empty.querySelector(".qm-intro-direct").href=url;
    player.src=url;player.load();
    // Start only after the dialog has become visible.
