@@ -1,10 +1,13 @@
 /* Shared header for all public overview, guide and demo pages; one list to maintain. */
 (()=>{
  const mount=document.getElementById("marketing-header");if(!mount)return;
- const page=location.pathname.split("/").pop();
+ const rawPage=location.pathname.split("/").pop();
+ const page=rawPage==="pro"?"pro.html":rawPage;
+ const view=new URLSearchParams(location.search).get("view");
  const items=[
   ["平台總覽","./home.html#features","home.html"],
   ["店家功能","./for-merchants.html","for-merchants.html"],
+  ...(!["customer","platform"].includes(view)&&!["for-customers.html","for-customers","directory.html","directory","my-records.html","my-records","demo.html","demo","board.html","board"].includes(page)?[["進階功能","./pro.html","pro.html"]]:[]),
   ["顧客功能","./for-customers.html","for-customers.html"],
   ["常見問題","./home.html#faq",""],
   ["免登入功能試用","./demo.html","demo.html"],
