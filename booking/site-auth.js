@@ -34,7 +34,7 @@ function portalMode(){
  const params=new URLSearchParams(location.search);
  const view=params.getAll("view").at(-1);
  if(view==="platform")return "headquarters";
- if(view==="staff"||["home.html","for-merchants.html","merchant.html","merchant-center.html","merchant-register.html","platform-login.html"].includes(page)||(page==="demo.html"&&(demoRole||params.get("role"))!=="customer")||(location.hostname==="queue.monsterport.com"&&["","index.html"].includes(page)&&!view&&!params.has("merchant")))return "merchant";
+ if(view==="staff"||["pro","pro.html","home.html","for-merchants.html","merchant.html","merchant-center.html","merchant-register.html","platform-login.html"].includes(page)||(page==="demo.html"&&(demoRole||params.get("role"))!=="customer")||(location.hostname==="queue.monsterport.com"&&["","index.html"].includes(page)&&!view&&!params.has("merchant")))return "merchant";
  return "customer";
 }
 function el(tag,className,text){
@@ -209,15 +209,15 @@ function showPasswordDialog(){
 function isReturnAllowed(candidate){
  if(typeof candidate!=="string"||!candidate||candidate.length>600)return false;
  // Return only to one of this product's same-origin public pages.
- if(!/^(?:home|for-merchants|for-customers|demo|directory|my-records|board|merchant-center|merchant-register|privacy|terms)\.html(?:\?[^#]*)?$/.test(candidate))return false;
+ if(!/^(?:home|pro|for-merchants|for-customers|demo|directory|my-records|board|merchant-center|merchant-register|privacy|terms)\.html(?:\?[^#]*)?$/.test(candidate))return false;
  try{
   const u=new URL(candidate,location.origin+location.pathname.replace(/[^/]*$/,""));
-  return u.origin===location.origin && /^\/(?:LINE\/(?:booking|saas)\/)?(?:home|for-merchants|for-customers|demo|directory|my-records|board|merchant-center|merchant-register|privacy|terms)\.html$/.test(u.pathname);
+  return u.origin===location.origin && /^\/(?:LINE\/(?:booking|saas)\/)?(?:home|pro|for-merchants|for-customers|demo|directory|my-records|board|merchant-center|merchant-register|privacy|terms)\.html$/.test(u.pathname);
  }catch(_){return false}
 }
 function currentReturn(){
  let name=location.pathname.split("/").pop()||"home.html";
- if(!/^(?:home|for-merchants|for-customers|demo|directory|my-records|board|merchant-center|merchant-register|privacy|terms)\.html$/.test(name))name="home.html";
+ if(!/^(?:home|pro|for-merchants|for-customers|demo|directory|my-records|board|merchant-center|merchant-register|privacy|terms)\.html$/.test(name))name="home.html";
  const qs=new URLSearchParams(location.search);
  // Never persist OAuth credentials, secret tokens or callback state.
  for(const k of [...qs.keys()])if(/token|code|state|liff|secret|key/i.test(k))qs.delete(k);
