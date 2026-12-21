@@ -22,7 +22,7 @@
  window.addEventListener("beforeinstallprompt",event=>{
   event.preventDefault();
   promptEvent=event;
-  if(button){button.textContent="安裝排隊怪獸";button.hidden=false}
+  if(button){button.textContent="安裝候位怪獸";button.hidden=false}
  });
  window.addEventListener("appinstalled",()=>{
   promptEvent=null;

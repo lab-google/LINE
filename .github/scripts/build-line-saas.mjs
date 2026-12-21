@@ -99,6 +99,7 @@ await copyFile(path.join(src,"vendor/QR-CODE-LICENSE"),path.join(dest,"vendor/QR
 
 await copyFile(path.join(src, "manifest.webmanifest"), path.join(dest, "manifest.webmanifest"));
 await copyFile(path.join(src, "sitemap.xml"), path.join(dest, "sitemap.xml"));
+await copyFile(path.join(src, "robots.txt"), path.join(dest, "robots.txt"));
 if(webOrigin!=="https://lab-google.github.io/LINE/booking"){
  const sitemap=await readFile(path.join(dest,"sitemap.xml"),"utf8");
  await writeFile(path.join(dest,"sitemap.xml"),sitemap.replaceAll("https://lab-google.github.io/LINE/booking",webOrigin),"utf8");

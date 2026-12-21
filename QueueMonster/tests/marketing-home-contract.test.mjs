@@ -33,7 +33,7 @@ test("store-first homepage offers signup and demo while retaining a secondary cu
  for(const href of ["./merchant-register.html?mode=signup","#features","./customer.html","./privacy.html","./terms.html"]){
   assert.ok(landing.includes('href="'+href+'"'),"Missing homepage link: "+href);
  }
- assert.match(landing,/把時間留給生意，<br><em>把雜事留給排隊怪獸。<\/em>/);
+ assert.match(landing,/把時間留給生意，<br><em>把雜事留給候位怪獸。<\/em>/);
  assert.match(landing,/現場與線上即時同步叫號/);
  assert.match(landing,/店員一鍵叫號/);
  assert.doesNotMatch(landing,/href="[^"]*(?:platform-login|view=staff|view=platform)/);

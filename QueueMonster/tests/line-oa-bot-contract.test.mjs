@@ -65,7 +65,7 @@ test("existing followers can reveal Quick Replies without unfriending or waiting
   assert.match(bridge, /選單\|功能選單\|快速回覆\|快捷選單\|主選單\|顯示選單/);
   assert.match(bridge, /return platformMenuCard\(\)/);
   assert.match(bridge, /type:"template"/);
-  assert.match(bridge, /type:"buttons",title:"排隊怪獸｜快捷功能"/);
+  assert.match(bridge, /type:"buttons",title:"候位怪獸｜快捷功能"/);
   assert.match(bridge, /actions:platformQuickActions\(\)/);
   assert.match(bridge, /items:platformQuickActions\(\)\.map/);
   assert.match(bridge, /text:PLATFORM_FEEDBACK_REPLY,quickReply:platformQuickReply\(\)/);
@@ -84,14 +84,14 @@ test("bot links to working public booking entry points without bypassing verifie
   assert.doesNotMatch(bridge, /directory\.html\?mode=mine&section=(ticket|order)/);
   assert.match(bridge, /my-records\.html/);
   assert.match(bridge, /merchant-register\.html/);
-  assert.match(bridge, /歡迎加入排隊怪獸！/);
+  assert.match(bridge, /歡迎加入候位怪獸！/);
   assert.match(bridge, /platformDirectoryLink\("點餐"\)/);
   assert.match(bridge, /entry:"platform-oa"/);
   assert.match(bridge, /return "https:\/\/liff\.line\.me\/"/);
   assert.match(bridge, /MERCHANT_OA_NOT_CONNECTED/);
   assert.doesNotMatch(bridge, /merchantOa\?\.token \|\| Deno\.env\.get\("LINE_MESSAGING_ACCESS_TOKEN"\)/);
   assert.match(richMenu, /CUSTOMER_ALIAS = "platform-booking-customers"/);
-  assert.match(richMenu, /排隊怪獸｜預約取號/);
+  assert.match(richMenu, /候位怪獸｜預約取號/);
   assert.match(richMenu, /MERCHANT_ALIAS = "platform-booking-merchants"/);
   assert.doesNotMatch(directory, /href="merchant-center\.html#activate"/);
 });

@@ -138,7 +138,7 @@ test("new merchants are hidden until business information is complete",()=>{
  assert.match(registration,/資料完成前不會公開/);
  assert.match(registration,/so_start_merchant/);
  assert.match(client,/so_complete_merchant_onboarding/);
- assert.match(client,/允許在排隊怪獸平台公開搜尋我的門市/);
+ assert.match(client,/允許在候位怪獸平台公開搜尋我的門市/);
  assert.doesNotMatch(registration,/總公司 LINE OA/);
 });
 

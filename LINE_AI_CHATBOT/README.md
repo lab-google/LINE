@@ -1,6 +1,6 @@
 # LINE AI Chatbot — Gemma 4
 
-獨立於排隊怪獸、Workforce 及既有 LINE webhook。
+獨立於候位怪獸、Workforce 及既有 LINE webhook。
 
 - Supabase project: `unapiwajmgqqtdkixaab`（重用免費專案，不新增收費專案）
 - Edge Function: `line-ai-chatbot`，`verify_jwt=false`，但必須通過 LINE HMAC-SHA256 簽章驗證才能處理事件
@@ -31,4 +31,4 @@
 
 ## 維護
 
-此資料夾只在 `main` 維護。別把此 Chatbot 的 webhook 改到排隊怪獸 `line-bridge`。
+此資料夾只在 `main` 維護。別把此 Chatbot 的 webhook 改到候位怪獸 `line-bridge`。

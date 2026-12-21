@@ -279,7 +279,7 @@ function render(){
  if(!filtered.length){
    const msg=isHistorySection?"還沒有找到你的預約或取號紀錄":searching?"找不到符合條件的店家":"目前沒有已公開的店家";
    els.results.innerHTML='<div class="empty"><strong>'+e(msg)+'</strong><p>'+
-    (isHistorySection?"可從店家提供的排隊怪獸預約連結登入同一帳號查看。":searching?"試試其他店名、地點或篩選條件。":"新的合作店家開放服務後，將顯示在此處。")+
+    (isHistorySection?"可從店家提供的候位怪獸預約連結登入同一帳號查看。":searching?"試試其他店名、地點或篩選條件。":"新的合作店家開放服務後，將顯示在此處。")+
     '</p></div>';
    return;
  }

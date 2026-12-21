@@ -114,7 +114,7 @@ def rename_queue_liff():
         raise RuntimeError("LINE Login channel token was not issued")
     apps = api("Read LIFF apps before rename", "GET", BASE, token=token).get("apps", [])
     target_id = "2012346974-jSefrnfw"
-    target_name = "排隊怪獸－官方網站"
+    target_name = "候位怪獸－官方網站"
     expected_endpoints = {
         "2012346974-bmC3fZuf": "https://lab-google.github.io/LINE/booking/",
         target_id: "https://queue.monsterport.com/",

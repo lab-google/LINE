@@ -1,4 +1,4 @@
-/* 排隊怪獸｜使用正式顧客／店家介面樣式的獨立操作模擬。
+/* 候位怪獸｜使用正式顧客／店家介面樣式的獨立操作模擬。
    僅保留本分頁記憶體資料，不載入 Supabase、LINE SDK 或正式 API。 */
 (() => {
 "use strict";
@@ -354,13 +354,13 @@ function render(){
  const modeName=role==="customer"?({home:"門市首頁",order:"線上點餐",reserve:"線上預約",queue:"現場取號",mine:"歷史紀錄",detail:"個人專屬進度"}[tab]||"門市服務"):
  ({dashboard:"今日營運",bookings:"預約管理",queue:"叫號管理",orders:"取餐訂單"}[tab]||"店家管理");
  const avatar='<span class="mobile-shop-avatar">'+esc(title.slice(0,2))+'</span>';
- const heading='<div class="mobile-merchant-head">'+avatar+'<div class="mobile-merchant-copy"><span class="mobile-merchant-overline">'+(role==="customer"?"排隊怪獸 · 線上服務":"排隊怪獸 · 店家管理")+'</span><strong>'+esc(headerName)+'</strong></div>'+
+ const heading='<div class="mobile-merchant-head">'+avatar+'<div class="mobile-merchant-copy"><span class="mobile-merchant-overline">'+(role==="customer"?"候位怪獸 · 線上服務":"候位怪獸 · 店家管理")+'</span><strong>'+esc(headerName)+'</strong></div>'+
  '<button type="button" class="mobile-bell" data-act="view-notice" aria-label="查看通知示意">'+mobileIcon("queue")+(notes.length?'<span class="mobile-bell-count">'+notes.length+'</span>':'')+'</button></div>';
  $("root").innerHTML='<div class="toolbar customer-shop-toolbar">'+heading+'</div>'+
  '<div class="mobile-screen-heading"><div class="mobile-section-eyebrow">'+(role==="customer"?"CUSTOMER EXPERIENCE":"MERCHANT OPERATIONS")+'</div><h2>'+esc(modeName)+'</h2><p>'+(role==="customer"?"即時模擬體驗 · 不需登入":"資料同步演示 · 所有狀態可修正")+'</p></div>'+
  '<div class="layout '+(role==="customer"?"customer-layout":"merchant-layout")+'"><section class="content">'+
  (newNotice?'<div class="notice" role="status">'+esc(newNotice)+'</div>':'')+body+
- '<div class="customer-platform-credit">由 <a href="./home.html">排隊怪獸 Queuing Monster</a> 提供</div></section></div>'+
+ '<div class="customer-platform-credit">由 <a href="./home.html">候位怪獸 Queuing Monster</a> 提供</div></section></div>'+
  '<nav class="mobile-bottom-nav" aria-label="'+(role==="customer"?"顧客功能":"店家功能")+'">'+nav()+'</nav>';
 
  if(lastViewSignature===viewSignature&&$("root")?.querySelector){const scroller=$("root").querySelector(".content");if(scroller)scroller.scrollTop=prevScroll;}

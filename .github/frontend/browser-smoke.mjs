@@ -43,7 +43,7 @@ try{
  console.log('Shared mascot rendered in Chromium:',JSON.stringify(mascot));
  // Production-built homepage must display an intrusive, user-dismissible intro on every entry.
  await page.goto(baseUrl+'/booking/home.html?__line_build=refresh&__line_fresh=1795019991930',{waitUntil:'domcontentloaded'});
- const autoIntro=page.getByRole('dialog',{name:'排隊怪獸品牌介紹影片'});
+ const autoIntro=page.getByRole('dialog',{name:'候位怪獸品牌介紹影片'});
  await autoIntro.waitFor({state:'visible',timeout:10000});
  assert.equal(await page.locator('.qm-intro-panel').evaluate(el=>el.classList.contains('qm-intro-portrait')),true,'Portrait film must use 9:16 dialog');
  assert.equal(await page.locator('.qm-intro-movie').evaluate(el=>getComputedStyle(el).objectFit),'contain','Video must show the entire 9:16 film without cropping');
@@ -98,7 +98,7 @@ try{
  console.log('Intro movie responsive geometry validated on 9 desktop/tablet/mobile viewports.');
  // Source preview without a generated manifest still offers an explicit placeholder.
  await page.goto(baseUrl+'/LINE/booking/home.html?intro_preview=1',{waitUntil:'domcontentloaded'});
- const introDialog=page.getByRole('dialog',{name:'排隊怪獸品牌介紹影片'});
+ const introDialog=page.getByRole('dialog',{name:'候位怪獸品牌介紹影片'});
  await introDialog.waitFor({state:'visible',timeout:10000});
  assert.equal(await page.locator('.qm-intro-empty').isVisible(),true,'Placeholder preview must be visible');
  await introDialog.getByRole('button',{name:/跳過影片/}).click();
@@ -228,7 +228,7 @@ try{
      const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width};
     });
     assert.ok(preview.width>=230&&preview.left>=-2&&preview.right<=width+2,'Merchant dashboard preview fits viewport');
-    assert.match(await page.locator('.hero h1').innerText(),/把時間留給生意，.*把雜事留給排隊怪獸。/s);
+    assert.match(await page.locator('.hero h1').innerText(),/把時間留給生意，.*把雜事留給候位怪獸。/s);
     assert.ok(await page.getByRole('link',{name:/免費建立店家/}).count()>=1,'Merchant signup must be visible');
    }
    if(name.startsWith('directory.html')||name==='my-records.html'){

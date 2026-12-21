@@ -122,7 +122,7 @@ try{
   console.log("MINI "+env+" => "+target);
  }
  await writeFile(path.join(output,"index.html"),
-   '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=./developing/"><title>排隊怪獸 MINI App</title></head><body><a href="./developing/">開啟 Developing</a></body></html>');
+   '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=./developing/"><title>候位怪獸 MINI App</title></head><body><a href="./developing/">開啟 Developing</a></body></html>');
 }finally{
  await rm(tempBuilder,{force:true});
  await rm(temp,{recursive:true,force:true});

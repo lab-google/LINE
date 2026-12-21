@@ -90,7 +90,7 @@
  document.getElementById("share-link")?.addEventListener("click",async()=>{
   if(navigator.share){
    try{
-    await navigator.share({title:"排隊怪獸｜45 秒品牌介紹影片",text:"排隊交給怪獸，時間留給自己！",url:canonical});
+    await navigator.share({title:"候位怪獸｜45 秒品牌介紹影片",text:"排隊交給怪獸，時間留給自己！",url:canonical});
     return;
    }catch(error){if(error?.name==="AbortError")return}
   }

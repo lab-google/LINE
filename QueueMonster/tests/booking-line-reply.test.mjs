@@ -188,5 +188,5 @@ test('platform OA signed message uses Reply API, never Push API',async()=>{
  assert.equal(calls[0].headers.authorization,'Bearer platform-webhook-token');
  assert.equal(calls[0].body.replyToken,'platform-reply-token');
  assert.equal(calls[0].body.messages[0].type,'text');
- assert.match(calls[0].body.messages[0].text,/排隊怪獸/);
+ assert.match(calls[0].body.messages[0].text,/候位怪獸/);
 });

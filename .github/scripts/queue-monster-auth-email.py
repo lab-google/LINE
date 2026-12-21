@@ -52,11 +52,11 @@ body_open = (
     '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
     '<td style="vertical-align:middle;padding-right:13px">'
     '<img src="https://lab-google.github.io/LINE/booking/pwa-icon-192.png" '
-    'width="47" height="47" alt="排隊怪獸" '
+    'width="47" height="47" alt="候位怪獸" '
     'style="display:block;border:0;border-radius:10px"></td>'
     '<td style="vertical-align:middle">'
     '<div style="font-size:24px;line-height:1.3;font-weight:800;'
-    'letter-spacing:1px">排隊怪獸</div>'
+    'letter-spacing:1px">候位怪獸</div>'
     '<div style="font-size:12px;opacity:.85;letter-spacing:1.2px">'
     'QUEUING MONSTER</div></td></tr></table></td></tr>'
     '<tr><td style="padding:32px 32px 27px">'
@@ -71,11 +71,11 @@ button_style = (
 footer = (
     '<div style="margin-top:30px;border-top:1px solid #efe8f3;padding-top:18px;'
     'font-size:12px;line-height:1.9;color:#7b7282">'
-    '這封信由排隊怪獸系統自動寄出，請勿直接回覆。'
+    '這封信由候位怪獸系統自動寄出，請勿直接回覆。'
     '我們不會透過電子郵件索取您的登入密碼。'
-    '<br>排隊怪獸｜讓每一次等待都更輕鬆'
+    '<br>候位怪獸｜讓每一次等待都更輕鬆'
     '<br><a href="https://lab-google.github.io/LINE/booking/" '
-    'style="color:#523b70;text-decoration:none">前往排隊怪獸網站</a>'
+    'style="color:#523b70;text-decoration:none">前往候位怪獸網站</a>'
     '</div></td></tr></table></td></tr></table></body></html>'
 )
 def card(headline, description, button_label, tail="", preview=""):
@@ -92,42 +92,42 @@ def card(headline, description, button_label, tail="", preview=""):
          f'{tail}</p>' if tail else '') + footer)
 
 brand_invite = card(
-    "邀請您加入排隊怪獸",
+    "邀請您加入候位怪獸",
     '您已收到企業 {{ if .Data.tenant_name }}<b>{{ .Data.tenant_name }}</b>{{ else }}管理者{{ end }} '
     '發出的員工邀請。請按下按鈕，完成身分驗證、設定登入密碼，之後即可進入企業管理後台。',
     "接受邀請並設定密碼",
     "此連結僅供受邀電子信箱使用。完成密碼設定前，無法使用企業後台。"
 )
 brand_recovery = card(
-    "重設排隊怪獸登入密碼",
-    "我們收到您的排隊怪獸帳號密碼重設申請。請使用下方安全連結重新設定密碼。",
+    "重設候位怪獸登入密碼",
+    "我們收到您的候位怪獸帳號密碼重設申請。請使用下方安全連結重新設定密碼。",
     "設定新密碼",
-    "密碼完成更新後，請使用新密碼登入排隊怪獸。"
+    "密碼完成更新後，請使用新密碼登入候位怪獸。"
 )
 brand_magic = card(
-    "登入排隊怪獸",
-    "請使用下方一次性連結開啟排隊怪獸。受邀員工如果尚未完成密碼設定，系統會先要求設定密碼。",
-    "開啟排隊怪獸",
+    "登入候位怪獸",
+    "請使用下方一次性連結開啟候位怪獸。受邀員工如果尚未完成密碼設定，系統會先要求設定密碼。",
+    "開啟候位怪獸",
     "若非本人要求登入，請忽略此信。"
 )
 brand_confirmation = card(
-    "歡迎加入排隊怪獸！",
-    "歡迎來到排隊怪獸。只差最後一步，請點選下方按鈕驗證您的電子信箱。"
+    "歡迎加入候位怪獸！",
+    "歡迎來到候位怪獸。只差最後一步，請點選下方按鈕驗證您的電子信箱。"
     "驗證完成後，即可登入並建立店家專屬的預約、取號、叫號與線上點餐服務。",
     "完成信箱驗證",
-    "如果您沒有註冊排隊怪獸，請直接忽略此信，無須進行任何操作。",
-    "歡迎加入排隊怪獸！確認電子信箱，就能開始打造更輕鬆的店家服務。"
+    "如果您沒有註冊候位怪獸，請直接忽略此信，無須進行任何操作。",
+    "歡迎加入候位怪獸！確認電子信箱，就能開始打造更輕鬆的店家服務。"
 )
 mail = [
     ("invite", '{{ if eq .Data.app "queue-monster" }}', brand_invite,
-     "【排隊怪獸】企業員工邀請"),
+     "【候位怪獸】企業員工邀請"),
     ("recovery", '{{ if eq .RedirectTo "' + reset_redirect + '" }}', brand_recovery,
-     "【排隊怪獸】重設登入密碼"),
+     "【候位怪獸】重設登入密碼"),
     ("magic_link",
      '{{ if or (eq .RedirectTo "' + invite_redirect + '") (eq .RedirectTo "' + login_redirect + '") (eq .RedirectTo "' + signup_redirect + '") }}',
-     brand_magic, "【排隊怪獸】登入與接受企業邀請"),
+     brand_magic, "【候位怪獸】登入與接受企業邀請"),
     ("confirmation", '{{ if eq .Data.app "queue-monster" }}', brand_confirmation,
-     "【排隊怪獸】歡迎加入！請驗證電子信箱")
+     "【候位怪獸】歡迎加入！請驗證電子信箱")
 ]
 defaults = {
  "invite": ("You've been invited", '<h2>You have been invited</h2><p>Follow the link to complete registration.</p><a href="{{ .ConfirmationURL }}">Accept invite</a>'),
@@ -165,10 +165,10 @@ for name,condition,branded,branded_subject in mail:
             raise RuntimeError(f"{name}: unable to safely upgrade old branded email")
         patch[body_key] = upgraded
         old_brand_subjects = {
-            "invite": "【排隊怪獸】企業員工邀請",
-            "recovery": "【排隊怪獸】重設登入密碼",
-            "magic_link": "【排隊怪獸】登入與接受企業邀請",
-            "confirmation": "【排隊怪獸】歡迎加入！請驗證電子信箱",
+            "invite": "【候位怪獸】企業員工邀請",
+            "recovery": "【候位怪獸】重設登入密碼",
+            "magic_link": "【候位怪獸】登入與接受企業邀請",
+            "confirmation": "【候位怪獸】歡迎加入！請驗證電子信箱",
         }
         old_title = old_brand_subjects[name]
         if old_title not in current_subject:

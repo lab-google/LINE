@@ -98,7 +98,7 @@ if(a==="save-customer-homepage"){
      catch{throw uncertain();}
      if(!current()||receipt?.slug!==slug||receipt.enabled!==enabled||receipt.oa_mode!=="PLATFORM")
        throw uncertain();
-     return enabled?"門市已開放在排隊怪獸平台搜尋":"門市已取消公開搜尋（原有專屬連結仍可使用）";
+     return enabled?"門市已開放在候位怪獸平台搜尋":"門市已取消公開搜尋（原有專屬連結仍可使用）";
    });return true;
  }
  if(a==="menu-edit"){

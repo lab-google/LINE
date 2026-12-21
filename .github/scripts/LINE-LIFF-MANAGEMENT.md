@@ -18,8 +18,8 @@
 
 | 專案 | LIFF ID | Endpoint | 中文名稱 |
 |---|---|---|---|
-| 排隊怪獸（舊版真人驗證） | `2012346974-bmC3fZuf` | `https://hub-google.github.io/LINE/booking/` | 排隊怪獸_真人驗證 |
-| 排隊怪獸（正式網站） | `2012346974-jSefrnfw` | `https://queue.monsterport.com/` | **排隊怪獸－官方網站** |
+| 候位怪獸（舊版真人驗證） | `2012346974-bmC3fZuf` | `https://hub-google.github.io/LINE/booking/` | 候位怪獸_真人驗證 |
+| 候位怪獸（正式網站） | `2012346974-jSefrnfw` | `https://queue.monsterport.com/` | **候位怪獸－官方網站** |
 | 工商時報每日剪報 | `2012346974-oasuaJGG` | `https://hub-google.github.io/ctee-line-bot/` | 工商時報每日剪報 |
 
 - 上述三個 LIFF 均在 Channel `2012346974`。正式網站英文名稱已透過官方 `PUT /liff/v1/apps/{id}` 更新且讀回確認，原本三組 ID、Endpoint 和 scopes 均未改動。

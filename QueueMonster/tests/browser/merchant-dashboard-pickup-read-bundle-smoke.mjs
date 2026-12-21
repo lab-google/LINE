@@ -37,7 +37,7 @@ try{
     const session={user,access_token:'isolated-operator-only'};
     const auth={getSession:async()=>({data:{session}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})};
     window.fixtureCustomer={auth:{...auth,getSession:async()=>({data:{session:null}})}};
-    const tenant={slug:'fixture-shop',name:'排隊怪獸 QA 門市',modules:{reservation:true,queue:true},onboarding_complete:true};
+    const tenant={slug:'fixture-shop',name:'候位怪獸 QA 門市',modules:{reservation:true,queue:true},onboarding_complete:true};
     const qa=window.qa={calls:[],unexpected:[],phase:sessionStorage.getItem('qa-orders-phase')||'failed'};
     const channel={on(){return this},subscribe(fn){fn('SUBSCRIBED');return this}};
     const answer=data=>({data});

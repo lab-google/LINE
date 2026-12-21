@@ -184,7 +184,7 @@ export function layout(title,subtitle,menu,body){
     '<span class="customer-shop-avatar-fallback" aria-hidden="true">'+esc(String(title||"店家").slice(0,2))+'</span>')+'</a>'+
    '<div class="customer-shop-title"><h1>'+esc(title)+'</h1></div></div>':
   '<div><h1>'+esc(title)+'</h1></div>';
- const poweredBy=merchant?'<div class="customer-platform-credit">預約及取號服務由 <a href="./home.html" aria-label="前往排隊怪獸平台首頁"><span class="customer-platform-icon" aria-hidden="true"></span>排隊怪獸</a> 提供</div>':"";
+ const poweredBy=merchant?'<div class="customer-platform-credit">預約及取號服務由 <a href="./home.html" aria-label="前往候位怪獸平台首頁"><span class="customer-platform-icon" aria-hidden="true"></span>候位怪獸</a> 提供</div>':"";
  return '<div class="toolbar'+(merchant?' customer-shop-toolbar':'')+'">'+customerHeading+'</div><div class="layout'+(routeState.view==="customer"?" customer-layout":"")+'"><aside>'+menu+'</aside><section class="content">'+body+poweredBy+'</section></div>'+staffQuickNav;
 }
 

@@ -30,7 +30,7 @@ const invitedId=new URL(location.href).searchParams.get("staff_invite")||"";
 const inviteIdPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const invited=inviteIdPattern.test(invitedId);
 const inviteHint=$("invitation-hint");
-if(invited)inviteHint.textContent="你收到排隊怪獸的企業員工邀請。請使用收到邀請的電子信箱登入，或先註冊並完成信箱驗證。";
+if(invited)inviteHint.textContent="你收到候位怪獸的企業員工邀請。請使用收到邀請的電子信箱登入，或先註冊並完成信箱驗證。";
 
 let busy=false,active="login",authUser=null,workspaceSlug="",pendingEmail="",lastEmailSentAt=0;
 function renderSignupStep(){

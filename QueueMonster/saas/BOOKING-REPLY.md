@@ -1,8 +1,8 @@
-# 排隊怪獸 LINE OA：預約、取號、訂餐確認（Reply-first）
+# 候位怪獸 LINE OA：預約、取號、訂餐確認（Reply-first）
 
 ## 店家 LINE OA 模式
 - 店家**已綁自己的 OA**：顧客訊息發至該店家 OA，使用商家自己的 Messaging API Webhook 和免費 Reply API 回覆。店家不必自行建立 LIFF ID。
-- 店家**未綁自己的 OA**：顧客訊息發至**排隊怪獸官方 OA**，使用平台既有 Webhook 和免費 Reply API 回覆。平台共用 LINE LIFF，不必每店設 LIFF。
+- 店家**未綁自己的 OA**：顧客訊息發至**候位怪獸官方 OA**，使用平台既有 Webhook 和免費 Reply API 回覆。平台共用 LINE LIFF，不必每店設 LIFF。
 - 兩種模式的前提是「**先有顧客主動訊息**」。Webhook 不是主動推播，Reply Token 不能留待未來使用。**Push、multicast、broadcast、narrowcast 仍會計入官方帳號訊息額度。** 因此沒有恢復平台 OA 的計費 Push；不能稱即時自由推播不計費。
 
 ## 客戶入口與三種事件
@@ -28,7 +28,7 @@
 - 本方案不主動增加平台的計費推播。
 
 ## 驗收
-1. 選一間未綁店家 OA 的門市，掃預約／取號／訂餐三個 QR，確認都進**排隊怪獸 OA**，且回覆連結指向正確店家、正確服務。
+1. 選一間未綁店家 OA 的門市，掃預約／取號／訂餐三個 QR，確認都進**候位怪獸 OA**，且回覆連結指向正確店家、正確服務。
 2. LINE 內開共用 LIFF，各做一次有效預約、取號、訂餐；LINE 已授權 `chat_message.write` 時，應看到**客戶發出的確認訊息**及免費 Reply Flex 卡。
 3. 無授權、使用 Chrome/Safari 或非對應 LINE 聊天室進入，業務流程仍成功，按單筆紀錄「透過 LINE 取得確認」可打開對應 OA 的預填訊息。
 4. 用錯誤店家、錯誤顧客、錯誤類型、遭竄改和過期簽章驗證拒絕回覆資料。

@@ -42,7 +42,7 @@ import {renderPublicHeader} from './header-template.mjs';
   header.dataset.headerRole=asMerchant?"merchant":"customer";
   const brand=header.querySelector(".qm-public-logo");
   brand.href="./home.html";
-  brand.setAttribute("aria-label","排隊怪獸"+roleText+"首頁");
+  brand.setAttribute("aria-label","候位怪獸"+roleText+"首頁");
   brand.querySelector(".qm-public-role").textContent=roleText;
   const nav=header.querySelector(".qm-public-nav");
   nav.setAttribute("aria-label",roleText+"導覽");

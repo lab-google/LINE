@@ -66,8 +66,8 @@ jobs:
           ]
           message={
             "type":"template",
-            "altText":"排隊怪獸｜免費體驗、操作教學、歷史紀錄",
-            "template":{"type":"buttons","title":"排隊怪獸｜快捷功能",
+            "altText":"候位怪獸｜免費體驗、操作教學、歷史紀錄",
+            "template":{"type":"buttons","title":"候位怪獸｜快捷功能",
                         "text":"以下三項功能可以直接開啟，無須重新加入好友。","actions":actions},
             "quickReply":{"items":[{"type":"action","action":action} for action in actions]},
           }

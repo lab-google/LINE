@@ -98,7 +98,7 @@ export function renderBookingReceiptDialog(record,shop,scope,{preview=false,rest
  const ref=String(record.reference_code||"—");
  const services=selectedItemNames(record.selected_items);
  const markup='<div id="booking-receipt-overlay" class="receipt-backdrop" role="dialog" aria-modal="true" aria-label="'+(preview?"試用預約憑證":"預約憑證")+'">'+
-   '<article class="receipt-card"><div class="receipt-eyebrow">'+(preview?"排隊怪獸 · 試用預約憑證":"排隊怪獸 · 預約紀錄")+'</div>'+
+   '<article class="receipt-card"><div class="receipt-eyebrow">'+(preview?"候位怪獸 · 試用預約憑證":"候位怪獸 · 預約紀錄")+'</div>'+
    '<h2>'+esc(shop)+'</h2><p class="receipt-number">'+esc(record.number||"—")+'</p>'+
    '<div class="receipt-field"><span>預約日期</span><strong>'+esc(record.day||"—")+'</strong></div>'+
    '<div class="receipt-field"><span>預約時間</span><strong>'+esc(record.time||"—")+'</strong></div>'+

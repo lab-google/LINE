@@ -38,7 +38,7 @@ function serviceLink(kind,label,enabled){
      '<p style="overflow-wrap:anywhere"><a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+esc(href)+'</a></p>'+
      btn("複製"+label,"copy-service-link","outline",'data-url="'+esc(href)+'" data-service-kind="'+kind+'"')+
      btn("顯示 QR Code","show-service-qr","outline",'data-url="'+esc(qrHref)+'"')+
-     (ownChat?'<p class="small">掃描 QR Code 會先開啟<strong>'+(lineState.lineConfig?.merchantOaConnected?"店家 LINE OA":"排隊怪獸官方 LINE OA")+'聊天室</strong>；顧客按傳送開始使用，再點回覆的排隊怪獸預約／取號／點餐連結。完成操作後會嘗試由客戶 LINE 自動發出確認請求；無法自動發送時可在個人紀錄手動按傳送。</p>'+
+     (ownChat?'<p class="small">掃描 QR Code 會先開啟<strong>'+(lineState.lineConfig?.merchantOaConnected?"店家 LINE OA":"候位怪獸官方 LINE OA")+'聊天室</strong>；顧客按傳送開始使用，再點回覆的候位怪獸預約／取號／點餐連結。完成操作後會嘗試由客戶 LINE 自動發出確認請求；無法自動發送時可在個人紀錄手動按傳送。</p>'+
        '<p class="small"><a href="'+esc(ownChat)+'" target="_blank" rel="noopener noreferrer">開啟 LINE 服務入口</a></p>':"")+
    '</div>'+
    '<p class="muted" data-service-url-inactive'+(enabled?' style="display:none"':'')+'>未選擇此功能</p>'+
@@ -109,10 +109,10 @@ export function renderStaffSettings({t,isManager,html,customersOnly=false}){
     '<label class="checklist"><input type="checkbox" id="announcement-active" '+(staffState.staffAnnouncements.find(a=>a.id===staffState.announcementEditId)?.active===false?"":"checked")+'>發布至顧客首頁</label>'+
     '<div class="staff-actionbar">'+btn(staffState.announcementEditId?"儲存修改":"發布公告","announcement-save","primary")+
        (staffState.announcementEditId?btn("取消編輯","announcement-edit-cancel","outline"):"")+'</div></div>'):"")],
-["public",(isManager?box("排隊怪獸店家搜尋",t.onboarding_complete===false?
- '<p>填寫店名、電話、地址與分類並儲存後，門市會自動公開在排隊怪獸的搜尋清單。</p>':
- '<p>你可以決定門市是否顯示在排隊怪獸的公開搜尋清單。</p>'+
-    '<label class="checklist"><input id="directory-enabled" type="checkbox" '+(t.directory_enabled?'checked ':'')+'>允許在排隊怪獸平台公開搜尋我的門市</label>'+
+["public",(isManager?box("候位怪獸店家搜尋",t.onboarding_complete===false?
+ '<p>填寫店名、電話、地址與分類並儲存後，門市會自動公開在候位怪獸的搜尋清單。</p>':
+ '<p>你可以決定門市是否顯示在候位怪獸的公開搜尋清單。</p>'+
+    '<label class="checklist"><input id="directory-enabled" type="checkbox" '+(t.directory_enabled?'checked ':'')+'>允許在候位怪獸平台公開搜尋我的門市</label>'+
     '<p class="small">新門市預設勾選公開；若取消勾選，仍可透過專屬預約網址使用服務。</p>'+
     '<p class="small">通知將依本店已連接的 LINE 官方帳號設定提供。</p>'+
     '<div style="margin-top:12px">'+btn("儲存公開設定","save-directory","primary")+'</div>'):"")],

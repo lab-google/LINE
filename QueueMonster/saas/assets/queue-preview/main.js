@@ -979,7 +979,7 @@ if(pane){
    if(!note?.hasAttribute("data-trial-calendar-note")){note=document.createElement("p");note.dataset.trialCalendarNote="";note.className="small";note.setAttribute("role","status");el.parentElement.after(note);}
    try{
     const data=reservationToIcs(record,{...tenant,name:"【試用】"+tenant.name});
-    saveCalendarFile(data,"排隊怪獸_試用_"+record.day+"_"+record.id.slice(0,8)+".ics");
+    saveCalendarFile(data,"候位怪獸_試用_"+record.day+"_"+record.id.slice(0,8)+".ics");
     note.textContent="已產生試用檔案，尚未加入您的行事曆。改期後請重新下載；取消不會自動同步。";
    }catch{note.textContent="無法產生此筆預約的行事曆檔案，請重新查看預約。";}
    return;

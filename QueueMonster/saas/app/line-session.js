@@ -221,7 +221,7 @@ export async function connectLineSession(force=false){
       }
       const reasons={
        LINE_ID_TOKEN_EXPIRED:"LINE 登入憑證已過期，請重新登入 LINE 後再開啟顧客網址。",
-       LINE_ID_TOKEN_AUDIENCE_MISMATCH:"LINE 登入頻道與憑證不一致，請重新開啟排隊怪獸並登入。",
+       LINE_ID_TOKEN_AUDIENCE_MISMATCH:"LINE 登入頻道與憑證不一致，請重新開啟候位怪獸並登入。",
        INVALID_LINE_ID_TOKEN:"LINE 身分憑證無法通過驗證，請在 LINE App 內重新開啟顧客網址。"
       };
       throw Error(reasons[result.error]||result.error||"LINE 身分驗證失敗");
@@ -282,8 +282,8 @@ export async function sendActionReply(kind,recordId){
    command:handoff.command
  });
  return result.requested
-   ?"已向"+(platform?"排隊怪獸":"店家")+" LINE 官方帳號送出確認請求，請查看 LINE 聊天室"
-   :"提醒暫時無法送出；操作已成功。請從單筆紀錄按「LINE 取得確認」，在"+(platform?"排隊怪獸":"店家")+" LINE 聊天室按傳送。";
+   ?"已向"+(platform?"候位怪獸":"店家")+" LINE 官方帳號送出確認請求，請查看 LINE 聊天室"
+   :"提醒暫時無法送出；操作已成功。請從單筆紀錄按「LINE 取得確認」，在"+(platform?"候位怪獸":"店家")+" LINE 聊天室按傳送。";
 }
 export async function sendBookingReply(reservationId){
  return sendActionReply("reservation",reservationId);

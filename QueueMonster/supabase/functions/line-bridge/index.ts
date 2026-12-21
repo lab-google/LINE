@@ -831,9 +831,9 @@ function platformMenuCard(): Record<string, unknown> {
   // remains in the message history so existing followers can reopen it.
   return {
     type:"template",
-    altText:"排隊怪獸｜免費體驗、操作教學、歷史紀錄",
+    altText:"候位怪獸｜免費體驗、操作教學、歷史紀錄",
     template:{
-      type:"buttons",title:"排隊怪獸｜快捷功能",
+      type:"buttons",title:"候位怪獸｜快捷功能",
       text:"以下三項功能可以直接開啟，無須重新加入好友。",
       actions:platformQuickActions(),
     },
@@ -844,14 +844,14 @@ function platformMenuCard(): Record<string, unknown> {
 const PLATFORM_FEEDBACK_REPLY = "請在此留下您想反饋的問題或建議，若為操作問題或系統問題，可留下截圖方便確認。";
 function platformBotMessage(command: string, welcome = false): Record<string, unknown> {
   const input = command.trim().toLowerCase().slice(0, 120);
-  let title = "排隊怪獸｜請選擇要使用的服務";
+  let title = "候位怪獸｜請選擇要使用的服務";
   let link = platformDirectoryLink();
   let label = "找店家預約";
   if (/^(選單|功能選單|快速回覆|快捷選單|主選單|顯示選單)$/.test(input.replace(/\s+/g,""))) {
     return platformMenuCard();
   }
   if (welcome) {
-    title = "歡迎加入排隊怪獸！可搜尋店家、預約、取號、線上點餐並查看紀錄。未綁 LINE OA 的店家，可由顧客在本帳號發出確認訊息，免費取得預約、取號及訂餐卡；日後主動叫號或提醒不屬於免費即時回覆。";
+    title = "歡迎加入候位怪獸！可搜尋店家、預約、取號、線上點餐並查看紀錄。未綁 LINE OA 的店家，可由顧客在本帳號發出確認訊息，免費取得預約、取號及訂餐卡；日後主動叫號或提醒不屬於免費即時回覆。";
   } else if (!/客服|協助|幫助|問題|聯絡|人工/.test(input) && /商家|店家開通|申請開通|店員|管理後台|後台/.test(input)) {
     title = "店家可免費建立門市，使用預約、叫號及線上點餐工具；也能先免註冊體驗免費叫號。已有帳號可登入店家後台。";
     link = PLATFORM_ENTRY+"merchant-register.html";
@@ -992,7 +992,7 @@ async function recordReplyMessage(db: ReturnType<typeof service>,kind: Confirmat
  if(!state)return unavailable;
  const date=record.pickup_at?new Date(record.pickup_at).toLocaleString("zh-TW",
   {timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"依店家公告";
- return flexNotice("排隊怪獸｜線上訂餐確認",[
+ return flexNotice("候位怪獸｜線上訂餐確認",[
   "店家："+tenant.name,"訂單編號："+String(record.order_no||record.id),
   "目前狀態："+state,"預定取餐："+date,
   "訂單金額：NT$ "+Number(record.total||0).toLocaleString("zh-TW"),

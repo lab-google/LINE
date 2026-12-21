@@ -42,7 +42,7 @@ export function reservationToIcs(record,tenant,generatedAt=new Date().toISOStrin
  const shop=tenant?.name||"門市";
  const description="預約編號："+String(record.number||"—")+"\n預約人數："+record.party+" 位"+
   (services?"\n服務項目："+services:"")+
-  "\n此為一次性行事曆匯出，改期或取消不會自動同步，請以排隊怪獸預約頁的最新狀態為準。"+
+  "\n此為一次性行事曆匯出，改期或取消不會自動同步，請以候位怪獸預約頁的最新狀態為準。"+
   "\n預設標記 "+duration+" 分鐘，非實際服務時長保證。";
  const uid=String(record.id||"");
  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uid))throw Error("預約識別碼異常，無法建立行事曆檔案。");

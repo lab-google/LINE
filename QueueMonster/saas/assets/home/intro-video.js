@@ -36,8 +36,8 @@
   overlay.id="qm-intro-overlay";
   overlay.className="qm-intro-overlay";
   overlay.hidden=true;
-  overlay.innerHTML='<section class="qm-intro-panel" role="dialog" aria-modal="true" aria-label="排隊怪獸品牌介紹影片">'+
-   '<header class="qm-intro-top"><strong><img src="./monster-mascot.svg" alt="" width="34" height="32">排隊怪獸｜品牌介紹</strong>'+
+  overlay.innerHTML='<section class="qm-intro-panel" role="dialog" aria-modal="true" aria-label="候位怪獸品牌介紹影片">'+
+   '<header class="qm-intro-top"><strong><img src="./monster-mascot.svg" alt="" width="34" height="32">候位怪獸｜品牌介紹</strong>'+
    '<button class="qm-intro-skip" type="button" aria-label="跳過影片並關閉廣告">跳過影片 <span aria-hidden="true">×</span></button></header>'+
    '<div class="qm-intro-stage">'+
     '<video class="qm-intro-movie" controls autoplay playsinline muted preload="metadata" aria-label="45 秒品牌介紹影片" hidden></video>'+
@@ -46,7 +46,7 @@
     '<button class="qm-intro-sound" type="button" hidden aria-label="開啟影片聲音">開啟聲音</button>'+
     '<div class="qm-intro-empty" hidden><img src="./monster-mascot.svg" alt="" width="100" height="95"><strong>影片暫時無法播放</strong><p>請檢查網路連線，或改用原始影片開啟。</p><div class="qm-intro-recovery"><button type="button" class="qm-intro-retry">重試播放</button><a class="qm-intro-direct" href="#" target="_blank" rel="noopener">直接開啟影片</a></div></div>'+
    '</div>'+
-   '<div class="qm-intro-footer"><h2><span class="qm-intro-slogan-line">把時間留給生意，</span><span class="qm-intro-slogan-line">把雜事留給排隊怪獸。</span></h2>'+
+   '<div class="qm-intro-footer"><h2><span class="qm-intro-slogan-line">把時間留給生意，</span><span class="qm-intro-slogan-line">把雜事留給候位怪獸。</span></h2>'+
    '<p>現場與線上同步叫號，預約、點餐集中管理。</p>'+
    '<div class="qm-intro-actions"><a href="./demo.html?role=merchant" class="qm-intro-action" data-qm-event="demo_click" data-qm-source="home">免費體驗店家端</a>'+
    '<button class="qm-intro-restart" type="button" hidden>重新播放</button></div></div></section>';
@@ -147,7 +147,7 @@
   overlay._emptyPreview=()=>{
    player.hidden=true;loading.hidden=true;playButton.hidden=true;
    soundButton.hidden=true;empty.hidden=false;
-   empty.querySelector("strong").textContent="排隊怪獸品牌影片";
+   empty.querySelector("strong").textContent="候位怪獸品牌影片";
    empty.querySelector("p").textContent="影片尚未提供，這是廣告版型的預覽。";
    empty.querySelector(".qm-intro-recovery").hidden=true;
   };

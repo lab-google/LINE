@@ -109,7 +109,7 @@ test("public board displays the saved merchant logo, brand color and platform at
  const theme=read("saas/monster-world.css");
  const migration=read("supabase/migrations/20261111103000_public_board_branding.sql");
  assert.match(board,/id="shop-logo"/);
- assert.match(board,/由排隊怪獸提供服務/);
+ assert.match(board,/由候位怪獸提供服務/);
  assert.match(script,/renderBoardBrand\(units\)/);
  assert.match(script,/--merchant-board-accent/);
  assert.match(theme,/Shop-powered queue board/);
