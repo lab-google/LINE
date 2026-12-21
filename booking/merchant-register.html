@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="line-saas-build" content="a3273202387cf45ab3efd45501163214b61a6299">
+<meta name="line-saas-build" content="f67129166e322782e4897ccd08e154795ca9f286">
 <script>
 /* Old recovery emails still point here. Preserve their one-time hash/code and
    redirect BEFORE merchant login, platform-admin routing or tenant RPCs run. */
@@ -9,15 +9,15 @@ if(new URLSearchParams(location.search).get("intent")==="recovery"){
   location.replace(new URL("./password-reset.html"+location.search+location.hash,location.href).href);
 }
 </script>
-<script defer src="./version-watch.js?build=a3273202387cf45ab3efd45501163214b61a6299"></script>
+<script defer src="./version-watch.js?build=f67129166e322782e4897ccd08e154795ca9f286"></script>
 <meta name="theme-color" content="#523B70">
-<title>店家與員工登入｜排隊怪獸</title>
-<meta name="description" content="排隊怪獸店家註冊與登入入口。餐廳、早餐店、診所、美髮美容及各類門市可建立管理帳號，設定 LINE 線上預約、排隊取號、即時叫號與線上點餐服務。">
+<title>店家與員工登入｜候位怪獸</title>
+<meta name="description" content="候位怪獸店家註冊與登入入口。餐廳、早餐店、診所、美髮美容及各類門市可建立管理帳號，設定 LINE 線上預約、排隊取號、即時叫號與線上點餐服務。">
 <link rel="canonical" href="https://lab-google.github.io/LINE/booking/merchant-register.html">
 
-<link rel="stylesheet" href="./assets/merchant-register/page-UO2V4VYY.css?build=a3273202387cf45ab3efd45501163214b61a6299">
-<link rel="stylesheet" href="./monster-world.css?build=a3273202387cf45ab3efd45501163214b61a6299"><link rel="stylesheet" href="./site-auth.css?build=a3273202387cf45ab3efd45501163214b61a6299"><link rel="stylesheet" href="./assets/marketing/shared-header-5NV4NEEM.css?build=a3273202387cf45ab3efd45501163214b61a6299"><script defer src="./assets/marketing/shared-header-NBQL3XKE.js?build=a3273202387cf45ab3efd45501163214b61a6299"></script><script defer src="./site-auth.js?build=a3273202387cf45ab3efd45501163214b61a6299"></script><link rel="icon" type="image/svg+xml" href="./monster-mascot.svg"><link rel="stylesheet" href="./assets/marketing/dual-portals-BXPI226D.css?build=a3273202387cf45ab3efd45501163214b61a6299">
-<script defer src="./assets/marketing/funnel-events-YUBY36HD.js?build=a3273202387cf45ab3efd45501163214b61a6299"></script><link rel="stylesheet" href="./assets/marketing/ui-simplified-AIM6DJNG.css?build=a3273202387cf45ab3efd45501163214b61a6299"><style>
+<link rel="stylesheet" href="./assets/merchant-register/page-UO2V4VYY.css?build=f67129166e322782e4897ccd08e154795ca9f286">
+<link rel="stylesheet" href="./monster-world.css?build=f67129166e322782e4897ccd08e154795ca9f286"><link rel="stylesheet" href="./site-auth.css?build=f67129166e322782e4897ccd08e154795ca9f286"><link rel="stylesheet" href="./assets/marketing/shared-header-5NV4NEEM.css?build=f67129166e322782e4897ccd08e154795ca9f286"><script defer src="./assets/marketing/shared-header-5PROZ447.js?build=f67129166e322782e4897ccd08e154795ca9f286"></script><script defer src="./site-auth.js?build=f67129166e322782e4897ccd08e154795ca9f286"></script><link rel="icon" type="image/svg+xml" href="./monster-mascot.svg"><link rel="stylesheet" href="./assets/marketing/dual-portals-BXPI226D.css?build=f67129166e322782e4897ccd08e154795ca9f286">
+<script defer src="./assets/marketing/funnel-events-YUBY36HD.js?build=f67129166e322782e4897ccd08e154795ca9f286"></script><link rel="stylesheet" href="./assets/marketing/ui-simplified-AIM6DJNG.css?build=f67129166e322782e4897ccd08e154795ca9f286"><style>
 body[data-monster-page="merchant-register"] .merchant-auth-guide{display:grid;gap:12px;margin-top:18px;text-align:left;max-width:100%;min-width:0}
 body[data-monster-page="merchant-register"] .merchant-auth-guide section{padding:0 0 12px;border-bottom:1px solid #dfcfe8;min-width:0}
 body[data-monster-page="merchant-register"] .merchant-auth-guide h2{font-size:18px;line-height:1.45;font-weight:800;color:var(--deep,#362849);margin:0 0 7px;text-align:left}
@@ -29,7 +29,7 @@ body[data-monster-page="merchant-register"] .merchant-auth-note a{display:inline
 @media(max-width:820px){body[data-monster-page="merchant-register"] .merchant-auth-guide{gap:13px;margin-top:15px}body[data-monster-page="merchant-register"] .merchant-auth-guide section{padding-bottom:12px}body[data-monster-page="merchant-register"] .merchant-auth-guide h2{font-size:17px}body[data-monster-page="merchant-register"] .merchant-auth-guide ul{font-size:14px}}
 </style><meta name="robots" content="noindex,follow">
 </head><body data-monster-page="merchant-register">
-<div id="marketing-header"><header class="qm-public-header" data-header-role="merchant"><div class="qm-public-inner"><a href="./home.html" class="qm-public-logo" aria-label="排隊怪獸店家版首頁"><img src="./monster-mascot.svg" alt="" width="60" height="60"><b>排隊怪獸</b><small class="qm-public-role" aria-hidden="true">店家版</small></a><nav class="qm-public-nav" aria-label="店家版導覽"><span><a href="./home.html#features">功能體驗</a><a href="./pro.html">進階功能</a><a href="./merchant-center.html">操作教學</a><a href="./customer.html">找店家</a></span><span class="qm-public-extra"></span></nav><nav class="qm-public-quicklinks" aria-label="快速操作"></nav><div id="site-auth-root" class="site-auth-slot qm-public-auth" aria-label="使用者登入狀態"><span class="site-auth-name" role="status">正在確認登入狀態</span></div><details class="qm-public-mobile"><summary>選單 <span aria-hidden="true">⌄</span></summary><div class="qm-public-menu"><button type="button" class="qm-public-close">關閉 ×</button><nav aria-label="店家版手機選單"><a href="./home.html#features">功能體驗</a><a href="./pro.html">進階功能</a><a href="./merchant-center.html">操作教學</a><a href="./customer.html">找店家</a><a href="./merchant-register.html?mode=signup" aria-current="page">免費建立店家</a></nav></div></details></div></header></div>
+<div id="marketing-header"><header class="qm-public-header" data-header-role="merchant"><div class="qm-public-inner"><a href="./home.html" class="qm-public-logo" aria-label="候位怪獸店家版首頁"><img src="./monster-mascot.svg" alt="" width="60" height="60"><b>候位怪獸</b><small class="qm-public-role" aria-hidden="true">店家版</small></a><nav class="qm-public-nav" aria-label="店家版導覽"><span><a href="./home.html#features">功能體驗</a><a href="./pro.html">進階功能</a><a href="./merchant-center.html">操作教學</a><a href="./customer.html">找店家</a></span><span class="qm-public-extra"></span></nav><nav class="qm-public-quicklinks" aria-label="快速操作"></nav><div id="site-auth-root" class="site-auth-slot qm-public-auth" aria-label="使用者登入狀態"><span class="site-auth-name" role="status">正在確認登入狀態</span></div><details class="qm-public-mobile"><summary>選單 <span aria-hidden="true">⌄</span></summary><div class="qm-public-menu"><button type="button" class="qm-public-close">關閉 ×</button><nav aria-label="店家版手機選單"><a href="./home.html#features">功能體驗</a><a href="./pro.html">進階功能</a><a href="./merchant-center.html">操作教學</a><a href="./customer.html">找店家</a><a href="./merchant-register.html?mode=signup" aria-current="page">免費建立店家</a></nav></div></details></div></header></div>
 <main>
 <section class="intro"><div id="demo-origin" class="demo-origin" hidden><strong id="demo-origin-title">建立你的店家</strong></div><h1>店家登入／註冊</h1>
 <p>輕鬆管理預約、叫號與點餐。</p>
@@ -89,4 +89,4 @@ body[data-monster-page="merchant-register"] .merchant-auth-note a{display:inline
 </div></div>
 <div id="message" role="status" aria-live="polite"></div>
 </section></main>
-<script type="module" src="./assets/merchant-register/main-GY5Y2WJ6.js?build=a3273202387cf45ab3efd45501163214b61a6299"></script><script defer src="./assets/demo/signup-conversion-XJ55SRGF.js?build=a3273202387cf45ab3efd45501163214b61a6299"></script></body></html>
+<script type="module" src="./assets/merchant-register/main-BCFR4PD5.js?build=f67129166e322782e4897ccd08e154795ca9f286"></script><script defer src="./assets/demo/signup-conversion-W4H4APEZ.js?build=f67129166e322782e4897ccd08e154795ca9f286"></script></body></html>
