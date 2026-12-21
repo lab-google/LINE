@@ -14,6 +14,9 @@ fs.mkdirSync(output, { recursive: true });
 
 const SITE = 'https://queue.monsterport.com';
 const legacyBases = [
+  'https://lab-google.github.io/LINE/queue-prod',
+  'https://lab-google.github.io/LINE/booking',
+  'https://lab-google.github.io/LINE/saas',
   'https://hub-google.github.io/LINE/queue-prod',
   'https://hub-google.github.io/LINE/booking',
   'https://hub-google.github.io/LINE/saas',
@@ -87,7 +90,7 @@ fs.writeFileSync(path.join(output, 'app.html'),
 
 // SEO is finalized here, at the production-only origin, not on the test site.
 // Cloudflare Pages serves extensionless HTML URLs. Include only public pages.
-const publicPages = ['home', 'for-merchants', 'for-customers', 'demo', 'directory', 'merchant-center', 'privacy', 'terms', 'video'];
+const publicPages = ['home', 'pro', 'for-merchants', 'for-customers', 'demo', 'directory', 'merchant-center', 'privacy', 'terms', 'video'];
 const canonicalUrl = (name) => SITE + (name === 'home' || name === 'index' ? '/' : '/' + name);
 const publishedPages = publicPages.filter(name => {
   const file = path.join(output, name + '.html');
@@ -110,15 +113,15 @@ for (const name of [...publishedPages, 'index']) {
       const schema = JSON.parse(raw);
       for (const item of schema['@graph'] || [schema]) {
         if (['WebSite','Organization','WebApplication','SoftwareApplication'].includes(item['@type'])) {
-          item.name = '排隊怪獸';
+          item.name = '候位怪獸';
           item.alternateName = 'Queue Monster';
         }
       }
       return '<script type="application/ld+json">' + JSON.stringify(schema, null, 2).replace(/</g,'\\u003c') + '</script>';
     });
-    html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>排隊怪獸｜LINE 排隊叫號、線上預約、線上點餐系統</title>');
-    html = html.replace(/<meta property="og:title" content="[^"]*">/i, '<meta property="og:title" content="排隊怪獸｜LINE 排隊叫號、線上預約、線上點餐系統">');
-    html = html.replace(/<meta name="twitter:title" content="[^"]*">/i, '<meta name="twitter:title" content="排隊怪獸｜LINE 排隊叫號、線上預約、線上點餐系統">');
+    html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>候位怪獸｜LINE 排隊叫號、線上預約、線上點餐系統</title>');
+    html = html.replace(/<meta property="og:title" content="[^"]*">/i, '<meta property="og:title" content="候位怪獸｜LINE 排隊叫號、線上預約、線上點餐系統">');
+    html = html.replace(/<meta name="twitter:title" content="[^"]*">/i, '<meta name="twitter:title" content="候位怪獸｜LINE 排隊叫號、線上預約、線上點餐系統">');
   }
   fs.writeFileSync(file, html, 'utf8');
 }
@@ -136,7 +139,7 @@ const guideData = [
   [
     "line-queue-system",
     "LINE 排隊叫號系統",
-    "店家透過排隊怪獸管理線上取號、現場候位、叫號及顧客進度，不必讓每位顧客一直站在櫃檯前。",
+    "店家透過候位怪獸管理線上取號、現場候位、叫號及顧客進度，不必讓每位顧客一直站在櫃檯前。",
     "店家先啟用候位與叫號，設定營業時間及服務窗口，將門市取號連結或 QR Code 放在櫃檯；顧客取號後查看自己的進度。店員從叫號管理處理下一位、指定叫號、過號及恢復。",
     "現場看板可全螢幕顯示號碼；顧客可在手機查看進度。LINE 通知須依店家的授權與通知設定開啟，不保證每則通知都能送達。",
     "repair"
@@ -144,7 +147,7 @@ const guideData = [
   [
     "restaurant-queue-system",
     "餐廳候位與排隊系統",
-    "餐廳、火鍋店及小吃店可用排隊怪獸讓客人依店家規則登記候位，並查看前方組數及目前叫號進度。",
+    "餐廳、火鍋店及小吃店可用候位怪獸讓客人依店家規則登記候位，並查看前方組數及目前叫號進度。",
     "開啟門市候位功能，設定營業排程及服務規則，提供取號入口。尖峰時由店員處理叫號、到場及過號，避免口頭重複詢問。若有預約服務，可另外設定時段及名額。",
     "候位不等於保證入座時間；實際進度以店家的叫號及現場安排為準。",
     "repair"
@@ -152,7 +155,7 @@ const guideData = [
   [
     "clinic-queue-system",
     "診所預約與叫號系統",
-    "排隊怪獸支援診所依不同診間或服務場次設定預約與取號，讓候位進度按場次管理。",
+    "候位怪獸支援診所依不同診間或服務場次設定預約與取號，讓候位進度按場次管理。",
     "店家建立診間與服務時段，設定預約名額。顧客選擇適合的場次；到店後由店員報到及管理候位。各診間的叫號看板可以分別呈現進度。",
     "本系統用於預約、候位與門市服務管理，不是電子病歷、醫療診斷或急診分流系統；看板應避免呈現不必要的個資。",
     "clinic"
@@ -160,7 +163,7 @@ const guideData = [
   [
     "online-order-pickup",
     "早餐店線上點餐與預約取餐",
-    "排隊怪獸讓早餐店及外帶餐飲提供線上點餐、指定取餐時段及取餐進度查詢。",
+    "候位怪獸讓早餐店及外帶餐飲提供線上點餐、指定取餐時段及取餐進度查詢。",
     "店家建立菜單、價格及規格，設定可取餐時間與容量。顧客選擇品項及取餐時間並確認訂單；店員在接單後依製作、待取、取走等狀態處理。",
     "可搭配取餐看板讓顧客查看進度；實際供應品項、付款方式、取消及取餐時間依店家設定與確認結果。",
     "breakfast"
@@ -168,17 +171,17 @@ const guideData = [
   [
     "salon-booking-system",
     "美髮美容線上預約系統",
-    "美髮、美甲及美容店家可用排隊怪獸管理預約日期、服務人員、時段及名額。",
+    "美髮、美甲及美容店家可用候位怪獸管理預約日期、服務人員、時段及名額。",
     "店家先建立服務項目及服務人員，設定營業時間、服務長度及休息時段。顧客選擇服務和可預約時段，確認資料後送出；店員可在預約管理查看並處理報到。",
     "顧客是否能改期、取消或選擇特定人員，以店家的服務與預約設定為準。",
     "salon"
   ],
   [
     "about-queue-monster",
-    "排隊怪獸（Queue Monster）是什麼？",
-    "排隊怪獸是 MonsterPort 的門市營運工具，提供 LINE 線上預約、候位取號、叫號看板、線上點餐及預約取餐。",
+    "候位怪獸（Queue Monster）是什麼？",
+    "候位怪獸是 MonsterPort 的門市營運工具，提供 LINE 線上預約、候位取號、叫號看板、線上點餐及預約取餐。",
     "店家可從官方網站建立帳號、設定門市及營業規則，再將公開服務連結提供給顧客。顧客可使用門市提供的入口預約、取號、點餐及查看進度；網站另提供使用模擬資料的操作體驗。",
-    "排隊怪獸為獨立服務，非 LINE 官方產品。功能依店家設定及 LINE 授權而定，正式網址為 https://queue.monsterport.com/。",
+    "候位怪獸為獨立服務，非 LINE 官方產品。功能依店家設定及 LINE 授權而定，正式網址為 https://queue.monsterport.com/。",
     ""
   ]
 ];
@@ -187,14 +190,14 @@ const guideLinks = guideData.map(([slug,title]) => '<li><a href="/'+slug+'">'+es
 for (const [slug,title,description,steps,limits,scene] of guideData) {
   const url = SITE + '/' + slug;
   const demo = scene ? '/demo.html?scene='+scene+'&role=merchant' : '/demo.html?role=merchant';
-  const pageTitle = title + '｜排隊怪獸';
+  const pageTitle = title + '｜候位怪獸';
   const schema = {'@context':'https://schema.org','@type':'WebPage','name':pageTitle,'description':description,'url':url,'inLanguage':'zh-Hant-TW','isPartOf':{'@id':SITE+'/#website'}};
   const html = '<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
     '<title>'+escapeHtml(pageTitle)+'</title><meta name="description" content="'+escapeHtml(description)+'"><meta name="robots" content="index,follow">'+
-    '<link rel="canonical" href="'+url+'"><link rel="icon" type="image/svg+xml" href="/monster-mascot.svg"><meta property="og:site_name" content="排隊怪獸"><meta property="og:type" content="website"><meta property="og:title" content="'+escapeHtml(pageTitle)+'"><meta property="og:description" content="'+escapeHtml(description)+'"><meta property="og:url" content="'+url+'"><meta property="og:image" content="'+SITE+'/pwa-icon-512.png">'+
+    '<link rel="canonical" href="'+url+'"><link rel="icon" type="image/svg+xml" href="/monster-mascot.svg"><meta property="og:site_name" content="候位怪獸"><meta property="og:locale" content="zh_TW"><meta property="og:type" content="website"><meta property="og:title" content="'+escapeHtml(pageTitle)+'"><meta property="og:description" content="'+escapeHtml(description)+'"><meta property="og:url" content="'+url+'"><meta property="og:image" content="'+SITE+'/pwa-icon-512.png"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="'+escapeHtml(pageTitle)+'"><meta name="twitter:description" content="'+escapeHtml(description)+'">'+
     '<script type="application/ld+json">'+JSON.stringify(schema).replace(/</g,'\\u003c')+'</script>'+
     '<style>*,*::before,*::after{box-sizing:border-box}body{margin:0;background:#faf7fc;color:#28222d;font:16px/1.8 system-ui,sans-serif}header,main,footer{max-width:840px;margin:auto;padding:20px}header{display:flex;align-items:center;gap:12px;border-bottom:1px solid #ddd3e5}header img{width:40px;height:40px}a{color:#583069}h1{line-height:1.35;font-size:clamp(28px,5vw,40px)}h2{font-size:22px;margin-top:28px}.cta{display:inline-block;background:#462b52;color:white;padding:10px 18px;border-radius:10px;text-decoration:none}nav ul{padding-left:22px}footer{border-top:1px solid #ddd3e5;font-size:14px}</style></head>'+
-    '<body><header><img src="/monster-mascot.svg" alt=""><a href="/"><strong>排隊怪獸 Queue Monster</strong></a></header><main><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(description)+'</p><h2>如何使用？</h2><p>'+escapeHtml(steps)+'</p><h2>使用前要注意什麼？</h2><p>'+escapeHtml(limits)+'</p><p><a class="cta" href="'+escapeHtml(demo)+'">體驗實際功能（模擬資料）</a>　<a href="/merchant-center.html">查看操作教學</a></p><nav aria-label="功能與應用指南"><h2>其他功能與應用</h2><ul>'+guideLinks+'</ul></nav></main><footer><a href="/">排隊怪獸官方首頁</a> · <a href="/privacy.html">隱私權</a> · <a href="/terms.html">服務條款</a> · <a href="https://monsterport.com/">MonsterPort</a></footer></body></html>';
+    '<body><header><img src="/monster-mascot.svg" alt=""><a href="/"><strong>候位怪獸 Queue Monster</strong></a></header><main><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(description)+'</p><h2>如何使用？</h2><p>'+escapeHtml(steps)+'</p><h2>使用前要注意什麼？</h2><p>'+escapeHtml(limits)+'</p><p><a class="cta" href="'+escapeHtml(demo)+'">體驗實際功能（模擬資料）</a>　<a href="/merchant-center.html">查看操作教學</a></p><nav aria-label="功能與應用指南"><h2>其他功能與應用</h2><ul>'+guideLinks+'</ul></nav></main><footer><a href="/">候位怪獸官方首頁</a> · <a href="/privacy.html">隱私權</a> · <a href="/terms.html">服務條款</a> · <a href="https://monsterport.com/">MonsterPort</a></footer></body></html>';
   if (fs.existsSync(path.join(output, slug+'.html'))) throw new Error('Guide path collision: '+slug);
   fs.writeFileSync(path.join(output, slug+'.html'), html, 'utf8');
   publishedPages.push(slug);
@@ -203,7 +206,7 @@ for (const name of ['index','home']) {
   const file = path.join(output,name+'.html');
   const html = fs.readFileSync(file,'utf8');
   if (!/<\/main>/i.test(html)) throw new Error('Missing homepage main');
-  const links = '<nav aria-label="排隊怪獸功能與產業指南" style="max-width:1100px;margin:32px auto;padding:16px 20px"><h2>排隊怪獸功能與產業指南</h2><ul style="display:flex;flex-wrap:wrap;gap:10px 24px;padding-left:20px">'+guideLinks+'</ul></nav>';
+  const links = '<nav aria-label="候位怪獸功能與產業指南" style="max-width:1100px;margin:32px auto;padding:16px 20px"><h2>候位怪獸功能與產業指南</h2><ul style="display:flex;flex-wrap:wrap;gap:10px 24px;padding-left:20px">'+guideLinks+'</ul></nav>';
   fs.writeFileSync(file,html.replace(/<\/main>/i,links+'</main>'),'utf8');
 }
 
