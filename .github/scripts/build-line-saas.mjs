@@ -9,7 +9,7 @@ const sha = (process.env.GITHUB_SHA || "").trim();
 if (!/^[0-9a-f]{40}$/i.test(sha)) throw Error("GITHUB_SHA must be the deployment commit SHA");
 const src = path.resolve("QueueMonster/saas");
 const dest = path.resolve(process.argv[2] || "line-saas-dist");
-const pages = ["index.html", "template.html", "home.html", "video.html", "for-merchants.html", "for-customers.html", "merchant.html", "customer.html", "demo.html", "board.html", "queue-preview.html", "pickup-board.html", "directory.html", "my-records.html", "merchant-register.html", "password-reset.html", "platform-login.html", "merchant-center.html", "privacy.html", "terms.html"];
+const pages = ["index.html", "template.html", "home.html", "pro.html", "video.html", "for-merchants.html", "for-customers.html", "merchant.html", "customer.html", "demo.html", "board.html", "queue-preview.html", "pickup-board.html", "directory.html", "my-records.html", "merchant-register.html", "password-reset.html", "platform-login.html", "merchant-center.html", "privacy.html", "terms.html"];
 const placeholder = "__LINE_SAAS_BUILD__";
 // Test stays on GitHub Pages; a later approved release can swap crawlable origins.
 const webOrigin=(process.env.QUEUE_MONSTER_SITE_URL||"https://lab-google.github.io/LINE/booking").replace(/\/$/,"");
@@ -19,7 +19,7 @@ const frontendPages=await buildFrontend(src,dest,pages);
 for (const name of pages) {
   let html = frontendPages.get(name);
   // Fixed pages have known roles. Index is intentionally query-dependent.
-  const merchantPages=new Set(["home.html","for-merchants.html","merchant.html","merchant-center.html","merchant-register.html","platform-login.html"]);
+  const merchantPages=new Set(["pro.html","home.html","for-merchants.html","merchant.html","merchant-center.html","merchant-register.html","platform-login.html"]);
   if(name!=="index.html"&&name!=="demo.html"&&html.includes('id="marketing-header"')){
     const marker=/<div id="marketing-header">\s*(?:<a\b[^>]*>[\s\S]*?<\/a>)?\s*<\/div>/;
     if(marker.test(html))html=html.replace(marker,'<div id="marketing-header">'+renderPublicHeader(name,merchantPages.has(name))+'</div>');

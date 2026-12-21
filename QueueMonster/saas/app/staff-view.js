@@ -51,7 +51,7 @@ export function renderStaffWorkspace(previewPickupHistory=null,previewSalonNoSho
  nav("叫號管理","queue",staffState.staffTab,"staff")+nav("取餐訂單","orders",staffState.staffTab,"staff")+nav("預約日曆","calendar",staffState.staffTab,"staff")+
  '<div class="staff-side-label">營運管理</div>'+
  nav("營運分析","analytics",staffState.staffTab,"staff")+nav("顧客管理","customers",staffState.staffTab,"staff")+
- nav("員工管理","members",staffState.staffTab,"staff")+nav("設定","settings",staffState.staffTab,"staff")+ '<div class="staff-side-label">使用支援</div><a class="side-item guide-link" href="./merchant-center.html#guide">操作說明 ↗</a>';
+ nav("員工管理","members",staffState.staffTab,"staff")+nav("設定","settings",staffState.staffTab,"staff")+ '<div class="staff-side-label">使用支援</div><a class="side-item guide-link" href="./merchant-center.html#guide">操作說明 ↗</a>'+(isManager?'<a class="side-item guide-link" href="./pro.html">升級 Pro ↗</a>':"");
  let html=(["bookings","queue"].includes(staffState.staffTab)?
   '<div class="staff-context-bar staff-context-compact"><div class="staff-history-controls">'+
   '<label for="staff-history-days">歷史紀錄</label><select class="field" id="staff-history-days" aria-label="已處理紀錄範圍">'+

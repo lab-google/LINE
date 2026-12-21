@@ -2,6 +2,7 @@
 export function renderPublicHeader(page,merchant){
  const merchantItems=[
    ["功能體驗","./home.html#features",""],
+   ["進階功能","./pro.html","pro.html"],
    ["操作教學","./merchant-center.html","merchant-center.html"],
    ["找店家","./customer.html","customer.html"]
  ];

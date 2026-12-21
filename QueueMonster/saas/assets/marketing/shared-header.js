@@ -2,14 +2,15 @@ import {renderPublicHeader} from './header-template.mjs';
 /* Role-aware header for QueueMonster public pages; merchant and customer share one platform. */
 (()=>{
  const mount=document.getElementById("marketing-header");if(!mount)return;
- const page=location.pathname.split("/").pop();
+ const page=location.pathname.split("/").pop()==="pro"?"pro.html":location.pathname.split("/").pop();
  const params=new URLSearchParams(location.search);
- const merchantPages=new Set(["home.html","for-merchants.html","merchant.html","merchant-center.html","merchant-register.html","platform-login.html"]);
+ const merchantPages=new Set(["pro.html","home.html","for-merchants.html","merchant.html","merchant-center.html","merchant-register.html","platform-login.html"]);
  const merchant=merchantPages.has(page)||
    (page==="demo.html"&&params.get("role")!=="customer")||
    ((page===""||page==="index.html")&&(["staff","platform"].includes(params.getAll("view").at(-1))||(location.hostname==="queue.monsterport.com"&&!params.has("view")&&!params.has("merchant"))));
  const merchantItems=[
    ["功能體驗","./home.html#features",""],
+   ["進階功能","./pro.html","pro.html"],
    ["操作教學","./merchant-center.html","merchant-center.html"],
    ["找店家","./customer.html","customer.html"]
  ];
