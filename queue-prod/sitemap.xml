@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://queue.monsterport.com/home.html</loc></url>
-  <url><loc>https://queue.monsterport.com/video.html</loc></url>
-  <url><loc>https://queue.monsterport.com/merchant.html</loc></url>
-  <url><loc>https://queue.monsterport.com/customer.html</loc></url>
-  <url><loc>https://queue.monsterport.com/directory.html</loc></url>
-  <url><loc>https://queue.monsterport.com/my-records.html</loc></url>
-  <url><loc>https://queue.monsterport.com/merchant-center.html</loc></url>
-  <url><loc>https://queue.monsterport.com/merchant-register.html</loc></url>
-  <url><loc>https://queue.monsterport.com/privacy.html</loc></url>
-  <url><loc>https://queue.monsterport.com/terms.html</loc></url>
+  <url><loc>https://queue.monsterport.com/home.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://queue.monsterport.com/pro.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://queue.monsterport.com/video.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://queue.monsterport.com/merchant.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://queue.monsterport.com/customer.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://queue.monsterport.com/directory.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://queue.monsterport.com/my-records.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://queue.monsterport.com/merchant-center.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://queue.monsterport.com/merchant-register.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://queue.monsterport.com/privacy.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://queue.monsterport.com/terms.html</loc><lastmod>2026-12-21</lastmod></url>
 </urlset>

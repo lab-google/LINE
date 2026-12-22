@@ -114,7 +114,7 @@ for (const name of [...publishedPages, 'index']) {
       for (const item of schema['@graph'] || [schema]) {
         if (['WebSite','Organization','WebApplication','SoftwareApplication'].includes(item['@type'])) {
           item.name = '候位怪獸';
-          item.alternateName = 'Queue Monster';
+          item.alternateName = ['Queue Monster', '排隊怪獸'];
         }
       }
       return '<script type="application/ld+json">' + JSON.stringify(schema, null, 2).replace(/</g,'\\u003c') + '</script>';
@@ -191,10 +191,16 @@ for (const [slug,title,description,steps,limits,scene] of guideData) {
   const url = SITE + '/' + slug;
   const demo = scene ? '/demo.html?scene='+scene+'&role=merchant' : '/demo.html?role=merchant';
   const pageTitle = title + '｜候位怪獸';
-  const schema = {'@context':'https://schema.org','@type':'WebPage','name':pageTitle,'description':description,'url':url,'inLanguage':'zh-Hant-TW','isPartOf':{'@id':SITE+'/#website'}};
-  const html = '<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
+  const schema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {'@type':'WebPage','name':pageTitle,'description':description,'url':url,'inLanguage':'zh-Hant-TW','isPartOf':{'@id':SITE+'/#website'}},
+      {'@type':'BreadcrumbList','itemListElement':[{'@type':'ListItem','position':1,'name':'候位怪獸','item':SITE+'/'},{'@type':'ListItem','position':2,'name':title,'item':url}]}
+    ]
+  };
+  const html = '<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#462B52">'+
     '<title>'+escapeHtml(pageTitle)+'</title><meta name="description" content="'+escapeHtml(description)+'"><meta name="robots" content="index,follow">'+
-    '<link rel="canonical" href="'+url+'"><link rel="icon" type="image/svg+xml" href="/monster-mascot.svg"><meta property="og:site_name" content="候位怪獸"><meta property="og:locale" content="zh_TW"><meta property="og:type" content="website"><meta property="og:title" content="'+escapeHtml(pageTitle)+'"><meta property="og:description" content="'+escapeHtml(description)+'"><meta property="og:url" content="'+url+'"><meta property="og:image" content="'+SITE+'/pwa-icon-512.png"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="'+escapeHtml(pageTitle)+'"><meta name="twitter:description" content="'+escapeHtml(description)+'">'+
+    '<link rel="canonical" href="'+url+'"><link rel="icon" type="image/svg+xml" href="/monster-mascot.svg"><link rel="icon" type="image/png" sizes="192x192" href="/pwa-icon-192.png"><link rel="apple-touch-icon" href="/pwa-icon-192.png"><meta property="og:site_name" content="候位怪獸"><meta property="og:locale" content="zh_TW"><meta property="og:type" content="website"><meta property="og:title" content="'+escapeHtml(pageTitle)+'"><meta property="og:description" content="'+escapeHtml(description)+'"><meta property="og:url" content="'+url+'"><meta property="og:image" content="'+SITE+'/assets/videos/intro-og.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="'+escapeHtml(pageTitle)+'"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="'+escapeHtml(pageTitle)+'"><meta name="twitter:description" content="'+escapeHtml(description)+'"><meta name="twitter:image" content="'+SITE+'/assets/videos/intro-og.jpg">'+
     '<script type="application/ld+json">'+JSON.stringify(schema).replace(/</g,'\\u003c')+'</script>'+
     '<style>*,*::before,*::after{box-sizing:border-box}body{margin:0;background:#faf7fc;color:#28222d;font:16px/1.8 system-ui,sans-serif}header,main,footer{max-width:840px;margin:auto;padding:20px}header{display:flex;align-items:center;gap:12px;border-bottom:1px solid #ddd3e5}header img{width:40px;height:40px}a{color:#583069}h1{line-height:1.35;font-size:clamp(28px,5vw,40px)}h2{font-size:22px;margin-top:28px}.cta{display:inline-block;background:#462b52;color:white;padding:10px 18px;border-radius:10px;text-decoration:none}nav ul{padding-left:22px}footer{border-top:1px solid #ddd3e5;font-size:14px}</style></head>'+
     '<body><header><img src="/monster-mascot.svg" alt=""><a href="/"><strong>候位怪獸 Queue Monster</strong></a></header><main><h1>'+escapeHtml(title)+'</h1><p>'+escapeHtml(description)+'</p><h2>如何使用？</h2><p>'+escapeHtml(steps)+'</p><h2>使用前要注意什麼？</h2><p>'+escapeHtml(limits)+'</p><p><a class="cta" href="'+escapeHtml(demo)+'">體驗實際功能（模擬資料）</a>　<a href="/merchant-center.html">查看操作教學</a></p><nav aria-label="功能與應用指南"><h2>其他功能與應用</h2><ul>'+guideLinks+'</ul></nav></main><footer><a href="/">候位怪獸官方首頁</a> · <a href="/privacy.html">隱私權</a> · <a href="/terms.html">服務條款</a> · <a href="https://monsterport.com/">MonsterPort</a></footer></body></html>';
@@ -212,8 +218,9 @@ for (const name of ['index','home']) {
 
 const robots = 'User-agent: *\nAllow: /\nSitemap: ' + SITE + '/sitemap.xml\n';
 fs.writeFileSync(path.join(output, 'robots.txt'), robots);
+const lastmod = new Date().toISOString().slice(0, 10);
 const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-  publishedPages.map(name => '  <url><loc>' + canonicalUrl(name) + '</loc></url>').join('\n') + '\n</urlset>\n';
+  publishedPages.map(name => '  <url><loc>' + canonicalUrl(name) + '</loc><lastmod>' + lastmod + '</lastmod></url>').join('\n') + '\n</urlset>\n';
 fs.writeFileSync(path.join(output, 'sitemap.xml'), sitemap);
 for (const name of publishedPages) {
   const file = path.join(output, name+'.html');

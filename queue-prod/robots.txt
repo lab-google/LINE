@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://lab-google.github.io/LINE/booking/sitemap.xml
+Sitemap: https://queue.monsterport.com/sitemap.xml
