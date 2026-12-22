@@ -10,8 +10,9 @@
 
    `https://unapiwajmgqqtdkixaab.supabase.co/auth/v1/callback`
 
-5. 如 Google 控制台要求 **Authorized JavaScript origins**，填入：
+5. 如 Google 控制台要求 **Authorized JavaScript origins**，同時填入正式站與測試站：
 
+   `https://queue.monsterport.com`
    `https://lab-google.github.io`
 
 6. 僅要求登入所需的基本個人資訊，避免額外資料存取權限。

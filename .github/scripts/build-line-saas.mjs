@@ -103,6 +103,8 @@ await copyFile(path.join(src, "robots.txt"), path.join(dest, "robots.txt"));
 if(webOrigin!=="https://lab-google.github.io/LINE/booking"){
  const sitemap=await readFile(path.join(dest,"sitemap.xml"),"utf8");
  await writeFile(path.join(dest,"sitemap.xml"),sitemap.replaceAll("https://lab-google.github.io/LINE/booking",webOrigin),"utf8");
+ const robots=await readFile(path.join(dest,"robots.txt"),"utf8");
+ await writeFile(path.join(dest,"robots.txt"),robots.replaceAll("https://lab-google.github.io/LINE/booking",webOrigin),"utf8");
 }
 await copyFile(path.join(src, "offline.html"), path.join(dest, "offline.html"));
 const offlineHtml=await readFile(path.join(dest,"offline.html"),"utf8");

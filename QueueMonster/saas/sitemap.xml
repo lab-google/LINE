@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://lab-google.github.io/LINE/booking/home.html</loc></url>
-  <url><loc>https://lab-google.github.io/LINE/booking/video.html</loc></url>
-  <url><loc>https://lab-google.github.io/LINE/booking/merchant.html</loc></url>
-  <url><loc>https://lab-google.github.io/LINE/booking/customer.html</loc></url>
-  <url><loc>https://lab-google.github.io/LINE/booking/directory.html</loc></url>
-  <url><loc>https://lab-google.github.io/LINE/booking/my-records.html</loc></url>
-  <url><loc>https://lab-google.github.io/LINE/booking/merchant-center.html</loc></url>
-  <url><loc>https://lab-google.github.io/LINE/booking/merchant-register.html</loc></url>
-  <url><loc>https://lab-google.github.io/LINE/booking/privacy.html</loc></url>
-  <url><loc>https://lab-google.github.io/LINE/booking/terms.html</loc></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/home.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/pro.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/video.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/merchant.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/customer.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/directory.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/my-records.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/merchant-center.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/merchant-register.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/privacy.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://lab-google.github.io/LINE/booking/terms.html</loc><lastmod>2026-12-21</lastmod></url>
 </urlset>

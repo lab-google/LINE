@@ -360,7 +360,7 @@ function render(){
  '<div class="mobile-screen-heading"><div class="mobile-section-eyebrow">'+(role==="customer"?"CUSTOMER EXPERIENCE":"MERCHANT OPERATIONS")+'</div><h2>'+esc(modeName)+'</h2><p>'+(role==="customer"?"即時模擬體驗 · 不需登入":"資料同步演示 · 所有狀態可修正")+'</p></div>'+
  '<div class="layout '+(role==="customer"?"customer-layout":"merchant-layout")+'"><section class="content">'+
  (newNotice?'<div class="notice" role="status">'+esc(newNotice)+'</div>':'')+body+
- '<div class="customer-platform-credit">由 <a href="./home.html">候位怪獸 Queuing Monster</a> 提供</div></section></div>'+
+ '<div class="customer-platform-credit">由 <a href="./home.html">候位怪獸 Queue Monster</a> 提供</div></section></div>'+
  '<nav class="mobile-bottom-nav" aria-label="'+(role==="customer"?"顧客功能":"店家功能")+'">'+nav()+'</nav>';
 
  if(lastViewSignature===viewSignature&&$("root")?.querySelector){const scroller=$("root").querySelector(".content");if(scroller)scroller.scrollTop=prevScroll;}

@@ -19,11 +19,13 @@
   <meta property="og:url" content="https://lab-google.github.io/LINE/booking/home.html">
   <meta property="og:image" content="https://lab-google.github.io/LINE/booking/assets/videos/intro-og.jpg">
   <meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="候位怪獸品牌圖示">
+  <meta property="og:image:alt" content="候位怪獸｜LINE 排隊叫號、線上預約、線上點餐系統">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="候位怪獸｜LINE 排隊叫號、線上預約、線上點餐系統">
   <meta name="twitter:description" content="把時間留給生意，把雜事留給候位怪獸。同步叫號、全螢幕看板、提前預約與點餐。">
   <meta name="twitter:image" content="https://lab-google.github.io/LINE/booking/assets/videos/intro-og.jpg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./pwa-icon-192.png">
+  <link rel="apple-touch-icon" href="./pwa-icon-192.png">
   <title>候位怪獸｜LINE 排隊叫號、線上預約、線上點餐系統</title>
   <script type="application/ld+json">
 {
@@ -33,16 +35,28 @@
       "@type": "Organization",
       "@id": "https://lab-google.github.io/LINE/booking/home.html#organization",
       "name": "候位怪獸",
-      "alternateName": "Queuing Monster",
+      "alternateName": ["Queue Monster", "排隊怪獸"],
       "url": "https://lab-google.github.io/LINE/booking/home.html",
-      "logo": "https://lab-google.github.io/LINE/booking/pwa-icon-512.png"
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://lab-google.github.io/LINE/booking/pwa-icon-512.png",
+        "width": 512,
+        "height": 512
+      },
+      "email": "monsterport.com@gmail.com",
+      "parentOrganization": {
+        "@type": "Organization",
+        "name": "MonsterPort",
+        "url": "https://monsterport.com/"
+      }
     },
     {
       "@type": "WebSite",
       "@id": "https://lab-google.github.io/LINE/booking/home.html#website",
-      "name": "候位怪獸｜Queuing Monster",
+      "name": "候位怪獸",
+      "alternateName": ["Queue Monster", "排隊怪獸"],
       "url": "https://lab-google.github.io/LINE/booking/home.html",
-      "inLanguage": "zh-Hant",
+      "inLanguage": "zh-Hant-TW",
       "publisher": {
         "@id": "https://lab-google.github.io/LINE/booking/home.html#organization"
       }
@@ -51,12 +65,19 @@
       "@type": "WebApplication",
       "@id": "https://lab-google.github.io/LINE/booking/home.html#app",
       "name": "候位怪獸",
-      "alternateName": "Queuing Monster",
+      "alternateName": ["Queue Monster", "排隊怪獸"],
       "url": "https://lab-google.github.io/LINE/booking/home.html",
-      "inLanguage": "zh-Hant",
+      "image": "https://lab-google.github.io/LINE/booking/assets/videos/intro-og.jpg",
+      "inLanguage": "zh-Hant-TW",
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web",
       "description": "提供台灣門市線上預約、現場取號、即時叫號、線上點餐及預約取餐的網頁管理工具。",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "TWD",
+        "description": "免費建立店家並使用基本預約、叫號與點餐功能；另規劃 Pro 進階方案。"
+      },
       "featureList": [
         "LINE 線上預約、預約時段及人數管理",
         "餐廳與小吃店現場候位、排隊取號、叫號進度查詢",
@@ -68,6 +89,45 @@
       "provider": {
         "@id": "https://lab-google.github.io/LINE/booking/home.html#organization"
       }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://lab-google.github.io/LINE/booking/home.html#faq",
+      "inLanguage": "zh-Hant-TW",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "可以只用叫號，不開放預約或點餐嗎？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以。預約、叫號和點餐可依實際營運需求個別啟用。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "需要另外購買設備嗎？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "不需要專用叫號機。現有電視、平板或電腦開啟全螢幕叫號看板網頁即可。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "可以免費使用嗎？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以免費建立店家並使用目前開放的服務。LINE 通知費用依店家自己的官方帳號方案而定。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "沒有 LINE 官方帳號也能用嗎？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "網頁預約、取號與看板等基本功能仍可使用；LINE 主動推播須由店家綁定自己的 LINE 官方帳號，平台不代發通知。"
+          }
+        }
+      ]
     }
   ]
 }
