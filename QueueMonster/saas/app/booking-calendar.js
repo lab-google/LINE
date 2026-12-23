@@ -51,7 +51,7 @@ export function calendarShiftAnchor(mode,anchor,step){
  return d.toISOString().slice(0,10);
 }
 
-export function bookingCalendarPanel(previewCalendar=null){
+export function bookingCalendarPanel(previewCalendar=null,desk=null){
  const period=calendarPeriod(calendarState.calendarMode,calendarState.calendarAnchor);
  const sameData=calendarState.calendarDataKey===calendarBookingKey(period,calendarState.calendarStatus,previewCalendar?.unitId)&&calendarState.calendarTenant===routeState.slug;
  const data=sameData?calendarState.calendarResult:null;
@@ -75,7 +75,7 @@ export function bookingCalendarPanel(previewCalendar=null){
     [["ALL","全部狀態"],["CONFIRMED","已預約"],["CHECKED_IN","已報到"],["COMPLETED","已完成"],["CANCELLED","已取消"],["NO_SHOW","未到"]].map(([v,label])=>
       '<option value="'+v+'" '+(calendarState.calendarStatus===v?"selected":"")+'>'+label+'</option>').join("")+
   '</select></div>'+unitFilter+'</div>'+
-  '<h3 class="booking-calendar-title">'+esc(period.title)+'</h3>';
+  '<h3 class="booking-calendar-title" tabindex="-1">'+esc(period.title)+'</h3>';
  const totals=data?(data.daily||[]).reduce((a,x)=>({
    count:a.count+Number(x.total||0),people:a.people+Number(x.booked_people||0),
    confirmed:a.confirmed+Number(x.confirmed||0),checked:a.checked+Number(x.checked_in||0)
@@ -115,13 +115,17 @@ export function bookingCalendarPanel(previewCalendar=null){
  else{
   const entries=(data.items||[]).map(x=>{
    const destination=previewCalendar?bookingDestination(x):"";
+   const actionState=desk?.stateFor(x);
+   const action=actionState==="ready"?'<div class="staff-actionbar">'+btn("處理預約 "+esc(x.number||"—"),"open-calendar-booking","outline",'data-id="'+esc(x.id)+'"')+'</div>':
+    actionState==="changed"?'<p class="staff-help">這筆預約的時段、人數或狀態已變動，請回預約管理核對最新紀錄。</p>':
+    actionState==="unavailable"?'<p class="staff-help">此筆未列在目前可處理的預約中，僅供日曆查閱。</p>':"";
    return '<article class="staff-record"><div class="staff-record-head"><div>'+
     '<strong>'+esc(x.day)+' '+esc(x.time)+' ・ '+esc(x.number||"—")+'</strong>'+
     (destination?'<div class="small" data-calendar-destination>服務窗口／場次：'+esc(destination)+'</div>':"")+
     '<div class="small">'+esc(x.name||"")+" ・ "+esc(x.party||0)+' 位</div>'+
   '<div class="small">聯絡電話：'+(x.phone?'<a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a>':'尚未提供')+'</div>'+
     '<div class="small">編號批次 '+esc(x.round??"—")+' ・ '+esc(x.reference_code||"—")+'</div>'+
-    selectedItemsHtml(x.selected_items)+'</div>'+tag(x.status)+'</div></article>';
+    selectedItemsHtml(x.selected_items)+action+'</div>'+tag(x.status)+'</div></article>';
   }).join("");
   const total=Number(data.total||0);
   const pages=Math.max(1,Math.ceil(total/100));

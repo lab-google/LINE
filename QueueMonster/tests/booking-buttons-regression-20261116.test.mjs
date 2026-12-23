@@ -1,3 +1,4 @@
+import {leaveCalendarDesk} from "../saas/app/calendar-desk.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -82,7 +83,7 @@ test("all customer and staff sidebar navigation actions repaint immediately and 
    const queueState={progressTicketId:"ticket"};
    const crossStoreState={crossCurrentStore:true};
    const bookingState={manageKind:"reservation",manageItem:"id",manageMode:"edit"};
-   const deps={document,feedbackState,routeState,customerState,staffState,queueState,crossStoreState,bookingState,location,history,
+   const deps={document,feedbackState,routeState,customerState,staffState,queueState,crossStoreState,bookingState,location,history,leaveCalendarDesk,
      stopQueueRealtime:()=>calls.push("stopQueueRealtime"),stopCrossQueueRealtime:()=>calls.push("stopCrossQueueRealtime"),
      render:()=>calls.push("render"),load:async()=>{calls.push("load");},
      taipei:()=>"2026-11-16",searchHistoricalBookings:async()=>{calls.push("searchHistoricalBookings");}};

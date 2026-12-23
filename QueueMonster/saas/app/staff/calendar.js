@@ -3,8 +3,8 @@ import {routeState} from "../state/routeState.js";
 import {calendarState} from "../state/calendarState.js";
 import {box,btn,esc,stat} from "../shared-ui.js";
 
-export function renderStaffCalendar({html,previewCalendar}){
- html+=bookingCalendarPanel(previewCalendar);
+export function renderStaffCalendar({html,previewCalendar,desk=null}){
+ html+=bookingCalendarPanel(previewCalendar,desk);
  const {start,end}=calendarPeriod(calendarState.calendarMode,calendarState.calendarAnchor);
  const sameScope=calendarState.pickupCalendarTenant===routeState.slug&&calendarState.pickupCalendarPeriod===start+"/"+end;
  const data=sameScope?calendarState.pickupCalendarResult:null;

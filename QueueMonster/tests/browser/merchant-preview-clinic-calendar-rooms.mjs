@@ -121,9 +121,19 @@ try{
    };
    await openReceipt("P003");
    await page.clock.setFixedTime(new Date("2026-12-21T01:05:00Z"));
-   await nav(staff,"staff","bookings").click();
+   if(process.env.QM_CALENDAR_HANDOFF==="1"){
+    await row("P003").getByRole("button",{name:"處理預約 P003",exact:true}).click();
+    await staff.locator("#calendar-desk-title:focus").waitFor();
+    assert.equal(await staff.locator("article.staff-record").count(),1);
+    assert.match(await staff.locator("article.staff-record").innerText(),/第二診間/);
+   }else await nav(staff,"staff","bookings").click();
    await set("reservation","P003","CHECKED_IN");
    await board.getByText("C2-16",{exact:true}).first().waitFor();
+   if(process.env.QM_CALENDAR_HANDOFF==="1"){
+    await staff.getByRole("button",{name:"返回預約日曆",exact:true}).click();
+    await row("P003").getByRole("button",{name:"處理預約 P003",exact:true}).waitFor();
+    assert.equal(await roomFilter.inputValue(),"unit2");assert.equal(await row("P004").count(),0);
+   }
    await nav(staff,"staff","queue").click();
    await staff.locator("#staff-unit-session").selectOption("unit2-2026-12-21");
    await staff.locator("[data-act=unit-call]").click();

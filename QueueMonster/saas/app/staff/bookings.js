@@ -12,7 +12,7 @@ import {numberSettingsPanel} from "../number-settings.js";
 import {staffListPage} from "../staff-list.js";
 import {canUndoStaffChange} from "./undo-status.js";
 
-export function renderStaffBookings({openBookings,doneBookings,deletedBookings,isManager,pendingBookings,t,html,previewSalonNoShowUntil=null}){
+export function renderStaffBookings({openBookings,doneBookings,deletedBookings,isManager,pendingBookings,t,html,previewSalonNoShowUntil=null,desk=null}){
  const historyDraft=historyFilterDraft(),historyDirty=historyNeedsSearch(historyDraft);
  const filterDraft=staffBookingFilterDraft();
   const visibleOpen=openBookings.filter(staffBookingPanelMatches);
@@ -34,6 +34,13 @@ export function renderStaffBookings({openBookings,doneBookings,deletedBookings,i
    (x.deleted_at?'<p class="staff-help">此預約已從顧客端隱藏；取消勾選刪除即可恢復。</p>':timingHelp+staffStatusPicker("reservation",x,editStatuses))+staffDeletePicker("reservation",x)+
    ''+'</article>';
   };
+  if(desk?.current){
+   const original=desk.record;
+   return html+'<section class="card" aria-labelledby="calendar-desk-title"><h2 id="calendar-desk-title" tabindex="-1">'+
+    (original?'處理預約 '+esc(original.number):'這筆預約目前不在工作清單')+'</h2>'+
+    (original?card(original):'<p role="status">日曆的紀錄已變更或不在目前可處理範圍，沒有更動任何預約。</p>')+
+    '<div class="staff-actionbar">'+btn("返回預約日曆","back-calendar-booking","outline")+'</div></section>';
+  }
   html+=
    (serviceUnitsState.unitEnabled()?box("服務單位篩選",'<label for="staff-booking-unit-filter">顯示哪個服務單位</label>'+
       '<select id="staff-booking-unit-filter" class="field"><option value="">全部服務單位</option>'+

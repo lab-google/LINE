@@ -1,5 +1,7 @@
 import {renderStaffDashboard} from "./staff/dashboard.js";
 import {renderStaffAnalytics} from "./staff/analytics.js";
+import {routeState} from "./state/routeState.js";
+import {calendarDesk} from "./calendar-desk.js";
 import {renderStaffBookings} from "./staff/bookings.js";
 import {renderStaffCalendar} from "./staff/calendar.js";
 import {renderStaffQueue} from "./staff/queue.js";
@@ -32,13 +34,14 @@ export function staffRender(){
 }
 
 // Shared operational workspace; caller supplies state. Production staffRender retains its auth gate.
-export function renderStaffWorkspace(previewPickupHistory=null,previewSalonNoShowUntil=null,previewCalendar=null){
+export function renderStaffWorkspace(previewPickupHistory=null,previewSalonNoShowUntil=null,previewCalendar=null,trialDeskViewer=null){
  if(["units","menu","branches"].includes(staffState.staffTab)){
    staffState.settingsSection=({units:"operations",menu:"catalog",branches:"profile"})[staffState.staffTab];
    staffState.staffTab="settings";
  }
  // Incomplete onboarding must not override the requested staff tab. Public listing remains controlled by the backend.
  const t=staffState.staff.tenant,openBookings=staffState.staff.pending_reservations||[],doneBookings=staffState.staff.processed_reservations||[],openTickets=staffState.staff.active_tickets||[],doneTickets=staffState.staff.processed_tickets||[],deletedBookings=staffState.staff.deleted_reservations||[],deletedTickets=staffState.staff.deleted_tickets||[];
+ const desk=calendarDesk(staffState.staff,routeState.slug,trialDeskViewer||authState.session?.user?.id);
  const r=openBookings.concat(doneBookings),q=openTickets.concat(doneTickets);
  const sessions=serviceUnitsState.unitConfig?.sessions||[],unitMode=serviceUnitsState.unitEnabled();
  const now=Date.now();
@@ -52,7 +55,7 @@ export function renderStaffWorkspace(previewPickupHistory=null,previewSalonNoSho
  '<div class="staff-side-label">營運管理</div>'+
  nav("營運分析","analytics",staffState.staffTab,"staff")+nav("顧客管理","customers",staffState.staffTab,"staff")+
  nav("員工管理","members",staffState.staffTab,"staff")+nav("設定","settings",staffState.staffTab,"staff")+ '<div class="staff-side-label">使用支援</div><a class="side-item guide-link" href="./merchant-center.html#guide">操作說明 ↗</a>'+(isManager?'<a class="side-item guide-link" href="./pro.html">升級 Pro ↗</a>':"");
- let html=(["bookings","queue"].includes(staffState.staffTab)?
+ let html=(["bookings","queue"].includes(staffState.staffTab)&&!(staffState.staffTab==="bookings"&&desk?.current)?
   '<div class="staff-context-bar staff-context-compact"><div class="staff-history-controls">'+
   '<label for="staff-history-days">歷史紀錄</label><select class="field" id="staff-history-days" aria-label="已處理紀錄範圍">'+
   [7,14,30,90].map(n=>'<option value="'+n+'" '+(n===staffHistoryState.staffHistoryDays?"selected":"")+'>最近 '+n+' 天</option>').join("")+
@@ -65,10 +68,10 @@ export function renderStaffWorkspace(previewPickupHistory=null,previewSalonNoSho
   html=renderStaffAnalytics({isManager,html});
  }
  else if(staffState.staffTab==="bookings"){
-  html=renderStaffBookings({openBookings,doneBookings,deletedBookings,isManager,pendingBookings,t,html,previewSalonNoShowUntil});
+  html=renderStaffBookings({openBookings,doneBookings,deletedBookings,isManager,pendingBookings,t,html,previewSalonNoShowUntil,desk});
  }
  else if(staffState.staffTab==="calendar"){
-  html=renderStaffCalendar({html,previewCalendar});
+  html=renderStaffCalendar({html,previewCalendar,desk});
  }
  else if(staffState.staffTab==="queue"){
   html=renderStaffQueue({isManager,t,html,now});

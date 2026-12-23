@@ -1,4 +1,6 @@
 import {historyDefaultFilters,readHistoryFilterDraft,readyHistoryBookingReceipt} from "../history-booking-filters.js";
+import {calendarDesk,leaveCalendarDesk,focusCalendarDesk} from "../calendar-desk.js";
+import {authState} from "../state/authState.js";
 import {calendarState} from "../state/calendarState.js";
 import {routeState} from "../state/routeState.js";
 import {staffHistoryState} from "../state/staffHistoryState.js";
@@ -12,7 +14,29 @@ import {render} from "./../staff-layout.js";
 import {loadStaffAnalytics,readyStaffAnalytics} from "../staff/analytics.js";
 
 export async function handleStaffCalendar(ev,b,a,id){
-if(a==="pickup-calendar-prev"||a==="pickup-calendar-next"){
+if(a==="open-calendar-booking"||a==="back-calendar-booking"){
+   if(routeState.view!=="staff")return true;
+   const desk=calendarDesk(staffState.staff,routeState.slug,authState.session?.user?.id);
+   if(a==="open-calendar-booking"){
+    if(staffState.staffTab!=="calendar"||calendarState.calendarTenant!==routeState.slug||calendarState.calendarLoading||
+       !desk?.open(id,calendarState.calendarResult?.items))return true;
+    staffState.staffTab="bookings";
+   }else{
+    if(staffState.staffTab!=="bookings"||!desk?.current)return true;
+    leaveCalendarDesk();staffState.staffTab="calendar";
+   }
+   const url=new URL(location.href);url.searchParams.set("tab",staffState.staffTab);url.searchParams.delete("section");
+   history.replaceState(null,"",url.pathname+url.search+url.hash);render();
+   if(a==="back-calendar-booking"){
+    const merchant=routeState.slug,viewer=authState.session?.user?.id;
+    void loadBookingCalendar(calendarState.calendarPage).then(()=>{
+     if(staffState.staffTab==="calendar"&&routeState.slug===merchant&&authState.session?.user?.id===viewer&&document.activeElement===document.body)
+      focusCalendarDesk(document,desk.current);
+    });
+   }else focusCalendarDesk(document,null);
+   return true;
+ }
+ if(a==="pickup-calendar-prev"||a==="pickup-calendar-next"){
    if(calendarState.pickupCalendarLoading||!calendarState.pickupCalendarResult)return true;
    const p=(calendarState.pickupCalendarPage||1)+(a==="pickup-calendar-next"?1:-1);
    const max=Math.max(1,Math.ceil(Number(calendarState.pickupCalendarResult.total||0)/100));

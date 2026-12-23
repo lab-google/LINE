@@ -1,3 +1,4 @@
+import {leaveCalendarDesk} from "./calendar-desk.js";
 import {bookingState} from "./state/bookingState.js";
 import {crossStoreState} from "./state/crossStoreState.js";
 import {customerState} from "./state/customerState.js";
@@ -113,7 +114,7 @@ document.addEventListener("click",async ev=>{
    if(v==="staff"){
      if(!["dashboard","bookings","queue","orders","calendar","analytics","customers","members","settings","units","menu","branches"].includes(tab))return;
      if(staffState.staffTab==="customers"&&tab!=="customers")invalidateStaffCustomerBookRead();
-     staffState.staffTab=tab;
+     leaveCalendarDesk();staffState.staffTab=tab;
      if(tab==="settings")staffState.settingsSection="profile";
      const url=new URL(location.href);
      url.searchParams.set("tab",tab);

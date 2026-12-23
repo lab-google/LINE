@@ -55,9 +55,9 @@ test("calendar RPC is read-only, tenant-scoped and suppresses deleted reservatio
 
 test("calendar UI is a separate read-only staff view with real server totals, pagination and date navigation",()=>{
  assert.match(app,/nav\("預約日曆","calendar",staffTab,"staff"\)/);
- assert.match(app,/else if\(staffTab==="calendar"\)\{\s*html=renderStaffCalendar\(\{html,previewCalendar\}\)/);
- assert.match(app,/function renderStaffCalendar\(\{html,previewCalendar\}\)\{\s*html\+=bookingCalendarPanel\(previewCalendar\)/);
- assert.match(app,/function bookingCalendarPanel\(previewCalendar=null\)/);
+ assert.match(app,/else if\(staffTab==="calendar"\)\{\s*html=renderStaffCalendar\(\{html,previewCalendar,desk\}\)/);
+ assert.match(app,/function renderStaffCalendar\(\{html,previewCalendar,desk=null\}\)\{\s*html\+=bookingCalendarPanel\(previewCalendar,desk\)/);
+ assert.match(app,/function bookingCalendarPanel\(previewCalendar=null,desk=null\)/);
  assert.match(app,/return renderStaffWorkspace\(\)/);
  assert.match(app,/async function loadBookingCalendar\(page=calendarPage,lane="both"\)/);
  assert.match(app,/rpc\("so_staff_reservation_calendar",\{/);
