@@ -53,14 +53,47 @@ if(a==="save-customer-homepage"){
   if(closed)closed.hidden=!visible;
   return true;
  }
+ if(a==="replace-own-oa"){
+  lineState.oaReplacing=true;
+  render();
+  return true;
+ }
+ if(a==="cancel-replace-own-oa"){
+  lineState.oaReplacing=false;
+  render();
+  return true;
+ }
+ if(a==="disconnect-own-oa"){
+  const shop=routeState.slug,actor=authState.session?.user?.id;
+  if(!shop||!actor||routeState.view!=="staff"){showActionFeedback("請先登入企業管理者帳號","error");return true;}
+  if(!window.confirm("確定要解除此門市的 LINE OA 綁定嗎？解除後將停止以本店官方帳號發送 LINE 通知。"))return true;
+  await act(async()=>{
+   if(routeState.slug!==shop||authState.session?.user?.id!==actor)throw Error("門市或帳號已變更，請重新確認。");
+   const res=await fetch(lineState.LINE_BRIDGE_URL,{
+    method:"POST",
+    headers:{"content-type":"application/json","authorization":"Bearer "+authState.session.access_token},
+    body:JSON.stringify({action:"disconnect-merchant-oa",slug:shop})
+   });
+   const data=await res.json().catch(()=>({}));
+   if(!res.ok||!data.ok){
+    const message={MANAGER_REQUIRED:"只有店家管理者能解除 LINE 官方帳號綁定。",TENANT_NOT_FOUND:"找不到對應門市。"}[data.error];
+    throw Error(message||"解除 LINE OA 綁定失敗（"+(data.error||"HTTP "+res.status)+"），請稍後再試。");
+   }
+   if(routeState.slug!==shop||authState.session?.user?.id!==actor)return "原門市已解除綁定";
+   lineState.oaReplacing=false;lineState.lineConfig=null;lineState.lineConfigSlug="";
+   return "已解除此門市的 LINE OA 綁定。";
+  });return true;
+ }
  if(a==="connect-own-oa"){
   await act(async()=>{
-   if(lineState.lineConfig?.merchantOaConnected)throw Error("此店家已綁定 LINE OA。");
+   if(lineState.lineConfig?.merchantOaConnected&&!lineState.oaReplacing)throw Error("此店家已綁定 LINE OA，如需修改請先點「更換憑證」。");
    const channelSecret=val("own-oa-secret");
    const botToken=val("own-oa-token");
+   const liffId=val("own-oa-liff");
    if(!/^[0-9a-fA-F]{32}$/.test(channelSecret))throw Error("Channel secret 格式不正確：必須為 32 位十六進位字元。");
    if(botToken.length<32)throw Error("Channel access token (long-lived) 尚未填寫或格式不完整。");
-   const payload={action:"connect-merchant-oa",slug:routeState.slug,botToken,channelSecret};
+   if(!/^[0-9]{8,}-[A-Za-z0-9]+$/.test(liffId))throw Error("LIFF ID 格式不正確（範例：2001234567-AbCdEfGh），請填寫與 Messaging API 同一 Provider 的 LIFF ID。");
+   const payload={action:"connect-merchant-oa",slug:routeState.slug,botToken,channelSecret,liffId};
    if(!authState.session?.access_token)throw Error("請先登入企業管理者帳號");
    const res=await fetch(lineState.LINE_BRIDGE_URL,{
     method:"POST",
@@ -70,6 +103,7 @@ if(a==="save-customer-homepage"){
    const data=await res.json().catch(()=>({}));
    if(!res.ok||!data.ok){
      const message={
+       LINE_LIFF_ID_INVALID:"LIFF ID 格式不正確（範例：2001234567-AbCdEfGh），請確認已建立與 Messaging API 同一 Provider 的 LIFF App。",
        LINE_CHANNEL_FIELDS_INVALID:"欄位格式不正確，請依 LINE Developers 的 Messaging API 設定重新確認。",
        LINE_BOT_TOKEN_INVALID:"Channel access token 無效、過期或已撤銷，請在 LINE Developers → Messaging API 重新取得。",
        LINE_BOT_PROFILE_INVALID:"LINE 官方帳號資料驗證失敗，請確認此頻道已啟用 Messaging API。",
@@ -78,8 +112,8 @@ if(a==="save-customer-homepage"){
      }[data.error];
      throw Error(message||"LINE OA 綁定失敗（"+(data.error||"HTTP "+res.status)+"），請確認 LINE 設定與管理權限。");
    }
-   lineState.lineConfig=null;lineState.lineConfigSlug="";
-   return "Messaging API 已驗證連接。請以手機確認店家 LINE OA 通知是否正常送達。";
+   lineState.oaReplacing=false;lineState.lineConfig=null;lineState.lineConfigSlug="";
+   return "Messaging API 與店家 LIFF 已驗證連接。請以手機確認顧客登入與店家 LINE OA 通知是否正常送達。";
   });return true;
  }
  if(a==="save-directory"){

@@ -168,8 +168,13 @@ export function customerRender(previewSnapshot=null,previewPickup=null,previewBo
      ["mine","progress","detail"].includes(routeState.customerTab)?"我的紀錄":"線上預約與取號";
    const waiting=lineState.lineLinkStatus==="connecting"||
      lineState.lineLinkStatus==="not-ready"&&lineState.lineLinkAttempted===false;
+   const unavailable=lineState.lineLinkStatus==="not-ready"||lineState.lineLinkStatus==="failed";
    const prompt=waiting?
      '<p class="muted" role="status">正在確認 LINE 登入狀態…</p>':
+     unavailable?
+     '<p class="muted" role="alert">'+esc(lineState.lineConnectError||"目前無法連線至 LINE 登入服務，請稍後再試。")+'</p>'+
+     '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="line-retry-config">重新確認 LINE 連線</button>'+
+     '<a class="btn outline" href="./directory.html?mode=search">返回找店家</a></div>':
      '<p class="muted">為避免機器人或惡意假預約，請先透過 LINE 登入，再進行預約或取號。</p>'+
      '<button type="button" class="btn primary" data-site-line-login>LINE 登入</button>';
    return brandHeader+

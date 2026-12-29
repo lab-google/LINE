@@ -44,6 +44,7 @@ async function identity(req: Request, db: ReturnType<typeof service>) {
   return data.user;
 }
 type MerchantLineConfig = {
+  liffId?: string;
   channelId: string; token: string; channelSecret: string;
   botUserId: string; basicId: string; displayName: string;
 };
@@ -248,13 +249,18 @@ async function oaAddFriendUrl(overrideToken?: string): Promise<string | null> {
   } catch { return null; }
 }
 
-type ShopInfo = { id: string; slug: string; name: string; address?: string | null; phone?: string | null };
+type ShopInfo = { id: string; slug: string; name: string; address?: string | null; phone?: string | null; liffId?: string | null };
 function platformCustomerLiffId(): string {
   // Use the Queue Monster LIFF on the main domain when configured, otherwise its legacy LIFF.
   return Deno.env.get("LINE_LIFF_ID_QUEUE") || Deno.env.get("LINE_LIFF_ID") || "";
 }
+function customerLiffIdForShop(shop?: ShopInfo | null): string {
+  const merchantLiff = typeof shop?.liffId === "string" ? shop.liffId.trim() : "";
+  if (/^\d{8,}-[A-Za-z0-9]+$/.test(merchantLiff)) return merchantLiff;
+  return platformCustomerLiffId();
+}
 function liffManageLink(shop: ShopInfo, kind: "reservation" | "ticket", refId: string, mode: string): string | null {
-  const id = platformCustomerLiffId();
+  const id = customerLiffIdForShop(shop);
   if (!/^\d{8,}-[A-Za-z0-9]+$/.test(id)) return null;
   const query = new URLSearchParams({
     view: "customer", merchant: shop.slug, tab: "mine",
@@ -263,13 +269,13 @@ function liffManageLink(shop: ShopInfo, kind: "reservation" | "ticket", refId: s
   return "https://liff.line.me/" + id + "/?" + query.toString();
 }
 function liffPickupLink(shop: ShopInfo): string | null {
-  const id = platformCustomerLiffId();
+  const id = customerLiffIdForShop(shop);
   if (!/^\d{8,}-[A-Za-z0-9]+$/.test(id)) return null;
   const query = new URLSearchParams({ view: "customer", merchant: shop.slug, tab: "order" });
   return "https://liff.line.me/" + id + "/?" + query.toString();
 }
 function liffQueueProgressLink(shop: ShopInfo, ticketId: string): string | null {
-  const id=platformCustomerLiffId();
+  const id=customerLiffIdForShop(shop);
   if (!/^\d{8,}-[A-Za-z0-9]+$/.test(id)) return null;
   const query=new URLSearchParams({
     view:"customer",merchant:shop.slug,tab:"progress",ticket:ticketId,
@@ -545,10 +551,12 @@ type NoticeJob = {
 async function dispatchOutboxItem(
   db: ReturnType<typeof service>, job: NoticeJob, origin: string | null,
 ): Promise<{ status: "SENT" | "SKIPPED" | "RETRY"; reason?: string }> {
-  const { data: tenant, error: tenantErr } = await db.from("qm_tenants")
+  const { data: tenantRow, error: tenantErr } = await db.from("qm_tenants")
     .select("id,slug,name,status,address,phone").eq("id", job.tenant_id).maybeSingle();
   if (tenantErr) throw tenantErr;
-  if (!tenant || tenant.status !== "ACTIVE") return { status: "SKIPPED", reason: "TENANT_INACTIVE" };
+  if (!tenantRow || tenantRow.status !== "ACTIVE") return { status: "SKIPPED", reason: "TENANT_INACTIVE" };
+  const ownOa = await merchantLineConfig(db, tenantRow.id);
+  const tenant: ShopInfo = { ...tenantRow, liffId: ownOa?.liffId || null };
   let result: Response;
   if (job.event_kind === "PICKUP_EVENT") {
     const { data: event, error: eventError } = await db.from("qm_pickup_notice_events")
@@ -1298,31 +1306,37 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method === "GET" && url.searchParams.get("action") === "config") {
     const merchant = url.searchParams.get("merchant") || "";
-    let own: { bot_basic_id: string | null; messaging_channel_id: string | null } | null = null;
+    let own: { bot_basic_id: string | null; messaging_channel_id: string | null; liff_id: string | null } | null = null;
     if (/^[a-z0-9][a-z0-9-]{2,39}$/.test(merchant)) {
       const db = service();
       const { data: tenant } = await db.from("qm_tenants").select("id").eq("slug", merchant).eq("status", "ACTIVE").maybeSingle();
       if (tenant) {
         const { data: config } = await db.from("qm_line_merchant_oas")
-          .select("bot_basic_id,messaging_channel_id").eq("tenant_id", tenant.id).eq("status", "ACTIVE").maybeSingle();
+          .select("bot_basic_id,messaging_channel_id,liff_id").eq("tenant_id", tenant.id).eq("status", "ACTIVE").maybeSingle();
         own = config;
       }
     }
     // Separate LIFF apps are required: LINE binds each app to one Endpoint origin.
-    // Never send the GitHub Pages LIFF to the queue domain if queue LIFF is not ready.
+    // When a merchant connects their own LINE OA + same-Provider LIFF, use the merchant LIFF
+    // so customer line_sub matches the merchant's Messaging API Provider.
     const queueSite = url.searchParams.get("site") === "queue";
     const platformLiff = Deno.env.get(queueSite ? "LINE_LIFF_ID_QUEUE" : "LINE_LIFF_ID") || "";
-    const liffId = platformLiff;
+    const merchantLiff = typeof own?.liff_id === "string" && /^[0-9]{8,}-[A-Za-z0-9]+$/.test(own.liff_id.trim())
+      ? own.liff_id.trim() : "";
+    const liffId = merchantLiff || platformLiff;
     const expectedChannelId = /^([0-9]{8,})-[A-Za-z0-9]+$/.exec(liffId)?.[1] || null;
     const platformFriendUrl = own ? null : await oaAddFriendUrl();
     return reply(200, {
       liffId: liffId || null,
+      merchantLiffId: merchantLiff || null,
+      merchantLiffEnabled: !!merchantLiff,
       messagingChannelId: own?.messaging_channel_id || null, merchantOaConnected: !!own,
       botBasicId: own?.bot_basic_id || platformFriendUrl?.split("/").pop() || null,
       loginReady: !!expectedChannelId,
       messagingReady: !!own || !!Deno.env.get("LINE_MESSAGING_ACCESS_TOKEN"),
-      loginChannelMatchesLiff: !!expectedChannelId &&
-        expectedChannelId === Deno.env.get("LINE_LOGIN_CHANNEL_ID"),
+      loginChannelMatchesLiff: !!expectedChannelId && (
+        !!merchantLiff || expectedChannelId === Deno.env.get("LINE_LOGIN_CHANNEL_ID")
+      ),
     }, origin);
   }
   if (req.method !== "POST") return reply(405, { error: "METHOD_NOT_ALLOWED" }, origin);
@@ -1417,14 +1431,17 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
         return reply(200,{ok:true,disconnected:true},origin);
       }
-      // Ignore legacy LIFF fields from older clients; LINE login is platform-owned.
       const botToken = typeof payload.botToken === "string" ? payload.botToken.trim() : "";
       const channelSecret = typeof payload.channelSecret === "string" ? payload.channelSecret.trim() : "";
+      const liffId = typeof payload.liffId === "string" ? payload.liffId.trim() : "";
+      if (!/^[0-9]{8,}-[A-Za-z0-9]+$/.test(liffId))
+        return reply(400,{error:"LINE_LIFF_ID_INVALID"},origin);
       if (botToken.length<32 || botToken.length>4096 ||
           !/^[0-9a-f]{32}$/i.test(channelSecret))
         return reply(400,{error:"LINE_CHANNEL_FIELDS_INVALID"},origin);
       // Verify the token and derive the Messaging API Channel ID from LINE directly.
-      // Merchants only need to enter the access token and channel secret.
+      // Merchants provide Messaging API token + secret + same-Provider LIFF ID so
+      // customer LINE Login userIds match the merchant OA Messaging API Provider.
       let tokenVerification: Response;
       try {
         tokenVerification = await fetch("https://api.line.me/v2/oauth/verify", {
@@ -1450,7 +1467,7 @@ Deno.serve(async (req: Request) => {
       if (!/^U[0-9a-f]{32}$/i.test(String(bot.userId||"")))
         return reply(400,{error:"LINE_BOT_PROFILE_INVALID"},origin);
       const { error } = await db.rpc("so_merchant_oa_save_messaging_secret",{
-        p_tenant_id:tenant.id,p_messaging_channel_id:messagingChannelId,p_liff_id:"",
+        p_tenant_id:tenant.id,p_messaging_channel_id:messagingChannelId,p_liff_id:liffId,
         p_bot_user_id:bot.userId,p_basic_id:String(bot.basicId||""),
         p_display_name:String(bot.displayName||""),
         p_token:botToken,p_channel_secret:channelSecret,p_actor:user.id,
@@ -1461,8 +1478,8 @@ Deno.serve(async (req: Request) => {
       }
       return reply(200,{
         ok:true,connected:true,displayName:String(bot.displayName||""),
-        basicId:String(bot.basicId||""),messagingChannelId,liffEnabled:false,
-        note:"Messaging API connected; LINE login is managed by Queue Monster",
+        basicId:String(bot.basicId||""),messagingChannelId,liffEnabled:true,liffId,
+        note:"Messaging API and merchant LIFF connected under same LINE Provider",
       },origin);
     }
     // A customer can verify their LINE identity for Queue Monster itself.
@@ -1515,17 +1532,17 @@ Deno.serve(async (req: Request) => {
         .select("id").eq("slug", slug).eq("status", "ACTIVE").maybeSingle();
       if (tenantError) throw tenantError;
       if (!tenant) return reply(404, { error: "TENANT_NOT_FOUND" }, origin);
-            // LIFF ID is issued to a LINE Login channel, not a Messaging API channel.
+      const ownOa = await merchantLineConfig(db, tenant.id);
+      const merchantLiffChannel = /^([0-9]{8,})-[A-Za-z0-9]+$/.exec(ownOa?.liffId || "")?.[1] || "";
+      // LIFF ID is issued to a LINE Login channel, not a Messaging API channel.
       // Both channels must be owned by the same LINE Provider for user ID parity.
-      const expectedChannelId = /^([0-9]{8,})-[A-Za-z0-9]+$/.exec(
+      const expectedChannelId = merchantLiffChannel || /^([0-9]{8,})-[A-Za-z0-9]+$/.exec(
         Deno.env.get("LINE_LIFF_ID") || "")?.[1] || "";
       let { data: linked, error: linkError } = await db.from("qm_line_links")
         .select("display_name,line_sub,is_following,updated_at,login_channel_id")
         .eq("tenant_id", tenant.id).eq("user_id", user.id).maybeSingle();
       if (linkError) throw linkError;
-      // The same verified platform LINE account can use any platform-OA shop.
-      // Only this explicit merchant access creates a tenant-scoped link.
-      // Merchant OA remains independent and handles messaging only.
+      // Reuse a verified identity only when it was issued by the exact same LINE Login channel.
       if ((!linked?.display_name?.trim() ||
           linked.login_channel_id!==expectedChannelId ||
           Date.now()-Date.parse(String(linked.updated_at||""))>30*24*60*60*1000)) {
@@ -1567,9 +1584,10 @@ Deno.serve(async (req: Request) => {
         .select("id,slug,status").eq("slug", slug).eq("status", "ACTIVE").single();
       if (te || !tenant) return reply(404, { error: "TENANT_NOT_FOUND" }, origin);
       const ownOa = await merchantLineConfig(db, tenant.id);
+      const merchantLiffChannel = /^([0-9]{8,})-[A-Za-z0-9]+$/.exec(ownOa?.liffId || "")?.[1] || "";
       // LIFF ID is issued to a LINE Login channel, not a Messaging API channel.
       // Both channels must be owned by the same LINE Provider for user ID parity.
-      const expectedChannelId = /^([0-9]{8,})-[A-Za-z0-9]+$/.exec(
+      const expectedChannelId = merchantLiffChannel || /^([0-9]{8,})-[A-Za-z0-9]+$/.exec(
         Deno.env.get("LINE_LIFF_ID") || "")?.[1] || "";
       const line = await lineVerify(idToken, accessToken, {
         channelId:expectedChannelId, botToken:ownOa?.token

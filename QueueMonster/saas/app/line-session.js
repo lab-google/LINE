@@ -125,7 +125,7 @@ export function recoverLineLogin(manual=false){
  }
  sessionStorage.setItem(key,String(Date.now()));
  lineState.lineLinkStatus="connecting";
- lineState.lineConnectError="資料更新中，請稍後";
+ lineState.lineConnectError="資料更新中，請稍候";
  let inClient=false;
  try{inClient=window.liff?.isInClient?.()===true}catch(e){}
  if(inClient||!window.liff){
@@ -145,13 +145,13 @@ export function recoverLineLogin(manual=false){
 
 export async function connectLineSession(force=false){
   if(routeState.view!=="customer"||!authState.session?.access_token)return;
-  if(force)lineState.lineLinkAttempted=false;
+  if(force){lineState.lineLinkAttempted=false;lineState.lineConfig=null;lineState.lineConfigSlug="";}
   if(lineState.lineLinkAttempted)return;
-  const config=await bridgeConfig();
-  if(!config.liffId){lineState.lineLinkStatus="not-ready";lineState.lineConnectError="目前無法使用 LINE 登入，請稍後再試。";return;}
   lineState.lineLinkAttempted=true;
   lineState.lineLinkStatus="connecting";
   lineState.lineConnectError="";
+  const config=await bridgeConfig();
+  if(!config.liffId){lineState.lineLinkStatus="not-ready";lineState.lineConnectError="目前無法連線至 LINE 登入服務，請確認網路狀態或稍後再試。";return;}
   try {
     // External browsers resume immediately without waiting for an SDK download.
     // The LINE in-app browser silently re-verifies the active user to avoid

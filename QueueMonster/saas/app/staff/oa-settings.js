@@ -19,6 +19,12 @@ function newCredentialField(label,id,placeholder,tab){
   '" aria-label="顯示新輸入的 '+esc(label)+'" aria-pressed="false" title="顯示／隱藏新輸入的憑證">'+eyeIcon+'</button></div>'+developerSettingLink(tab)+'</div>';
 }
 
+function textField(label,id,placeholder,value,tab){
+ return '<div class="oa-credential-field"><label for="'+id+'">'+esc(label)+'</label>'+
+  '<div class="oa-credential-input"><input id="'+id+'" class="field" type="text" value="'+esc(value||"")+'"'+
+  ' autocomplete="off" placeholder="'+esc(placeholder)+'" spellcheck="false" autocapitalize="off"></div>'+developerSettingLink(tab)+'</div>';
+}
+
 function savedCredential(label,tab){
  // This is a purely decorative, unselectable mask. It is NOT an input and
  // does not contain or fetch the stored secret.
@@ -30,29 +36,41 @@ function savedCredential(label,tab){
 
 export function renderOaSettings({isManager}){
  const connected=!!lineState.lineConfig?.merchantOaConnected;
+ const replacing=connected&&lineState.oaReplacing===true;
  const account=lineState.lineConfig?.botBasicId||"";
- const status='<div class="oa-status-row"><div><span class="oa-overline">MESSAGING API</span>'+
-  '<h3>店家 LINE OA</h3><p class="oa-summary">把一次點餐，變成長期顧客關係。顧客完成點餐後，可引導加入店家 LINE OA 好友；加入後可在 LINE 接收、查閱訂單狀態通知，也能直接向店家詢問訂單或取餐問題。持續累積品牌好友，有助於提升回訪與回購機會。</p><p class="oa-summary">顧客需自行同意加入好友，系統不會強制自動加好友。</p></div>'+
+ const merchantLiffId=lineState.lineConfig?.merchantLiffId||"";
+ const status='<div class="oa-status-row"><div><span class="oa-overline">MESSAGING API &amp; LIFF</span>'+
+  '<h3>店家 LINE OA</h3><p class="oa-summary">把一次點餐或預約，變成長期顧客關係。顧客透過店家同一個 LINE Developers Provider 下的 LIFF 登入並加入好友後，即可由店家 LINE OA 接收預約、候位叫號與取餐狀態通知，也能直接在聊天室詢問店家。</p><p class="oa-summary">顧客需自行同意加入好友，系統不會強制自動加好友。</p></div>'+
   '<span class="oa-connection-chip '+(connected?'is-connected':'is-unbound')+'">'+
   (connected?'已連接':'尚未連接')+'</span></div>';
+ const liffWarning=connected&&!merchantLiffId?
+  '<p class="oa-unbound-help" role="alert">⚠️ 尚未設定同 Provider 的 LIFF ID：顧客登入與店家 OA 若屬不同 Provider，LINE 推播將無法送達。請點下方「更換憑證」補填 LIFF ID。</p>':'';
  const accountInfo=connected?
-  '<div class="oa-account-info"><span>已綁定帳號</span><strong>'+esc(account||"LINE 官方帳號")+'</strong></div>':
-  '<p class="oa-unbound-help">請填寫兩項 LINE Messaging API 憑證，完成綁定。</p>';
+  '<div class="oa-account-info"><span>已綁定帳號</span><strong>'+esc(account||"LINE 官方帳號")+'</strong></div>'+
+  (merchantLiffId?'<div class="oa-account-info"><span>已綁定 LIFF ID</span><strong>'+esc(merchantLiffId)+'</strong></div>':'')+liffWarning:
+  '<p class="oa-unbound-help">請填寫兩項 LINE Messaging API 憑證，以及<strong>同一 LINE Developers Provider</strong> 下建立的 LIFF ID，完成綁定。</p>';
  let setup='';
  if(isManager){
-  setup='<div class="oa-step-title"><strong>Messaging API 憑證</strong>'+
-   '<span>'+(connected?'已儲存，不需重新填寫':'從 LINE Developers 取得')+'</span></div>'+
-   '<p class="oa-console-hint">請到 <a href="'+developersConsole+'" target="_blank" rel="noopener noreferrer">LINE Developers Console ↗</a>，選擇店家官方帳號所屬的 Messaging API Channel，再取得下列憑證。</p>'+ 
+  const showForm=!connected||replacing;
+  setup='<div class="oa-step-title"><strong>Messaging API 憑證與 LIFF ID</strong>'+
+   '<span>'+(showForm?(replacing?'輸入新憑證以覆蓋現有設定':'從 LINE Developers 同一個 Provider 取得'):'已儲存，可隨時更換或解除綁定')+'</span></div>'+
+   '<p class="oa-console-hint">請到 <a href="'+developersConsole+'" target="_blank" rel="noopener noreferrer">LINE Developers Console ↗</a>，確認 Messaging API 與 LINE Login（LIFF）頻道位於<strong>同一個 Provider</strong> 下，再取得下列三項設定。</p>'+ 
    '<div class="oa-credential-grid">'+
-    (connected?
-      savedCredential("Channel access token (long-lived)","Messaging API → Channel access token")+
-      savedCredential("Channel secret","Basic settings → Channel secret"):
+    (showForm?
       newCredentialField("Channel access token (long-lived)","own-oa-token","Messaging API → Issue","Messaging API → Channel access token")+
-      newCredentialField("Channel secret","own-oa-secret","Basic settings → Channel secret","Basic settings → Channel secret"))+
+      newCredentialField("Channel secret","own-oa-secret","Basic settings → Channel secret","Basic settings → Channel secret")+
+      textField("LIFF ID（同 Provider 的 LINE Login 頻道）","own-oa-liff","例如：2001234567-AbCdEfGh",merchantLiffId,"LINE Login → LIFF"):
+      savedCredential("Channel access token (long-lived)","Messaging API → Channel access token")+
+      savedCredential("Channel secret","Basic settings → Channel secret"))+
    '</div>'+
-   (connected?'<p class="oa-safety-note">基於安全考量，已儲存的憑證不會載入網頁，也無法檢視或複製。</p>':'')+
-   (!connected?'<div class="oa-settings-actions">'+
-     btn("驗證並連接 LINE OA","connect-own-oa","primary")+'</div>':'');
+   (!showForm?'<p class="oa-safety-note">基於安全考量，已儲存的 Token 與 Secret 不會載入網頁，也無法檢視或複製。</p>':'')+
+   '<div class="oa-settings-actions">'+
+    (showForm?
+      btn(replacing?"儲存新憑證並重新驗證":"驗證並連接 LINE OA","connect-own-oa","primary")+
+      (replacing?btn("取消更換","cancel-replace-own-oa","outline"):""):
+      btn("更換憑證","replace-own-oa","outline")+
+      btn("解除綁定 LINE OA","disconnect-own-oa","danger"))+
+   '</div>';
  }else{
   setup='<p class="oa-read-only">僅店家管理者可管理 LINE OA 憑證。</p>';
  }

@@ -111,7 +111,7 @@ test("FoodRadar daily LINE report is explicit opt-in and never broadcasts arbitr
   assert.doesNotMatch(bridge, /\/v2\/bot\/message\/broadcast/);
 });
 
-test("merchant OA Messaging API form requires only token and secret, deriving Channel ID in backend", () => {
+test("merchant OA form requires token, secret, and same-Provider LIFF ID while deriving Channel ID in backend", () => {
   const settings=readFileSync(path.join(root,"saas/app/staff/settings.js"),"utf8");
   const oaSettings=readFileSync(path.join(root,"saas/app/staff/oa-settings.js"),"utf8");
   const action=readFileSync(path.join(root,"saas/app/actions/merchant-settings.js"),"utf8");
@@ -119,41 +119,49 @@ test("merchant OA Messaging API form requires only token and secret, deriving Ch
   assert.match(settings,/renderOaSettings\(/);
   assert.match(oaSettings,/Channel access token \(long-lived\)/);
   assert.match(oaSettings,/Channel secret/);
+  assert.match(oaSettings,/own-oa-liff/);
   assert.doesNotMatch(oaSettings,/own-oa-channel-id/);
   assert.doesNotMatch(action,/own-oa-channel-id|messagingChannelId:channelId/);
   assert.match(action,/connect-merchant-oa/);
+  assert.match(action,/liffId/);
   assert.match(bridge,/fetch\("https:\/\/api\.line\.me\/v2\/oauth\/verify"/);
   assert.match(bridge,/const messagingChannelId = String\(tokenDetails\.client_id/);
   assert.doesNotMatch(bridge,/payload\.messagingChannelId/);
   assert.match(bridge,/so_merchant_oa_save_messaging_secret/);
+  assert.match(bridge,/p_liff_id:liffId/);
   assert.match(guide,/https:\/\/developers\.line\.biz\/console\//);
-  assert.match(guide,/單純發送 LINE 通知，不需要設定 LIFF ID/);
+  assert.match(guide,/同一個 LINE Developers Provider/);
 });
 
-test("merchants cannot override Queue Monster LINE Login; OA messaging remains independent", () => {
-  const ui=readFileSync(path.join(root,"saas/app/staff/oa-settings.js"),"utf8");
-  const actions=readFileSync(path.join(root,"saas/app/actions/merchant-settings.js"),"utf8");
-  assert.doesNotMatch(ui,/own-oa-liff|merchantLiffId|進階設定：LINE Login/);
-  assert.doesNotMatch(actions,/own-oa-liff|liffId,botToken/);
-  assert.match(bridge,/const liffId = platformLiff/);
-  assert.match(bridge,/expectedChannelId === Deno.env.get\("LINE_LOGIN_CHANNEL_ID"\)/);
-  assert.doesNotMatch(bridge,/own\?\.liff_id|ownOa\?\.liffId|merchantLiffId|shop\.liffId/);
-  assert.match(bridge,/p_liff_id:""/);
-  assert.match(bridge,/if \(\(!linked\?\.display_name\?\.trim\(\) \|\|/);
-  assert.match(bridge,/const id=platformCustomerLiffId\(\)/);
+test("merchant OA uses same-Provider LIFF for customer login and push deep links while keeping platform fallback", () => {
+  assert.match(bridge,/const merchantLiff = typeof own\?\.liff_id === "string"/);
+  assert.match(bridge,/const liffId = merchantLiff \|\| platformLiff/);
+  assert.match(bridge,/merchantLiffId: merchantLiff \|\| null/);
+  assert.match(bridge,/const merchantLiffChannel = \/\^\(\[0-9\]\{8,\}\)-\[A-Za-z0-9\]\+\$\/\.exec\(ownOa\?\.liffId \|\| ""\)\?\.\[1\] \|\| ""/);
+  assert.match(bridge,/const expectedChannelId = merchantLiffChannel \|\|/);
+  assert.match(bridge,/function customerLiffIdForShop\(/);
   assert.match(bridge,/ownOa\?\.token/);
   assert.match(bridge,/LINE_MESSAGING_ACCESS_TOKEN/);
 });
 
-test("merchant OA settings omit legacy LINE Login fields and credential/disconnect controls", () => {
+test("merchant OA settings support credential replacement and disconnect without exposing webhook endpoints", () => {
   const oaSettings=readFileSync(path.join(root,"saas/app/staff/oa-settings.js"),"utf8");
   const action=readFileSync(path.join(root,"saas/app/actions/merchant-settings.js"),"utf8");
-  assert.doesNotMatch(oaSettings,/進階設定：LINE Login|own-oa-liff|LIFF ID/);
-  assert.doesNotMatch(oaSettings,/更換憑證|解除綁定|取消更換|replace-own-oa|disconnect-own-oa/);
-  assert.doesNotMatch(action,/replace-own-oa|disconnect-own-oa|cancel-replace-own-oa/);
-  assert.match(oaSettings,/!connected\?'<div class="oa-settings-actions">/);
-  assert.match(oaSettings,/btn\("驗證並連接 LINE OA","connect-own-oa","primary"\)/);
+  const lineSession=readFileSync(path.join(root,"saas/app/line-session.js"),"utf8");
+  const customerBooking=readFileSync(path.join(root,"saas/app/customer-booking.js"),"utf8");
+  assert.match(oaSettings,/own-oa-liff/);
+  assert.match(oaSettings,/更換憑證/);
+  assert.match(oaSettings,/解除綁定 LINE OA/);
+  assert.match(oaSettings,/replace-own-oa/);
+  assert.match(oaSettings,/disconnect-own-oa/);
+  assert.match(oaSettings,/cancel-replace-own-oa/);
+  assert.match(action,/replace-own-oa/);
+  assert.match(action,/disconnect-own-oa/);
+  assert.match(action,/cancel-replace-own-oa/);
+  assert.match(action,/disconnect-merchant-oa/);
   assert.match(oaSettings,/savedCredential\("Channel access token \(long-lived\)",/);
   assert.match(oaSettings,/savedCredential\("Channel secret",/);
   assert.doesNotMatch(oaSettings,/copy-oa-webhook|own-oa-webhook|Webhook URL/);
+  assert.match(lineSession,/lineState\.lineLinkAttempted=true;\s*\n\s*lineState\.lineLinkStatus="connecting";\s*\n\s*lineState\.lineConnectError="";\s*\n\s*const config=await bridgeConfig\(\);/);
+  assert.match(customerBooking,/data-act="line-retry-config"/);
 });

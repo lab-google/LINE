@@ -156,37 +156,37 @@
   </div></div><p class="phone-caption">畫面示範｜線上預約（範例資料）</p></div>
 </div>
 <p class="caption">顧客端畫面以正式店家搜尋及預約表單的欄位、按鈕與品牌樣式為準；示例資料不代表即時名額。</p>
-<div class="section-tip">LINE 身分驗證與「加入平台官方帳號 好友」不是同一件事。系統只在需要時要求 LINE 驗證；要收到 LINE 訊息，仍需符合平台官方帳號 的好友與訊息發送條件。</div>
+<div class="section-tip">未連接自有官方帳號的門市仍可開放顧客預約、現場取號與點餐（並可查看即時網頁進度），但<strong>平台官方帳號不會代發個別門市的 LINE 推播通知</strong>；若需要由 LINE 主動通知顧客，請切換右側分頁完成自有 LINE OA 與同 Provider LIFF 串接。</div>
           <div style="margin-top:16px"><a class="action outline" href="./directory.html?mode=search">查看店家搜尋入口 →</a></div>
         </div>
         <div class="mode-panel" id="mode-own" role="tabpanel" aria-labelledby="tab-own" hidden>
-          <p class="section-intro"><strong>商家自有官方帳號 模式：</strong>顧客由商家自己的官方帳號圖文選單或專屬入口進店家頁面，對應通知由該商家官方帳號 發送。這個模式需要商家管理者完成 LINE 頻道設定與實際驗證。</p>
+          <p class="section-intro"><strong>商家自有官方帳號 模式：</strong>顧客由商家自己的官方帳號圖文選單或專屬入口進店家頁面，透過同一 Provider 的 LIFF 完成身分驗證，對應通知由該商家官方帳號發送。這個模式需要商家管理者完成 LINE 頻道設定與實際驗證。</p>
           <div class="flow-card">
             <div class="flow-card-title"><div><h3>店家 LINE OA 串接流程</h3><p>只有管理者能設定；不能把 官方帳號頻道密鑰 貼在公開網頁或文件。</p></div><span class="demo-pill amber">需完成驗證</span></div>
             <div class="flow-strip">
-              <div class="flow-step"><span class="flow-icon">1</span><b>自有 LINE 官方帳號</b><small>準備官方頻道</small></div><span class="flow-arrow">→</span>
+              <div class="flow-step"><span class="flow-icon">1</span><b>自有 LINE 官方帳號</b><small>同 Provider 建置</small></div><span class="flow-arrow">→</span>
               <div class="flow-step"><span class="flow-icon">2</span><b>設定</b><small>LINE 官方帳號串接</small></div><span class="flow-arrow">→</span>
-              <div class="flow-step"><span class="flow-icon">3</span><b>連接官方帳號</b><small>輸入兩項必要憑證</small></div><span class="flow-arrow">→</span>
+              <div class="flow-step"><span class="flow-icon">3</span><b>連接官方帳號</b><small>輸入三項必要設定</small></div><span class="flow-arrow">→</span>
               <div class="flow-step"><span class="flow-icon">4</span><b>實機驗收</b><small>預約與訊息通知</small></div>
             </div>
           </div>
           <div class="panel example">
-<div class="screen qm-screen"><div class="qm-preview qm-admin"><div class="qm-app-top"><span class="qm-logo" style="background-image:url('./monster-mascot.svg')"></span><strong>候位怪獸</strong><small>企業員工營運後台</small></div><div class="qm-app-layout"><aside class="qm-nav"><div class="qm-nav-item active">設定</div><div class="qm-nav-group">日常作業</div><div class="qm-nav-item">工作台</div><div class="qm-nav-item">預約管理</div><div class="qm-nav-item">叫號管理</div><div class="qm-nav-item">取餐訂單</div><div class="qm-nav-item">預約日曆</div><div class="qm-nav-group">營運管理</div><div class="qm-nav-item">營運分析</div><div class="qm-nav-item">顧客管理</div><div class="qm-nav-item">員工管理</div><div class="qm-nav-group">使用支援</div><div class="qm-nav-item">操作說明 ↗</div></aside><div class="qm-app-content"><h3 class="qm-page-title">範例門市</h3><p class="qm-subtitle">企業員工營運後台</p><div class="qm-demo-settings-tabs"><span>店家與分店</span><span>營業與場次</span><span>菜單與點餐</span><span class="active">通知與公開</span></div><section class="qm-card"><h4>LINE 官方帳號串接</h4><p>目前通知來源：<strong>未綁定（平台 OA 不代發）</strong></p><p class="qm-help">只需兩項 Messaging API 憑證；Channel ID 會自動辨識。</p><div class="qm-two"><div class="qm-field-wrap"><label>Channel access token (long-lived)（長效存取權杖）</label><div class="qm-field">Messaging API 頁籤 → Issue</div></div><div class="qm-field-wrap"><label>Channel secret（頻道驗證金鑰）</label><div class="qm-field">Basic settings 頁籤</div></div></div><div class="qm-demo-advanced">進階選填：使用店家自己的 LINE Login／LIFF</div><div class="qm-actions"><span class="qm-btn primary">驗證並連接 Messaging API</span></div></section></div></div></div><p class="caption">畫面示範｜設定 → 顧客通路 → LINE 官方帳號串接（兩項憑證為必填）</p></div>
+<div class="screen qm-screen"><div class="qm-preview qm-admin"><div class="qm-app-top"><span class="qm-logo" style="background-image:url('./monster-mascot.svg')"></span><strong>候位怪獸</strong><small>企業員工營運後台</small></div><div class="qm-app-layout"><aside class="qm-nav"><div class="qm-nav-item active">設定</div><div class="qm-nav-group">日常作業</div><div class="qm-nav-item">工作台</div><div class="qm-nav-item">預約管理</div><div class="qm-nav-item">叫號管理</div><div class="qm-nav-item">取餐訂單</div><div class="qm-nav-item">預約日曆</div><div class="qm-nav-group">營運管理</div><div class="qm-nav-item">營運分析</div><div class="qm-nav-item">顧客管理</div><div class="qm-nav-item">員工管理</div><div class="qm-nav-group">使用支援</div><div class="qm-nav-item">操作說明 ↗</div></aside><div class="qm-app-content"><h3 class="qm-page-title">範例門市</h3><p class="qm-subtitle">企業員工營運後台</p><div class="qm-demo-settings-tabs"><span>店家與分店</span><span>營業與場次</span><span>菜單與點餐</span><span class="active">通知與公開</span></div><section class="qm-card"><h4>LINE 官方帳號串接</h4><p>目前通知來源：<strong>未綁定（平台 OA 不代發）</strong></p><p class="qm-help">需填寫 Messaging API 憑證與同一 Provider 下的 LIFF ID；Channel ID 會自動辨識。</p><div class="qm-two"><div class="qm-field-wrap"><label>Channel access token (long-lived)（長效存取權杖）</label><div class="qm-field">Messaging API 頁籤 → Issue</div></div><div class="qm-field-wrap"><label>Channel secret（頻道驗證金鑰）</label><div class="qm-field">Basic settings 頁籤</div></div></div><div class="qm-demo-advanced">LIFF ID（同 Provider 的 LINE Login 頻道）：例如 2001234567-AbCdEfGh</div><div class="qm-actions"><span class="qm-btn primary">驗證並連接 LINE OA</span></div></section></div></div></div><p class="caption">畫面示範｜設定 → 顧客通路 → LINE 官方帳號串接（三項設定為必填，已連接後可隨時更換憑證或解除綁定）</p></div>
           <div class="howto">
             <div class="tagline">只有店家管理者需要操作</div>
-            <h3>準備兩項憑證，連接自己的 LINE 官方帳號</h3>
-            <div class="guide-keybox"><strong>需要準備</strong><span>① Channel secret（頻道驗證金鑰）</span><span>② Channel access token（長效存取權杖）</span><p>Channel ID 會自動辨識；單純發送 LINE 通知，不需要設定 LIFF ID。</p></div>
+            <h3>準備三項設定，連接自己的 LINE 官方帳號</h3>
+            <div class="guide-keybox"><strong>需要準備（必須位於同一個 LINE Developers Provider）</strong><span>① Channel secret（頻道驗證金鑰）</span><span>② Channel access token（長效存取權杖）</span><span>③ LIFF ID（同 Provider 的 LINE Login 頻道）</span><p>LINE 規定不同 Provider 的 User ID 不互通；Messaging API 與 LINE Login／LIFF 必須在同一個 Provider 下，推播才能準確送達顧客。</p></div>
             <ol>
               <li><div class="guide-step-copy"><strong>開啟官方帳號管理後台。</strong>前往 <a href="https://manager.line.biz/" target="_blank" rel="noopener noreferrer">LINE 官方帳號管理後台</a>，選擇店家的帳號；尚未申請的店家，請先建立官方帳號。</div></li>
               <li><div class="guide-step-copy"><strong>啟用 Messaging API。</strong>在官方帳號的「設定 → Messaging API」啟用功能，選擇或建立 Provider。已有官方帳號不需要重新申請。</div></li>
-              <li><div class="guide-step-copy"><strong>複製 Channel secret。</strong>前往 <a href="https://developers.line.biz/console/" target="_blank" rel="noopener noreferrer">LINE Developers Console</a>，選擇對應的 Messaging API 頻道，在「Basic settings」中複製。</div></li>
-              <li><div class="guide-step-copy"><strong>取得 Channel access token。</strong>切換到「Messaging API」頁籤，在「Channel access token (long-lived)」按「Issue」取得憑證。</div></li>
-              <li><div class="guide-step-copy"><strong>回到候位怪獸完成連接。</strong>進入「設定 → LINE 官方帳號串接」，填入兩項憑證，按「驗證並連接 Messaging API」。完成後請用真實手機確認顧客身分配對及預約、取號通知是否送達。</div></li>
+              <li><div class="guide-step-copy"><strong>複製 Channel secret 與 Channel access token。</strong>前往 <a href="https://developers.line.biz/console/" target="_blank" rel="noopener noreferrer">LINE Developers Console</a>，選擇對應的 Messaging API 頻道，在「Basic settings」複製 Channel secret，並在「Messaging API」按「Issue」取得長效 Channel access token。</div></li>
+              <li><div class="guide-step-copy"><strong>在同一個 Provider 下建立 LINE Login 與 LIFF App。</strong>在相同 Provider 下新增 LINE Login 頻道（啟用 <code>openid</code> 與 <code>profile</code>），建立 LIFF App 並將 Endpoint URL 指向本站顧客入口，複製產生的 LIFF ID。</div></li>
+              <li><div class="guide-step-copy"><strong>回到候位怪獸完成連接。</strong>進入「設定 → LINE 官方帳號串接」，填入三項設定，按「驗證並連接 LINE OA」。完成後請用真實手機確認顧客登入與預約、取號通知是否送達；日後如需更換 Token 或改綁其他帳號，可隨時點「更換憑證」或「解除綁定」。</div></li>
             </ol>
-            <details class="guide-advanced"><summary>進階選用：店家自己的 LINE Login／LIFF</summary><div><p>如果希望顧客以店家 Provider 的 LINE 身分登入，才需要另外建立 LINE Login 頻道與 LIFF App。不同 Provider 的 LINE User ID 不會自動相同，必須完成身分配對。</p><p><a href="https://developers.line.biz/en/docs/messaging-api/getting-started/" target="_blank" rel="noopener noreferrer">LINE Messaging API 官方說明</a> · <a href="https://developers.line.biz/en/docs/liff/registering-liff-apps/" target="_blank" rel="noopener noreferrer">LINE LIFF 官方說明</a></p></div></details>
-            <a class="action green" href="./?view=staff&amp;tab=settings">前往 LINE OA 串接設定 →</a>
+            <details class="guide-advanced"><summary>參考文件：LINE 官方設定說明</summary><div><p>不同 Provider 的 LINE User ID 不會自動相同，請務必確認 Messaging API 與 LINE Login 兩個頻道在 LINE Developers Console 裡屬於同一個 Provider。</p><p><a href="https://developers.line.biz/en/docs/messaging-api/getting-started/" target="_blank" rel="noopener noreferrer">LINE Messaging API 官方說明</a> · <a href="https://developers.line.biz/en/docs/liff/registering-liff-apps/" target="_blank" rel="noopener noreferrer">LINE LIFF 官方說明</a></p></div></details>
+            <a class="action green" href="./?view=staff&amp;tab=settings&amp;section=public">前往 LINE OA 串接設定 →</a>
           </div></div>
-          <div class="section-tip warm">連接自有 LINE 官方帳號後，請先使用手機確認登入、預約及通知功能皆可正常使用，再正式分享給顧客。未連接自有官方帳號的門市可使用平台共用模式。</div>
+          <div class="section-tip warm">連接自有 LINE 官方帳號後，請先使用手機確認登入、預約及通知功能皆可正常使用，再正式分享給顧客。未連接自有官方帳號的門市仍可提供網頁預約與取號，但不發送 LINE 推播。</div>
         </div>
       </section>
 

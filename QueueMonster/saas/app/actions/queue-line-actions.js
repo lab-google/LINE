@@ -59,11 +59,15 @@ if(a==="save-queue-near-alert"){
  }
  if(a==="queue-refresh"){void refreshQueueProgress();return true;}
  if(a==="queue-records"){routeState.customerTab="mine";stopQueueRealtime();render();return true;}
+ if(a==="line-retry-config"){await act(async()=>{
+  await connectLineSession(true);
+  return lineState.lineLinkStatus==="linked"?"已完成 LINE 身分連線":"";
+ });return true;}
  if(a==="line-check-friendship"){await act(async()=>{
   await connectLineSession(true);
   if(lineState.lineLinkStatus!=="linked")throw Error("LINE 身分連結失敗："+(lineState.lineConnectError||"請重新授權"));
   return lineState.lineOaRecipient==="REACHABLE"?
-    "已確認：平台官方帳號可以辨識這位 LINE 使用者（不代表已收到 PUSH）":
+    "已確認：店家官方帳號可以辨識這位 LINE 使用者（不代表已收到 PUSH）":
     lineState.lineOaRecipient==="NOT_REACHABLE"?
     "LINE 官方帳號無法辨識此顧客，請先加入畫面上的官方帳號，再重新檢查":
     "LINE 官方帳號查詢失敗，請確認 LINE 官方帳號與 Login 頻道設定";
