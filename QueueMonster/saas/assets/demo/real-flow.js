@@ -248,7 +248,10 @@ function staffOrder(){
  const card=o=>inset('<div class="listline"><strong>'+esc(o.id)+'</strong><strong>'+esc(statusName[o.status]||o.status)+'</strong></div>'+
   '<p class="small"><strong>約定取餐 '+esc(o.time)+'</strong>（'+(o.immediate?"立即":"指定時間")+'）</p>'+
   '<p class="small">聯絡電話：'+esc(o.phone)+'</p><p>'+esc(o.lines.map(x=>x.name+" × "+x.qty).join("、"))+'</p><p class="small">'+money(o.total)+'</p>'+
-  '<div class="staff-actionbar" role="group" aria-label="選擇訂單狀態">'+choices(o).map(([name,v])=>btn(name,"order-status",v===o.status?"primary":"outline",'data-id="'+esc(o.id)+'" data-value="'+v+'"'+(v===o.status?" disabled":""))).join("")+'</div>'+
+  '<div class="staff-actionbar" role="group" aria-label="選擇訂單狀態">'+choices(o).map(([name,v])=>{
+   const dis=v===o.status||(v==="ACCEPTED"&&o.status==="PREPARING");
+   return btn(name,"order-status",v===o.status?"primary":"outline",'data-id="'+esc(o.id)+'" data-value="'+v+'"'+(dis?" disabled":""));
+  }).join("")+'</div>'+
   '<details><summary class="small">其他操作（誤操作更正）</summary><div class="staff-actionbar">'+
   (o.status==="ACCEPTED"?btn("開始製作","order-status","outline",'data-id="'+esc(o.id)+'" data-value="PREPARING"'+(canPrepareDemo(o)?"":' disabled title="尚未到建議製作時間"')):"")+
   (o.status!=="CANCELLED"?btn("更正為顧客取消","order-status","outline",'data-id="'+esc(o.id)+'" data-value="CANCELLED"'):"")+

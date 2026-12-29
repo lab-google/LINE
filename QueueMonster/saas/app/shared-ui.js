@@ -91,8 +91,11 @@ export function menuPrice(x){
 export function menuSelectSection(mode,items,chosen,flow){
  if(mode==="DISABLED")return "";
  const active=Array.isArray(items)?items.filter(x=>x.active!==false):[];
+ const allService=active.length>0&&active.every(x=>x.kind==="SERVICE");
+ const allMenu=active.length>0&&active.every(x=>x.kind==="MENU");
+ const heading=allService?"選擇服務項目":allMenu?"選擇餐點":"選擇餐點／服務";
  return '<section class="staff-record" style="margin:12px 0">'+
-  '<h3 style="margin:0 0 7px">選擇餐點／服務 '+(mode==="REQUIRED"?"（必填）":"（選填）")+'</h3>'+
+  '<h3 style="margin:0 0 7px">'+heading+' '+(mode==="REQUIRED"?"（必填）":"（選填）")+'</h3>'+
   (active.length?'<div class="menu-choices">'+active.map(item=>
    '<label class="menu-choice"><input type="checkbox" data-menu-choice="'+flow+'" value="'+esc(item.id)+'" '+
     (chosen.includes(item.id)?"checked ":"")+'><span><strong>'+esc(item.name)+'</strong>'+

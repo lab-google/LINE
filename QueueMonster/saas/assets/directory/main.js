@@ -328,7 +328,7 @@ function render(){
    (address?'<p class="shop-address">地點：'+address+'</p>':"")+
    (isHistorySection?'<p class="shop-desc">最近預約 '+Number(t.booking_count||0)+' 筆 · 取號 '+Number(t.ticket_count||0)+' 筆</p>':"")+
    '<div class="card-actions">'+actions+
-   (address?'<a class="btn secondary" href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(t.address)+'" target="_blank" rel="noopener noreferrer">地圖位置</a>':"")+
+   (address&&!/(?:測試用途|無實體地址|僅供測試|虛擬地址|示範地址|測試地址|尚未提供地址|未提供地址|暫無地址|請填寫地址|placeholder|test only|not a real address)/i.test(String(t.address||""))?'<a class="btn secondary" href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(t.address)+'" target="_blank" rel="noopener noreferrer">地圖位置</a>':"")+
    '</div></div></article>';
  }).join("");
 }

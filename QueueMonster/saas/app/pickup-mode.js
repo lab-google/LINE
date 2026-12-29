@@ -333,7 +333,11 @@ export function renderStaffPickup(previewHistory=null){
   (lookupOnly?"":'<p class="small">聯絡電話：'+esc(o.customer_phone||'未提供')+'</p><p class="small">建議開始製作：'+esc(o.prepare_at)+(o.can_prepare?"":" — 尚未到製作時間")+'</p>')+
   '<p>'+lines(o)+'</p><p class="small">'+(lookupOnly?money(o.total):(o.note?"備註："+esc(o.note):"無備註")+' ・ '+money(o.total))+'</p>'+
   (lookupOnly?"":canUpdate?'<div class="staff-actionbar" role="group" aria-label="選擇訂單狀態">'+
-  choices(o).map(([label,status])=>action(o,label,status,o.status===status,o.status===status?"primary":"outline")).join("")+'</div>':
+  choices(o).map(([label,status])=>{
+   const alreadyAccepted=status==="ACCEPTED"&&(o.status==="ACCEPTED"||o.status==="PREPARING");
+   const activeChoice=o.status===status||alreadyAccepted;
+   return action(o,label,status,activeChoice,o.status===status?"primary":"outline");
+  }).join("")+'</div>':
   '<p class="small">此員工角色僅可查看訂單，由管理者修改狀態。</p>')+
   (!lookupOnly&&canUpdate?'<details style="margin-top:8px"><summary class="small">其他操作（開始製作／取消類型更正／恢復待接單）</summary>'+
   '<div class="staff-actionbar" style="margin-top:10px">'+
@@ -378,7 +382,7 @@ export function renderStaffPickup(previewHistory=null){
   '<p class="small">依約定取餐時間排序。可切換接單、已完成待取或取消訂單；誤操作可以更正，所有變更均保留稽核紀錄。</p>'+
   '<p><strong>待處理 '+active.length+' 筆</strong></p>'+
   (worklist.length?worklist.map(o=>card(o)).join(""):'<p class="muted">目前沒有待處理訂單。</p>')+
-  '<details class="pickup-history-panel" open><summary>歷史訂單'+(history?'（'+history.total+' 筆'+(canUpdate&&!isLookup?'，可更正狀態':'')+'）':"")+'</summary>'+
+  '<details class="pickup-history-panel"'+(isLookup||historyStatus==="error"?' open':'')+'><summary>歷史訂單'+(history?'（'+history.total+' 筆'+(canUpdate&&!isLookup?'，可更正狀態':'')+'）':"")+'</summary>'+
   '<div class="staff-actionbar" style="margin-top:12px">'+choose("all","全部")+choose("active","進行中")+choose("closed","已結束")+'</div>'+lookupForm+
   (historyStatus==="error"?'<p class="alert" role="alert">暫時無法讀取歷史訂單。</p>'+
    '<div class="staff-actionbar">'+btn("重新查詢歷史訂單","pickup-history-retry","outline")+'</div>':

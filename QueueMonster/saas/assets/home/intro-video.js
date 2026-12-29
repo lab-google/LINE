@@ -181,6 +181,7 @@
    replayButton.addEventListener("click",()=>open(true));
   }
   if(preview){open(true);return}
+  if(location.hash==="#features"||new URLSearchParams(location.search).has("scene"))return;
   // New visitors see the film; once skipped, the replay CTA remains optional.
   if(manifest&&!hasSkipped())open(false);
  }
