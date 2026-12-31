@@ -36,8 +36,8 @@
   overlay.id="qm-intro-overlay";
   overlay.className="qm-intro-overlay";
   overlay.hidden=true;
-  overlay.innerHTML='<section class="qm-intro-panel" role="dialog" aria-modal="true" aria-label="排隊怪獸品牌介紹影片">'+
-   '<header class="qm-intro-top"><strong><img src="./monster-mascot.svg" alt="" width="34" height="32">排隊怪獸｜品牌介紹</strong>'+
+  overlay.innerHTML='<section class="qm-intro-panel" role="dialog" aria-modal="true" aria-label="候位怪獸品牌介紹影片">'+
+   '<header class="qm-intro-top"><strong><img src="./monster-mascot.svg" alt="" width="34" height="32">候位怪獸｜品牌介紹</strong>'+
    '<button class="qm-intro-skip" type="button" aria-label="跳過影片並關閉廣告">跳過影片 <span aria-hidden="true">×</span></button></header>'+
    '<div class="qm-intro-stage">'+
     '<video class="qm-intro-movie" controls autoplay playsinline muted preload="metadata" aria-label="45 秒品牌介紹影片" hidden></video>'+
@@ -147,7 +147,7 @@
   overlay._emptyPreview=()=>{
    player.hidden=true;loading.hidden=true;playButton.hidden=true;
    soundButton.hidden=true;empty.hidden=false;
-   empty.querySelector("strong").textContent="排隊怪獸品牌影片";
+   empty.querySelector("strong").textContent="候位怪獸品牌影片";
    empty.querySelector("p").textContent="影片尚未提供，這是廣告版型的預覽。";
    empty.querySelector(".qm-intro-recovery").hidden=true;
   };

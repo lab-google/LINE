@@ -9,7 +9,7 @@
  if(referral&&refFromDemo){
   const originScene=params.get("scene");
   const label=document.getElementById("demo-origin-title");
-  if(label)label.textContent="已體驗"+(Object.hasOwn(scenes,originScene)?scenes[originScene]:"排隊怪獸")+"，免費建立你的店家";
+  if(label)label.textContent="已體驗"+(Object.hasOwn(scenes,originScene)?scenes[originScene]:"候位怪獸")+"，免費建立你的店家";
   referral.hidden=false;
  }
  const panel=document.getElementById("demo-conversion");

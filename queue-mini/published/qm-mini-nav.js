@@ -15,7 +15,7 @@
  const header=make("div","qm-mini-header");
  const brand=make("a","qm-brand");brand.href="./directory.html?mode=search";
  const mascot=make("img");mascot.src="./monster-mascot.svg";mascot.alt="";
- const title=make("span");title.textContent="排隊怪獸";brand.append(mascot,title);
+ const title=make("span");title.textContent="候位怪獸";brand.append(mascot,title);
  const status=make("span","qm-environment");status.textContent=env==="published"?"LINE MINI App":env.toUpperCase()+" · MINI";
  header.append(brand,status);
  const bottom=make("nav","qm-mini-bottom");
