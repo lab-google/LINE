@@ -49,7 +49,7 @@ test("all public pages have complete metadata, OG, Twitter, H1, PNG favicon, and
   }
 });
 
-test("home.html structured data includes Organization, WebSite, WebApplication, FAQPage, and rebrand alternateName", () => {
+test("home.html structured data includes Organization, WebSite, WebApplication, FAQPage, and English alternateName", () => {
   const html = read("saas/home.html");
   const [ld] = parseJsonLd(html, "home.html");
   const graph = ld["@graph"] || [];
@@ -59,7 +59,9 @@ test("home.html structured data includes Organization, WebSite, WebApplication, 
   }
   const org = graph.find((n) => n["@type"] === "Organization");
   assert.equal(org.name, "候位怪獸");
-  assert.ok(Array.isArray(org.alternateName) && org.alternateName.includes("Queue Monster") && org.alternateName.includes("排隊怪獸"));
+  for (const node of graph.filter(n => ["Organization", "WebSite", "WebApplication"].includes(n["@type"]))) {
+    assert.deepEqual(node.alternateName, ["Queue Monster"]);
+  }
   const faq = graph.find((n) => n["@type"] === "FAQPage");
   assert.ok(Array.isArray(faq.mainEntity) && faq.mainEntity.length >= 4);
 });
@@ -72,6 +74,7 @@ test("video.html VideoObject JSON-LD includes required uploadDate and publisher"
   assert.ok(video, "video.html missing VideoObject");
   assert.match(video.uploadDate || "", /^\d{4}-\d{2}-\d{2}T/, "VideoObject must include ISO-8601 uploadDate");
   assert.equal(video.publisher?.name, "候位怪獸");
+  assert.deepEqual(video.publisher.alternateName, ["Queue Monster"]);
 });
 
 test("pro.html structured data includes Free and Pro TWD offers", () => {
