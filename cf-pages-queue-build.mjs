@@ -114,7 +114,7 @@ for (const name of [...publishedPages, 'index']) {
       for (const item of schema['@graph'] || [schema]) {
         if (['WebSite','Organization','WebApplication','SoftwareApplication'].includes(item['@type'])) {
           item.name = '候位怪獸';
-          item.alternateName = ['Queue Monster', '排隊怪獸'];
+          item.alternateName = ['Queue Monster'];
         }
       }
       return '<script type="application/ld+json">' + JSON.stringify(schema, null, 2).replace(/</g,'\\u003c') + '</script>';
