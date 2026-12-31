@@ -108,12 +108,21 @@ for (const name of [...publishedPages, 'index']) {
   const file = path.join(output, name + '.html');
   let html = fs.readFileSync(file, 'utf8');
   html = setCanonical(html, canonicalUrl(name));
+  // Keep public navigation and schema identifiers aligned with the sitemap.
+  // Leave app routes and query parameters alone.
+  for (const page of publishedPages) {
+    const target = canonicalUrl(page);
+    html = html.replaceAll(SITE + '/' + page + '.html', target)
+      .replaceAll('href="./' + page + '.html"', 'href="' + target.slice(SITE.length) + '"')
+      .replaceAll('href="./' + page + '.html#', 'href="' + target.slice(SITE.length) + '#');
+  }
   if (name === 'home' || name === 'index') {
     html = html.replace(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi, (tag, raw) => {
       const schema = JSON.parse(raw);
       for (const item of schema['@graph'] || [schema]) {
         if (['WebSite','Organization','WebApplication','SoftwareApplication'].includes(item['@type'])) {
           item.name = '候位怪獸';
+          item.url = SITE + '/';
           item.alternateName = ['Queue Monster'];
         }
       }
@@ -212,10 +221,18 @@ for (const name of ['index','home']) {
   const file = path.join(output,name+'.html');
   const html = fs.readFileSync(file,'utf8');
   if (!/<\/main>/i.test(html)) throw new Error('Missing homepage main');
-  const links = '<nav aria-label="候位怪獸功能與產業指南" style="max-width:1100px;margin:32px auto;padding:16px 20px"><h2>候位怪獸功能與產業指南</h2><ul style="display:flex;flex-wrap:wrap;gap:10px 24px;padding-left:20px">'+guideLinks+'</ul></nav>';
+  const links = '<nav aria-label="候位怪獸功能與產業指南" style="max-width:1100px;margin:32px auto;padding:16px 20px"><h2>候位怪獸功能與產業指南</h2><ul style="display:flex;flex-wrap:wrap;gap:10px 24px;padding-left:20px">'+guideLinks+'<li><a href="/video">候位怪獸介紹影片</a></li><li><a href="/pro">候位怪獸 Pro 方案</a></li></ul></nav>';
   fs.writeFileSync(file,html.replace(/<\/main>/i,links+'</main>'),'utf8');
 }
 
+const homepage = fs.readFileSync(app, 'utf8');
+const schemas = [...homepage.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gi)]
+  .flatMap(match => { const data = JSON.parse(match[1]); return data['@graph'] || [data]; });
+const websites = schemas.filter(item => item['@type'] === 'WebSite');
+if (websites.length !== 1 || websites[0].name !== '候位怪獸' ||
+    websites[0].url !== SITE + '/' || websites[0]['@id'] !== SITE + '/#website') {
+  throw new Error('Invalid production WebSite name or canonical URL');
+}
 const robots = 'User-agent: *\nAllow: /\nSitemap: ' + SITE + '/sitemap.xml\n';
 fs.writeFileSync(path.join(output, 'robots.txt'), robots);
 const lastmod = new Date().toISOString().slice(0, 10);
